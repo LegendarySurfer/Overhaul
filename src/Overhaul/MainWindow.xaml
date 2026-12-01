@@ -19,19 +19,51 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="232" />
+            <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- Menú lateral -->
-        <DockPanel Margin="8,16,8,12">
-            <StackPanel DockPanel.Dock="Top" Margin="12,0,12,20">
-                <TextBlock Text="Overhaul" FontSize="20" FontWeight="SemiBold" />
-                <TextBlock Text="Versión 0.1.0" Style="{StaticResource CaptionTextBlockStyle}"
-                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+        <!-- Menú lateral: 240 px desplegado, 56 px plegado (solo iconos). -->
+        <DockPanel x:Name="Sidebar" Width="240" Margin="0,10,0,12" ClipToBounds="True">
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,8,18">
+                <ToggleButton x:Name="SidebarToggle" Style="{StaticResource PaneToggleButton}"
+                              ToolTip="Plegar o desplegar el menú" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE700;" />
+                    <ToggleButton.Triggers>
+                        <EventTrigger RoutedEvent="ToggleButton.Checked">
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="Sidebar" Storyboard.TargetProperty="Width"
+                                                     To="56" Duration="0:0:0.18">
+                                        <DoubleAnimation.EasingFunction>
+                                            <CubicEase EasingMode="EaseOut" />
+                                        </DoubleAnimation.EasingFunction>
+                                    </DoubleAnimation>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </EventTrigger>
+                        <EventTrigger RoutedEvent="ToggleButton.Unchecked">
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="Sidebar" Storyboard.TargetProperty="Width"
+                                                     To="240" Duration="0:0:0.18">
+                                        <DoubleAnimation.EasingFunction>
+                                            <CubicEase EasingMode="EaseOut" />
+                                        </DoubleAnimation.EasingFunction>
+                                    </DoubleAnimation>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </EventTrigger>
+                    </ToggleButton.Triggers>
+                </ToggleButton>
+                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="Overhaul" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock Text="Versión 0.1.0" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                </StackPanel>
             </StackPanel>
 
-            <ListBox x:Name="NavList"
+            <ListBox x:Name="NavList" Margin="8,0"
                      ItemsSource="{x:Static local:Sections.All}" SelectedIndex="0"
                      SelectionChanged="NavList_SelectionChanged"
                      ItemContainerStyle="{StaticResource NavItem}"
@@ -39,7 +71,10 @@
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <StackPanel Orientation="Horizontal">
+                        <!-- Con el menú plegado, el nombre de la sección aparece como tooltip. -->
+                        <StackPanel Orientation="Horizontal" Background="Transparent"
+                                    ToolTip="{Binding Title}" ToolTipService.Placement="Right"
+                                    ToolTipService.IsEnabled="{Binding IsChecked, ElementName=SidebarToggle}">
                             <TextBlock Style="{StaticResource IconText}" Text="{Binding Glyph}" />
                             <TextBlock Text="{Binding Title}" Margin="14,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>

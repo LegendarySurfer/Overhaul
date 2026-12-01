@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using Overhaul.Services;
 
 namespace Overhaul.Views;
 
@@ -8,6 +10,41 @@ public partial class HomeView : UserControl
     public HomeView()
     {
         InitializeComponent();
+        Loaded += OnLoaded;
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var info = await MachineInfo.GetAsync();
+
+            HeroCard.DataContext = info;
+            DeviceIcon.Text = info.IsLaptop ? "" : ""; // portátil / sobremesa
+            SpecGrid.DataContext = new HardwareTile[]
+            {
+                new("Windows", "", [info.Windows]),
+                new("Procesador", "", [info.Processor]),
+                new("Memoria", "", [info.Memory]),
+                new("Gráfica", "", info.Graphics),
+                new("Almacenamiento", "", info.Storage),
+                new("Placa base", "", [info.Motherboard]),
+            };
+
+            LoadingPanel.Visibility = Visibility.Collapsed;
+            HeroPanel.Visibility = Visibility.Visible;
+            SpecGrid.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex)
+        {
+            LoadingText.Text = $"No se ha podido detectar la información del equipo: {ex.Message}";
+            LoadingBar.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void OpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        Process.Start(new ProcessStartInfo(AppContext.BaseDirectory) { UseShellExecute = true });
     }
 
     private void Tile_Click(object sender, RoutedEventArgs e)

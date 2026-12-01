@@ -7,8 +7,9 @@ Hecha en **C# con WPF sobre .NET 10** y el tema Fluent de Windows, que sigue el 
 
 ## Estado
 
-Solo está la interfaz: menú lateral, página de inicio, una página «Próximamente» por sección, panel de registro y barra de estado.
-Todavía no hay lógica.
+- Interfaz: menú lateral, página de inicio, una página «Próximamente» por sección, panel de registro y barra de estado.
+- Inicio detecta la información del equipo: nombre, fabricante y modelo, número de serie, Windows, permisos,
+  procesador, memoria, gráfica, discos internos y placa base.
 
 ## Requisitos para desarrollar
 
@@ -21,12 +22,24 @@ Todavía no hay lógica.
 dotnet run --project src\Overhaul
 ```
 
+## Llevarlo al USB
+
+```powershell
+.\Publicar.ps1            # genera publish\Overhaul.exe
+.\Publicar.ps1 -Unidad E  # además lo copia a E:\Overhaul\Overhaul.exe
+```
+
+Genera un único `Overhaul.exe` (unos 60 MB) que lleva .NET dentro: funciona en cualquier Windows 10/11 sin instalar nada.
+
 ## Estructura
 
 ```
 Overhaul.slnx                Solución
+Publicar.ps1                 Genera el .exe portable y lo copia al USB
 nuget.config                 Origen de paquetes (nuget.org) solo para este proyecto
 src\Overhaul\
+  Services\MachineInfo.cs    Detección de la información del equipo
+  Services\Wmi.cs            Consultas WMI que nunca fallan (devuelven vacío)
   App.xaml                   Arranque y tema Fluent
   MainWindow.xaml            Ventana: menú lateral, cabecera, página, registro y barra de estado
   Section.cs                 Lista de secciones del menú (título, descripción, icono, funciones previstas)
