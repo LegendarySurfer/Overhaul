@@ -1,0 +1,57 @@
+namespace Overhaul;
+
+/// <summary>Una sección del menú lateral.</summary>
+public record Section(string Title, string Description, string Glyph, IReadOnlyList<string> Features);
+
+/// <summary>La página de inicio (tiene su propia vista).</summary>
+public sealed record HomeSection(string Title, string Description, string Glyph)
+    : Section(Title, Description, Glyph, []);
+
+public static class Sections
+{
+    // Iconos: códigos de Segoe Fluent Icons / Segoe MDL2 Assets.
+    public static HomeSection Home { get; } = new(
+        "Inicio",
+        "Deja a punto este equipo desde el USB: aplicaciones, actualizaciones, copias de seguridad y mantenimiento.",
+        "");
+
+    public static IReadOnlyList<Section> Tools { get; } =
+    [
+        new("Preparar USB",
+            "Instala o actualiza Ventoy y prepara las carpetas del USB.",
+            "",
+            ["Instalar o actualizar Ventoy", "Crear las carpetas para las ISOs de Windows y Linux", "Copiar Overhaul al USB"]),
+        new("Equipo",
+            "Ficha completa del hardware y estado del equipo.",
+            "",
+            ["Ficha de hardware y licencia de Windows", "Salud de los discos", "Informe de batería", "Dispositivos sin driver"]),
+        new("Apps",
+            "Instalación de aplicaciones por perfiles con winget.",
+            "",
+            ["Perfiles de aplicaciones", "Instalación desatendida con winget", "Lista de aplicaciones instaladas"]),
+        new("Actualizar",
+            "Windows Update y actualización de las aplicaciones.",
+            "",
+            ["Windows Update", "Actualizar aplicaciones con winget", "Actualizar aplicaciones de la Microsoft Store"]),
+        new("Backup",
+            "Copia y restauración de los datos del usuario.",
+            "",
+            ["Carpetas del usuario", "Lista de aplicaciones instaladas", "Perfiles Wi-Fi", "Clave OEM de Windows", "Marcadores de los navegadores"]),
+        new("Mantenimiento",
+            "Limpieza, reparación y revisión del sistema.",
+            "",
+            ["Limpieza de temporales", "SFC y DISM", "Comprobar disco (chkdsk)", "Análisis con Microsoft Defender", "Programas de inicio", "Reseteo de red"]),
+        new("Ebook",
+            "Libros electrónicos con Calibre y lectores por USB.",
+            "",
+            ["Conversión de libros con Calibre", "Copia al lector conectado por USB", "Envío a Kindle por email"]),
+    ];
+
+    public static Section Settings { get; } = new(
+        "Ajustes",
+        "Configuración de Overhaul.",
+        "",
+        ["Preferencias de la aplicación"]);
+
+    public static IReadOnlyList<Section> All { get; } = [Home, .. Tools, Settings];
+}
