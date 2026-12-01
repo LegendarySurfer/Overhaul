@@ -1,0 +1,219 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Overhaul" Width="1100" Height="740" MinWidth="900" MinHeight="600"
+        WindowStartupLocation="CenterScreen"
+        Style="{StaticResource VentanaPrincipal}">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="230"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Menú lateral -->
+        <Border Grid.Column="0" Background="{StaticResource PincelMenuFondo}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="24,24,24,22">
+                    <TextBlock Text="Overhaul" FontSize="22" FontWeight="SemiBold" Foreground="White"/>
+                    <TextBlock x:Name="TextoVersion" Text="v0.0.0" Foreground="{StaticResource PincelMenuTexto}" Opacity="0.7"/>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,16">
+                    <RadioButton x:Name="MenuAjustes" Style="{StaticResource BotonMenu}" Tag="&#xE713;" Content="Ajustes"/>
+                    <TextBlock x:Name="TextoEquipoMenu" Margin="24,12,24,0" FontSize="11" TextWrapping="Wrap"
+                               Foreground="{StaticResource PincelMenuTexto}" Opacity="0.6"/>
+                </StackPanel>
+
+                <StackPanel>
+                    <RadioButton x:Name="MenuInicio" Style="{StaticResource BotonMenu}" Tag="&#xE80F;" Content="Inicio"/>
+                    <RadioButton x:Name="MenuPrepararUSB" Style="{StaticResource BotonMenu}" Tag="&#xE88E;" Content="Preparar USB"/>
+                    <RadioButton x:Name="MenuEquipo" Style="{StaticResource BotonMenu}" Tag="&#xE7F4;" Content="Equipo"/>
+                    <RadioButton x:Name="MenuApps" Style="{StaticResource BotonMenu}" Tag="&#xE71D;" Content="Apps"/>
+                    <RadioButton x:Name="MenuActualizar" Style="{StaticResource BotonMenu}" Tag="&#xE895;" Content="Actualizar"/>
+                    <RadioButton x:Name="MenuBackup" Style="{StaticResource BotonMenu}" Tag="&#xE74E;" Content="Backup"/>
+                    <RadioButton x:Name="MenuMantenimiento" Style="{StaticResource BotonMenu}" Tag="&#xE90F;" Content="Mantenimiento"/>
+                    <RadioButton x:Name="MenuEbook" Style="{StaticResource BotonMenu}" Tag="&#xE8F1;" Content="Ebook"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" MinHeight="200"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="240" MinHeight="130"/>
+            </Grid.RowDefinitions>
+
+            <!-- Panel central: una sección visible a la vez -->
+            <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="32,28,32,12">
+                <Grid>
+                    <StackPanel x:Name="SeccionInicio">
+                        <TextBlock Style="{StaticResource TituloSeccion}" Text="Inicio"/>
+                        <TextBlock Style="{StaticResource SubtituloSeccion}"
+                                   Text="Deja a punto este equipo desde el USB: aplicaciones, actualizaciones, copias de seguridad y mantenimiento."/>
+
+                        <Border Style="{StaticResource Tarjeta}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource TituloTarjeta}" Text="Este equipo"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="170"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Style="{StaticResource Etiqueta}" Text="Nombre"/>
+                                    <TextBox Grid.Row="0" Grid.Column="1" x:Name="InfoNombre" Style="{StaticResource Valor}"/>
+                                    <TextBlock Grid.Row="1" Style="{StaticResource Etiqueta}" Text="Identificador"/>
+                                    <TextBox Grid.Row="1" Grid.Column="1" x:Name="InfoId" Style="{StaticResource Valor}"/>
+                                    <TextBlock Grid.Row="2" Style="{StaticResource Etiqueta}" Text="Fabricante y modelo"/>
+                                    <TextBox Grid.Row="2" Grid.Column="1" x:Name="InfoModelo" Style="{StaticResource Valor}"/>
+                                    <TextBlock Grid.Row="3" Style="{StaticResource Etiqueta}" Text="Windows"/>
+                                    <TextBox Grid.Row="3" Grid.Column="1" x:Name="InfoWindows" Style="{StaticResource Valor}"/>
+                                    <TextBlock Grid.Row="4" Style="{StaticResource Etiqueta}" Text="Carpeta de Overhaul"/>
+                                    <TextBox Grid.Row="4" Grid.Column="1" x:Name="InfoCarpeta" Style="{StaticResource Valor}"/>
+                                    <TextBlock Grid.Row="5" Style="{StaticResource Etiqueta}" Text="Log de esta sesión"/>
+                                    <TextBox Grid.Row="5" Grid.Column="1" x:Name="InfoLog" Style="{StaticResource Valor}"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Tarjeta}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource TituloTarjeta}" Text="Prueba de tareas en segundo plano"/>
+                                <TextBlock Style="{StaticResource TextoSecundario}" Margin="0,0,0,14"
+                                           Text="Lanza un proceso largo simulado. Mientras dura puedes mover la ventana, cambiar de sección o cancelarlo: la ventana no debe congelarse."/>
+                                <CheckBox x:Name="CheckErrorPrueba" Content="Provocar un error a mitad de la tarea" Margin="0,0,0,14"/>
+                                <Button x:Name="BotonTareaPrueba" Style="{StaticResource BotonPrimario}"
+                                        Content="Lanzar tarea de prueba" HorizontalAlignment="Left"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel x:Name="SeccionPrepararUSB" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource TituloSeccion}" Text="Preparar USB"/>
+                        <TextBlock Style="{StaticResource SubtituloSeccion}"
+                                   Text="Instalar o actualizar Ventoy en un USB y crear las carpetas para las ISOs de Windows y Linux."/>
+                        <Border Style="{StaticResource Proximamente}">
+                            <TextBlock Style="{StaticResource TextoProximamente}" Text="Próximamente"/>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel x:Name="SeccionEquipo" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource TituloSeccion}" Text="Equipo"/>
+                        <TextBlock Style="{StaticResource SubtituloSeccion}"
+                                   Text="Ficha del equipo con hardware y licencia de Windows, salud del disco, informe de batería y dispositivos sin driver."/>
+                        <Border Style="{StaticResource Proximamente}">
+                            <TextBlock Style="{StaticResource TextoProximamente}" Text="Próximamente"/>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel x:Name="SeccionApps" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource TituloSeccion}" Text="Apps"/>
+                        <TextBlock Style="{StaticResource SubtituloSeccion}"
+                                   Text="Instalación de aplicaciones por perfiles con winget."/>
+                        <Border Style="{StaticResource Proximamente}">
+                            <TextBlock Style="{StaticResource TextoProximamente}" Text="Próximamente"/>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel x:Name="SeccionActualizar" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource TituloSeccion}" Text="Actualizar"/>
+                        <TextBlock Style="{StaticResource SubtituloSeccion}"
+                                   Text="Windows Update, aplicaciones de winget y de la Microsoft Store."/>
+                        <Border Style="{StaticResource Proximamente}">
+                            <TextBlock Style="{StaticResource TextoProximamente}" Text="Próximamente"/>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel x:Name="SeccionBackup" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource TituloSeccion}" Text="Backup"/>
+                        <TextBlock Style="{StaticResource SubtituloSeccion}"
+                                   Text="Copia y restauración de las carpetas del usuario, la lista de apps, los perfiles Wi-Fi, la clave OEM y los marcadores."/>
+                        <Border Style="{StaticResource Proximamente}">
+                            <TextBlock Style="{StaticResource TextoProximamente}" Text="Próximamente"/>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel x:Name="SeccionMantenimiento" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource TituloSeccion}" Text="Mantenimiento"/>
+                        <TextBlock Style="{StaticResource SubtituloSeccion}"
+                                   Text="Limpieza de temporales, SFC y DISM, chkdsk, análisis con Defender, programas de inicio y reseteo de red."/>
+                        <Border Style="{StaticResource Proximamente}">
+                            <TextBlock Style="{StaticResource TextoProximamente}" Text="Próximamente"/>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel x:Name="SeccionEbook" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource TituloSeccion}" Text="Ebook"/>
+                        <TextBlock Style="{StaticResource SubtituloSeccion}"
+                                   Text="Conversión de libros con Calibre, copia al lector conectado por USB y envío a Kindle por email."/>
+                        <Border Style="{StaticResource Proximamente}">
+                            <TextBlock Style="{StaticResource TextoProximamente}" Text="Próximamente"/>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel x:Name="SeccionAjustes" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource TituloSeccion}" Text="Ajustes"/>
+                        <TextBlock Style="{StaticResource SubtituloSeccion}"
+                                   Text="Configuración de Overhaul. De momento se edita a mano en config\config.json."/>
+                        <Border Style="{StaticResource Proximamente}">
+                            <TextBlock Style="{StaticResource TextoProximamente}" Text="Próximamente"/>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+
+            <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" ResizeDirection="Rows"
+                          ResizeBehavior="PreviousAndNext" Background="{StaticResource PincelBorde}"/>
+
+            <!-- Barra de progreso y registro -->
+            <Border Grid.Row="2" Background="{StaticResource PincelSuperficie}">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" Margin="16,10,16,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel Grid.Row="0" Grid.Column="0">
+                            <TextBlock x:Name="TextoTarea" DockPanel.Dock="Left" FontWeight="SemiBold" Text="Sin tareas en curso"/>
+                            <TextBlock x:Name="TextoEstado" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"
+                                       Foreground="{StaticResource PincelTextoSecundario}"/>
+                        </DockPanel>
+                        <TextBlock x:Name="TextoPorcentaje" Grid.Row="0" Grid.Column="1" Margin="12,0,0,0"
+                                   Foreground="{StaticResource PincelTextoSecundario}"/>
+                        <TextBlock x:Name="TextoTiempo" Grid.Row="0" Grid.Column="2" Margin="12,0,0,0"
+                                   Foreground="{StaticResource PincelTextoSecundario}"/>
+                        <ProgressBar x:Name="BarraProgreso" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3"
+                                     Margin="0,8,0,0" Style="{StaticResource BarraProgreso}"/>
+                        <Button x:Name="BotonCancelar" Grid.Row="0" Grid.RowSpan="2" Grid.Column="3" Margin="16,0,0,0"
+                                Style="{StaticResource BotonSecundario}" Content="Cancelar" IsEnabled="False"
+                                VerticalAlignment="Center"/>
+                    </Grid>
+
+                    <DockPanel DockPanel.Dock="Top" Margin="16,0,12,4">
+                        <Button x:Name="BotonAbrirLog" DockPanel.Dock="Right" Style="{StaticResource BotonEnlace}"
+                                Content="Abrir carpeta de logs"/>
+                        <TextBlock Text="Registro" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   Foreground="{StaticResource PincelTextoSecundario}"/>
+                    </DockPanel>
+
+                    <RichTextBox x:Name="Registro" Style="{StaticResource Registro}">
+                        <FlowDocument PagePadding="0"/>
+                    </RichTextBox>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
