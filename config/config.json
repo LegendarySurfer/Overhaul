@@ -1,0 +1,12 @@
+{
+    "Interfaz": {
+        "SeccionInicial": "Inicio",
+        "MaxLineasRegistro": 1000
+    },
+    "Log": {
+        "NivelMinimo": "Info"
+    },
+    "TareaPrueba": {
+        "DuracionSegundos": 20
+    }
+}
