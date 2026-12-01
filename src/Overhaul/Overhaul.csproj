@@ -9,7 +9,12 @@
     <Version>0.1.0</Version>
     <Product>Overhaul</Product>
     <SatelliteResourceLanguages>es</SatelliteResourceLanguages>
+    <ApplicationIcon>Assets\Overhaul.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\Overhaul.ico" />
+  </ItemGroup>
 
   <!-- Publicación para el USB: un único .exe que lleva dentro .NET y funciona en cualquier Windows 10/11 x64 o ARM64. -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">

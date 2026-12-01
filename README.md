@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo/overhaul.png" width="128" alt="Logo de Overhaul"></p>
+
 # Overhaul
 
 App portable que se lleva en un USB para dejar a punto cualquier equipo con Windows 10/11:
@@ -37,7 +39,13 @@ Genera un único `Overhaul.exe` (unos 60 MB) que lleva .NET dentro: funciona en 
 Overhaul.slnx                Solución
 Publicar.ps1                 Genera el .exe portable y lo copia al USB
 nuget.config                 Origen de paquetes (nuget.org) solo para este proyecto
+assets\logo\
+  overhaul.svg               Logo (original vectorial)
+  overhaul.png               Logo en 512 px (para el README)
+  GenerarIcono.ps1           Regenera Overhaul.ico y overhaul.png desde Themes\Logo.xaml
 src\Overhaul\
+  Assets\Overhaul.ico        Icono del exe y de la ventana (16–256 px)
+  Themes\Logo.xaml           Logo vectorial que usa la app
   Services\MachineInfo.cs    Detección de la información del equipo
   Services\Wmi.cs            Consultas WMI que nunca fallan (devuelven vacío)
   App.xaml                   Arranque y tema Fluent
@@ -48,4 +56,4 @@ src\Overhaul\
   Views\ComingSoonView.xaml  Página de las secciones aún sin hacer
 ```
 
-Los iconos son códigos de la fuente Segoe Fluent Icons (``, …).
+Los iconos de la interfaz son caracteres de la fuente Segoe Fluent Icons (por ejemplo, E80F es «Inicio»).

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Overhaul: una «O» formada por una flecha de renovación, con un destello en el centro. -->
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3B7BFF"/>
+      <stop offset="1" stop-color="#13C8E0"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#fondo)"/>
+  <path d="M190.35 92 A72 72 0 1 0 197.55 146.63" fill="none" stroke="#fff" stroke-width="24" stroke-linecap="round"/>
+  <polygon points="205.5,117.2 220.2,156.6 175.3,144.6" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M128 98 C130.5 118 138 125.5 158 128 C138 130.5 130.5 138 128 158 C125.5 138 118 130.5 98 128 C118 125.5 125.5 118 128 98 Z" fill="#fff"/>
+</svg>
