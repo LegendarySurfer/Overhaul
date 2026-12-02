@@ -1,60 +1,233 @@
-<p align="center"><img src="assets/logo/overhaul.png" width="128" alt="Logo de Overhaul"></p>
+<p align="center">
+  <img src="assets/logo/overhaul.png" width="128" alt="Logo de Overhaul">
+</p>
 
-# Overhaul
+<h1 align="center">Overhaul</h1>
 
-App portable que se lleva en un USB para dejar a punto cualquier equipo con Windows 10/11:
-preparar el USB, ficha del equipo, instalar apps, actualizar, copias de seguridad, mantenimiento y libros electrónicos.
+<p align="center">
+  <b>Tu caja de herramientas en un USB para dejar a punto cualquier ordenador con Windows.</b><br>
+  Formateas, enchufas el USB, abres Overhaul… y en unos clics tienes el equipo listo.
+</p>
 
-Hecha en **C# con WPF sobre .NET 10** y el tema Fluent de Windows, que sigue el modo claro u oscuro del sistema.
+<p align="center">
+  <img src="https://img.shields.io/badge/Windows-10%20y%2011-0078D4" alt="Windows 10 y 11">
+  <img src="https://img.shields.io/badge/portable-no%20se%20instala-2ea44f" alt="Portable">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.1-blue" alt="Versión 0.1">
+  <img src="https://img.shields.io/badge/estado-en%20desarrollo-orange" alt="En desarrollo">
+</p>
 
-## Estado
+<p align="center">
+  <a href="#-qué-es-overhaul">Qué es</a> ·
+  <a href="#-qué-puede-hacer-hoy">Qué hace hoy</a> ·
+  <a href="#-cómo-se-usa">Cómo se usa</a> ·
+  <a href="#️-hoja-de-ruta">Hoja de ruta</a> ·
+  <a href="#-preguntas-frecuentes">Preguntas</a>
+</p>
 
-- Interfaz: menú lateral, página de inicio, una página «Próximamente» por sección, panel de registro y barra de estado.
-- Inicio detecta la información del equipo: nombre, fabricante y modelo, número de serie, Windows, permisos,
-  procesador, memoria, gráfica, discos internos y placa base.
-- Base para las herramientas:
-  - Se abre siempre como administrador (si no lo es, se relanza pidiendo permiso) y solo una vez por equipo.
-  - Registro de la sesión en el panel y en `logs\<número de serie de la BIOS o nombre del equipo>_<fecha>.log`,
-    junto al exe.
-  - Tareas largas en segundo plano, de una en una, con progreso, tiempo y cancelación en la barra inferior.
-  - Ajustes › Diagnóstico: tarea de prueba para comprobar todo lo anterior.
-- Preparar USB (en curso): lista los discos USB conectados (nunca los internos) con sus particiones, si tienen Ventoy y
-  qué versión, y si Overhaul se ejecuta desde ellos; descarga la última versión de Ventoy desde GitHub, comprueba su
-  SHA-256 y la guarda en `tools\ventoy\<versión>`.
-- Apps: una selección de las apps más útiles de Ninite y todas las de ArtCraft, mezcladas por categorías (lo básico
-  primero), con su logo (guardado en `tools\iconos`), su estado de desarrollo (alfa, en desarrollo…) y las ya instaladas
-  bloqueadas para no reinstalarlas. Las de ArtCraft se instalan
-  en silencio desde su MSI oficial de GitHub, comprobando el SHA-256; las de Ninite, con un único instalador de ninite.com
-  que muestra su ventana. La selección se guarda en `config\apps.json`.
-- Estado del equipo (Inicio y Equipo): chequeo de alrededor de un minuto que revisa discos (salud SMART, desgaste,
-  datos escritos, temperatura y velocidad de lectura), memoria, procesador (30 s al 100 %), gráfica, estabilidad,
-  dispositivos, red y batería. Cada chequeo se guarda en `informes\<ID del equipo>\estado\` y se compara con el anterior.
+---
 
-## Requisitos para desarrollar
+## 💡 Qué es Overhaul
 
-- SDK de .NET 10 (`winget install Microsoft.DotNet.SDK.10`)
-- Visual Studio 2026 o VS Code con C# Dev Kit (opcional)
+Cada vez que formateas un ordenador toca lo mismo: instalar el navegador y tus programas, actualizar Windows,
+comprobar que todo funciona, recuperar tus archivos… Overhaul reúne todo eso **en un solo programa que llevas en un USB**.
 
-## Compilar y ejecutar
+- **No se instala.** Es un único archivo, `Overhaul.exe`, que funciona directamente desde el USB.
+- **No necesita nada más.** Funciona en cualquier Windows 10 u 11 recién instalado.
+- **Va al grano.** Todo en español, con botones claros y un registro que te cuenta lo que va haciendo.
+- **Es seguro.** Solo descarga de las webs oficiales y comprueba que cada descarga es la original.
+
+Ese mismo USB sirve también para **instalar Windows o Linux**: Overhaul lo prepara con
+[Ventoy](https://www.ventoy.net/), y solo tienes que copiar ahí los archivos de instalación (ISO).
+
+## ✨ Qué puede hacer hoy
+
+| | Herramienta | Para qué sirve |
+|:-:|---|---|
+| 🩺 | **Estado del equipo** | Revisa en un minuto los discos, la memoria, el procesador, la gráfica, la batería y la red, y te dice con un semáforo 🟢🟡🔴 si algo va mal. Guarda cada revisión en el USB para que veas **cómo evoluciona tu equipo entre formateos**. |
+| 📦 | **Apps** | Marca las aplicaciones que quieres (Chrome, Discord, VLC, 7-Zip, LibreOffice, las de ArtCraft…) y se instalan solas. Recuerda tu selección para la próxima vez y no te deja reinstalar lo que ya tienes. |
+| 💾 | **Preparar USB** *(a medias)* | Muestra los USB conectados, si tienen Ventoy y qué versión, y descarga la última versión de Ventoy. |
+| 🖥️ | **Inicio** | Ficha rápida de tu ordenador: modelo, número de serie, Windows, procesador, memoria, gráfica y discos. |
+
+## 🚀 Cómo se usa
+
+1. **Copia `Overhaul.exe` en tu USB**, dentro de una carpeta llamada `Overhaul`.
+   *(De momento hay que generarlo; mira [Para desarrolladores](#-para-desarrolladores). Más adelante podrás descargarlo directamente desde GitHub.)*
+2. **Enchufa el USB** en el ordenador que quieras poner a punto y abre `Overhaul.exe`.
+3. **Acepta el aviso de Windows** que pide permisos de administrador (hacen falta para instalar programas y revisar el equipo).
+4. **Elige una herramienta** en el menú de la izquierda. Abajo verás el progreso y, si quieres, el registro con todo lo que hace.
+
+> 💡 Todo lo que Overhaul guarda (registros, revisiones del equipo, tu selección de apps, descargas) se queda
+> **en el propio USB**, junto a `Overhaul.exe`. Nada se queda en el ordenador.
+
+## 🗺️ Hoja de ruta
+
+Así va el proyecto. Cada parte se termina y se prueba antes de empezar la siguiente.
+
+**Leyenda:** ✅ terminado · 🧪 hecho, falta probarlo a fondo · 🔨 en marcha · ⏳ pendiente
+
+| | Parte | Qué aportará | Versión | Estado |
+|:-:|---|---|:-:|:-:|
+| 🧱 | Base del programa | Se abre como administrador, barra de progreso, registro, tareas sin que se congele la ventana | 0.1 | ✅ |
+| 🩺 | Estado del equipo | Revisión completa con semáforo e historial entre formateos | 0.1 | ✅ |
+| 📦 | Apps | Instalar tus aplicaciones favoritas marcando casillas | 0.3 | ✅ |
+| 💾 | Preparar USB | Dejar el USB listo para instalar Windows o Linux | 0.2 | 🔨 |
+| 🖥️ | Ficha del equipo | Informe completo del ordenador, listo para guardar o imprimir | 0.3 | ⏳ |
+| 🔄 | Actualizar | Poner al día Windows y todas las aplicaciones | 0.4 | ⏳ |
+| 🗄️ | Copia de seguridad | Guardar tus cosas antes de formatear y recuperarlas después | 0.5 | ⏳ |
+| 🧹 | Mantenimiento | Limpiar, reparar y acelerar Windows | 0.6 | ⏳ |
+| 📚 | Libros electrónicos | Convertir libros y pasarlos a tu lector o a tu Kindle | 0.7 | ⏳ |
+| ⚙️ | Ajustes | Preferencias de Overhaul | 1.0 | ⏳ |
+| 🪄 | Modo automático | Un solo botón que deja el equipo listo después de formatear | 1.0 | ⏳ |
+
+### 💾 Preparar USB · versión 0.2
+
+- [x] Ver los USB conectados, su capacidad y su espacio libre (los discos internos nunca aparecen)
+- [x] Saber si un USB ya tiene Ventoy y qué versión
+- [x] Descargar la última versión oficial de Ventoy y comprobar que es la original
+- [ ] Instalar o actualizar Ventoy en otro USB (con aviso claro antes de borrar nada)
+- [ ] Preparar el mismo USB desde el que se ejecuta Overhaul, sin perder Overhaul ni sus datos
+- [ ] Crear las carpetas `ISOs\Windows` e `ISOs\Linux` para ordenar los instaladores
+- [ ] Copiar Overhaul a un USB nuevo
+
+### 🖥️ Ficha del equipo · versión 0.3
+
+- [x] Resumen del hardware en la pantalla de Inicio
+- [x] Salud de los discos, la batería y los dispositivos sin driver (dentro de *Estado del equipo*)
+- [ ] Ficha completa: placa, BIOS, memoria por módulos, discos, pantallas, red…
+- [ ] Licencia de Windows: si está activado y qué clave trae la placa
+- [ ] Informe en una página web para guardar, imprimir o enviar
+
+### 📦 Apps · versión 0.3
+
+- [x] Una selección de las apps más útiles de Ninite y todas las de ArtCraft, por categorías y con su logo
+- [x] Estado de cada app de ArtCraft (alfa, en desarrollo…), que desaparece cuando la app está terminada
+- [x] Las apps ya instaladas aparecen marcadas y no se pueden reinstalar
+- [x] Tu selección se recuerda para el próximo formateo
+- [ ] Perfiles con nombre (por ejemplo *Casa*, *Trabajo*, *Juegos*)
+
+### 🔄 Actualizar · versión 0.4
+
+- [ ] Buscar e instalar las actualizaciones de Windows
+- [ ] Actualizar las aplicaciones instaladas
+- [ ] Actualizar las aplicaciones de la Microsoft Store
+
+### 🗄️ Copia de seguridad · versión 0.5
+
+- [ ] Copiar tus carpetas personales (Documentos, Escritorio, Imágenes…) al disco que elijas
+- [ ] Guardar la lista de aplicaciones instaladas
+- [ ] Guardar las redes Wi-Fi y sus contraseñas
+- [ ] Guardar la clave de Windows que trae la placa
+- [ ] Guardar los marcadores de los navegadores
+- [ ] Restaurarlo todo después de formatear
+
+### 🧹 Mantenimiento · versión 0.6
+
+- [ ] Liberar espacio: archivos temporales y la carpeta `Windows.old`
+- [ ] Reparar archivos dañados de Windows (SFC y DISM)
+- [ ] Revisar el disco en busca de errores
+- [ ] Analizar el equipo con Microsoft Defender
+- [ ] Elegir qué programas se abren al encender el ordenador
+- [ ] Arreglar problemas de conexión reiniciando la red
+- [ ] Programar la prueba completa de memoria *(ya disponible en Equipo)*
+
+### 📚 Libros electrónicos · versión 0.7
+
+- [ ] Convertir libros entre formatos (EPUB, MOBI, PDF…) con Calibre, sin instalarlo
+- [ ] Copiar libros al lector conectado por USB
+- [ ] Enviar libros a tu Kindle por correo
+
+### 🪄 Modo automático y versión 1.0
+
+- [ ] Un asistente que, tras formatear, actualiza Windows, instala tus apps y restaura tu copia de seguridad, en orden y sin vigilarlo
+- [ ] Ajustes de Overhaul
+- [ ] Versiones listas para descargar desde GitHub, sin tener que generarlas
+- [ ] Repaso final de diseño, textos y ayuda
+
+## ❓ Preguntas frecuentes
+
+<details>
+<summary><b>¿Tengo que instalar algo en el ordenador?</b></summary>
+
+No. Overhaul funciona directamente desde el USB y no deja nada instalado en el equipo. Las herramientas que
+necesita (como Ventoy) las descarga la primera vez a la carpeta `tools` del propio USB.
+</details>
+
+<details>
+<summary><b>¿Por qué pide permisos de administrador?</b></summary>
+
+Porque instalar programas, revisar la salud de los discos o preparar un USB son cosas que Windows solo permite a un
+administrador. Si dices que no, Overhaul se cierra sin tocar nada.
+</details>
+
+<details>
+<summary><b>¿Puede borrar mis datos?</b></summary>
+
+Solo una herramienta borra algo: <i>Preparar USB</i>, al instalar Ventoy en un USB. Te pedirá confirmación de forma
+muy clara antes de hacerlo y <b>nunca</b> trabaja con los discos internos del ordenador, solo con USB.
+</details>
+
+<details>
+<summary><b>¿Necesito internet?</b></summary>
+
+Para descargar aplicaciones, Ventoy o actualizaciones, sí. La revisión del estado del equipo y la ficha funcionan sin conexión.
+</details>
+
+<details>
+<summary><b>¿De dónde salen las aplicaciones? ¿Son seguras?</b></summary>
+
+De sus fuentes oficiales: las de [Ninite](https://ninite.com/) (Chrome, VLC, 7-Zip…) y las de
+[ArtCraft](https://getartcraft.com/) (alternativas gratuitas a Photoshop, Premiere y compañía). Las de ArtCraft se
+comprueban con su huella digital antes de instalarse. Ten en cuenta que la versión gratuita de Ninite es para uso personal.
+</details>
+
+<details>
+<summary><b>¿Qué quiere decir "Alfa" o "En desarrollo" junto a una app?</b></summary>
+
+Que sus autores aún la están terminando: puede tener fallos o funciones a medias. Cuando la publiquen como terminada,
+esa etiqueta desaparecerá sola.
+</details>
+
+<details>
+<summary><b>¿Dónde están los registros y las revisiones?</b></summary>
+
+En el USB, junto a `Overhaul.exe`: los registros en `logs`, las revisiones del equipo en `informes`, tu selección de
+apps en `config` y las descargas en `tools`. El botón <i>Abrir carpeta de logs</i> te lleva directamente.
+</details>
+
+---
+
+## 👩‍💻 Para desarrolladores
+
+<details>
+<summary>Compilar, probar y publicar</summary>
+
+Overhaul está hecho en **C# con WPF sobre .NET 10** y el tema Fluent de Windows (sigue el modo claro u oscuro del sistema).
+
+**Requisitos:** SDK de .NET 10 (`winget install Microsoft.DotNet.SDK.10`) y, opcionalmente, Visual Studio 2026 o
+VS Code con C# Dev Kit.
 
 ```powershell
+# Compilar y ejecutar (pide permisos de administrador en cada arranque)
 dotnet run --project src\Overhaul
-```
 
-Cada arranque pide permisos de administrador. Para trabajar solo en la interfaz sin el aviso de UAC, las
-compilaciones Debug se pueden abrir sin elevar:
-
-```powershell
+# Solo en Debug: abrir sin elevar, para trabajar en la interfaz sin el aviso de UAC
 $env:OVERHAUL_SIN_ADMIN = '1'; dotnet run --project src\Overhaul
-```
 
-## Llevarlo al USB
-
-```powershell
-.\Publicar.ps1            # genera publish\Overhaul.exe
+# Generar el exe portable (un único archivo de unos 60 MB que lleva .NET dentro)
+.\Publicar.ps1            # deja publish\Overhaul.exe
 .\Publicar.ps1 -Unidad E  # además lo copia a E:\Overhaul\Overhaul.exe
 ```
 
-Genera un único `Overhaul.exe` (unos 60 MB) que lleva .NET dentro: funciona en cualquier Windows 10/11 sin instalar nada.
+**Estructura del código** (`src\Overhaul`):
+
+| Carpeta | Contenido |
+|---|---|
+| `Views` | Pantallas de cada sección |
+| `Services` | Registro, tareas en segundo plano, rutas, permisos, descargas y acceso a disco |
+| `Services\Health` | Las comprobaciones de *Estado del equipo* |
+| `Services\Apps` | Catálogo, logos e instalación de apps |
+| `Services\Usb` | Discos USB y descarga de Ventoy |
+| `Themes` | Estilos y logo |
 
 Los iconos de la interfaz son caracteres de la fuente Segoe Fluent Icons (por ejemplo, E80F es «Inicio»).
+</details>
