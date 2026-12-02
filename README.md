@@ -21,6 +21,11 @@ Hecha en **C# con WPF sobre .NET 10** y el tema Fluent de Windows, que sigue el 
 - Preparar USB (en curso): lista los discos USB conectados (nunca los internos) con sus particiones, si tienen Ventoy y
   qué versión, y si Overhaul se ejecuta desde ellos; descarga la última versión de Ventoy desde GitHub, comprueba su
   SHA-256 y la guarda en `tools\ventoy\<versión>`.
+- Apps: una selección de las apps más útiles de Ninite y todas las de ArtCraft, mezcladas por categorías (lo básico
+  primero), con su logo (guardado en `tools\iconos`), su estado de desarrollo (alfa, en desarrollo…) y las ya instaladas
+  bloqueadas para no reinstalarlas. Las de ArtCraft se instalan
+  en silencio desde su MSI oficial de GitHub, comprobando el SHA-256; las de Ninite, con un único instalador de ninite.com
+  que muestra su ventana. La selección se guarda en `config\apps.json`.
 - Estado del equipo (Inicio y Equipo): chequeo de alrededor de un minuto que revisa discos (salud SMART, desgaste,
   datos escritos, temperatura y velocidad de lectura), memoria, procesador (30 s al 100 %), gráfica, estabilidad,
   dispositivos, red y batería. Cada chequeo se guarda en `informes\<ID del equipo>\estado\` y se compara con el anterior.

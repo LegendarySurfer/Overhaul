@@ -10,6 +10,7 @@ public static class AppPaths
 {
     public static string Root { get; } = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
 
+    public static string Config => Path.Combine(Root, "config");
     public static string Tools => Path.Combine(Root, "tools");
     public static string Logs => Path.Combine(Root, "logs");
     public static string Reports => Path.Combine(Root, "informes");

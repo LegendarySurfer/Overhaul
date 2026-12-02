@@ -24,17 +24,9 @@ public sealed record LocalVentoy(string Version, string Folder, string Exe);
 public static class VentoyDownloads
 {
     private const string LatestReleaseApi = "https://api.github.com/repos/ventoy/Ventoy/releases/latest";
-    private static readonly HttpClient Http = CreateClient();
     private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
 
     public static string Folder => Path.Combine(AppPaths.Tools, "ventoy");
-
-    private static HttpClient CreateClient()
-    {
-        var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan }; // Los límites de tiempo van por cancelación.
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Overhaul", AppInfo.Version)); // GitHub lo exige.
-        return client;
-    }
 
     /// <summary>La última versión publicada, con la URL del zip para Windows y su SHA-256.</summary>
     public static async Task<VentoyRelease> GetLatestAsync(CancellationToken token)
@@ -44,7 +36,7 @@ public static class VentoyDownloads
 
         using var request = new HttpRequestMessage(HttpMethod.Get, LatestReleaseApi);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
-        using var response = await Http.SendAsync(request, timeout.Token);
+        using var response = await Web.Client.SendAsync(request, timeout.Token);
         if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
         {
             throw new InvalidOperationException("GitHub ha limitado las consultas desde esta conexión; inténtalo dentro de un rato.");
@@ -147,38 +139,17 @@ public static class VentoyDownloads
     }
 
     /// <summary>Descarga el zip informando del progreso (0–90 %) y devuelve su SHA-256 en minúsculas.</summary>
-    private static async Task<string> DownloadFileAsync(VentoyRelease release, string path, TaskContext context)
-    {
-        using var response = await Http.GetAsync(release.ZipUrl, HttpCompletionOption.ResponseHeadersRead, context.Token);
-        response.EnsureSuccessStatusCode();
-        var total = response.Content.Headers.ContentLength ?? release.Size;
-
-        await using var input = await response.Content.ReadAsStreamAsync(context.Token);
-        await using var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, useAsync: true);
-        using var sha256 = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-
-        var buffer = new byte[1 << 16];
-        long done = 0;
-        var lastReport = Stopwatch.StartNew();
-        int read;
-        while ((read = await input.ReadAsync(buffer, context.Token)) > 0)
+    private static Task<string> DownloadFileAsync(VentoyRelease release, string path, TaskContext context) =>
+        Web.DownloadAsync(release.ZipUrl, path, (done, total) =>
         {
-            await output.WriteAsync(buffer.AsMemory(0, read), context.Token);
-            sha256.AppendData(buffer, 0, read);
-            done += read;
-            if (lastReport.ElapsedMilliseconds >= 200)
-            {
-                lastReport.Restart();
-                context.Report($"Descargando Ventoy {release.Version}: {Megabytes(done)} de {Megabytes(total)}",
-                    total > 0 ? done * 90.0 / total : null);
-            }
-        }
-        return Convert.ToHexStringLower(sha256.GetHashAndReset());
-    }
+            var size = total ?? release.Size;
+            context.Report($"Descargando Ventoy {release.Version}: {Megabytes(done)} de {Megabytes(size)}",
+                size > 0 ? done * 90.0 / size : null);
+        }, context.Token);
 
     private static async Task<string?> ReadChecksumAsync(string url, string fileName, CancellationToken token)
     {
-        var text = await Http.GetStringAsync(url, token);
+        var text = await Web.GetStringAsync(url, token);
         var match = Regex.Match(text, $@"^([0-9a-fA-F]{{64}})\s+\*?{Regex.Escape(fileName)}\s*$", RegexOptions.Multiline);
         return match.Success ? match.Groups[1].Value : null;
     }
