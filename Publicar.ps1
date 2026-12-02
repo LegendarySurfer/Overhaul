@@ -16,19 +16,37 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $salida = Join-Path $PSScriptRoot 'publish'
-
-dotnet publish (Join-Path $PSScriptRoot 'src\Overhaul') -c Release -o $salida --nologo
-if ($LASTEXITCODE -ne 0) { throw 'La publicación ha fallado.' }
-
 $exe = Join-Path $salida 'Overhaul.exe'
-Write-Host ('Generado {0} ({1:N0} MB)' -f $exe, ((Get-Item $exe).Length / 1MB)) -ForegroundColor Green
+
+# Un exe en ejecución no se puede sobrescribir: se comprueba antes de compilar para avisar con claridad.
+function Assert-FileNotInUse([string]$Ruta) {
+    if (-not (Test-Path -LiteralPath $Ruta)) { return }
+    try {
+        [System.IO.File]::Open($Ruta, 'Open', 'ReadWrite', 'None').Dispose()
+    }
+    catch [System.IO.IOException] {
+        throw "$Ruta está en uso. Cierra Overhaul (o lo que tenga abierto ese archivo) y vuelve a intentarlo."
+    }
+    catch [System.UnauthorizedAccessException] {
+        throw "No se puede sobrescribir $Ruta`: es de solo lectura o no tienes permiso."
+    }
+}
 
 if ($Unidad) {
     $letra = $Unidad.Substring(0, 1).ToUpperInvariant()
     if (-not (Test-Path "${letra}:\")) { throw "La unidad ${letra}: no existe." }
     if ("${letra}:" -eq $env:SystemDrive) { throw 'No se puede copiar a la unidad del sistema.' }
-
     $destino = "${letra}:\Overhaul"
+    Assert-FileNotInUse (Join-Path $destino 'Overhaul.exe')
+}
+Assert-FileNotInUse $exe
+
+dotnet publish (Join-Path $PSScriptRoot 'src\Overhaul') -c Release -o $salida --nologo
+if ($LASTEXITCODE -ne 0) { throw 'La publicación ha fallado.' }
+
+Write-Host ('Generado {0} ({1:N0} MB)' -f $exe, ((Get-Item $exe).Length / 1MB)) -ForegroundColor Green
+
+if ($Unidad) {
     New-Item -ItemType Directory -Path $destino -Force | Out-Null
     Copy-Item -LiteralPath $exe -Destination $destino -Force
     Write-Host "Copiado en $destino\Overhaul.exe" -ForegroundColor Green
