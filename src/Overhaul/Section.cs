@@ -7,6 +7,10 @@ public record Section(string Title, string Description, string Glyph, IReadOnlyL
 public sealed record HomeSection(string Title, string Description, string Glyph)
     : Section(Title, Description, Glyph, []);
 
+/// <summary>La sección Equipo (tiene su propia vista: estado del equipo e historial).</summary>
+public sealed record EquipmentSection(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
+    : Section(Title, Description, Glyph, Features);
+
 /// <summary>La página de ajustes (tiene su propia vista).</summary>
 public sealed record SettingsSection(string Title, string Description, string Glyph)
     : Section(Title, Description, Glyph, []);
@@ -25,8 +29,8 @@ public static class Sections
             "Instala o actualiza Ventoy y prepara las carpetas del USB.",
             "",
             ["Instalar o actualizar Ventoy", "Crear las carpetas para las ISOs de Windows y Linux", "Copiar Overhaul al USB"]),
-        new("Equipo",
-            "Ficha completa del hardware y estado del equipo.",
+        new EquipmentSection("Equipo",
+            "Estado del equipo, su evolución entre chequeos y la ficha completa del hardware.",
             "",
             ["Ficha de hardware y licencia de Windows", "Salud de los discos", "Informe de batería", "Dispositivos sin driver"]),
         new("Apps",
@@ -57,4 +61,6 @@ public static class Sections
         "");
 
     public static IReadOnlyList<Section> All { get; } = [Home, .. Tools, Settings];
+
+    public static EquipmentSection Equipment => Tools.OfType<EquipmentSection>().First();
 }

@@ -1,7 +1,8 @@
 <UserControl x:Class="Overhaul.Views.HomeView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:Overhaul">
+             xmlns:services="clr-namespace:Overhaul.Services"
+             xmlns:health="clr-namespace:Overhaul.Services.Health">
 
     <UserControl.Resources>
         <!-- Ficha de hardware: icono + nombre arriba y, debajo, cada dato con su detalle -->
@@ -154,28 +155,54 @@
             <ContentControl Grid.Row="2" Grid.Column="4" Style="{StaticResource TileHost}" Content="{Binding [5]}" />
         </Grid>
 
-        <!-- Accesos a las herramientas -->
-        <TextBlock Text="Herramientas" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,32,0,12" />
-        <ItemsControl ItemsSource="{x:Static local:Sections.Tools}" Margin="0,0,-12,0" Focusable="False">
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <UniformGrid Columns="3" />
-                </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                    <Button Style="{StaticResource TileButton}" Margin="0,0,12,12" Click="Tile_Click">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource IconText}" Text="{Binding Glyph}" FontSize="24"
-                                       HorizontalAlignment="Left"
+        <!-- Estado del equipo: resumen del último chequeo -->
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0" DataContext="{x:Static health:HealthState.Current}">
+            <StackPanel>
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                        <Button Content="Ver detalle e historial" Margin="0,0,8,0" Click="OpenEquipment_Click"
+                                Visibility="{Binding HasReport, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Content="Comprobar ahora" Style="{StaticResource AccentButtonStyle}" Click="CheckHealth_Click"
+                                IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Grid Width="32" Height="32" VerticalAlignment="Top">
+                            <Border Style="{StaticResource IconBackdrop}" />
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xE9D9;" HorizontalAlignment="Center"
                                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                            <TextBlock Text="{Binding Title}" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,12,0,4" />
-                            <TextBlock Text="{Binding Description}" Style="{StaticResource SecondaryText}" />
+                        </Grid>
+                        <StackPanel Margin="12,0,16,0">
+                            <TextBlock Text="Estado del equipo" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <TextBlock Text="{Binding LastCheckText}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" />
                         </StackPanel>
-                    </Button>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
+                    </StackPanel>
+                </DockPanel>
+
+                <TextBlock Style="{StaticResource SecondaryText}" Margin="44,12,0,0"
+                           Visibility="{Binding HasNoReport, Converter={StaticResource BoolToVisibility}}"
+                           Text="Revisa discos, memoria, procesador, gráfica, estabilidad, dispositivos, red y batería. Tarda alrededor de un minuto, no modifica nada y guarda el resultado en el USB para ver cómo evoluciona el equipo entre formateos." />
+
+                <ItemsControl ItemsSource="{Binding Components}" Margin="0,16,-16,-12" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="2" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,0,16,12">
+                                <TextBlock DockPanel.Dock="Left" Style="{StaticResource HealthStatusIcon}" FontSize="18"
+                                           VerticalAlignment="Top" Margin="0,1,10,0" ToolTip="{Binding StatusText}" />
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="{Binding Summary}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
 
     </StackPanel>
 </UserControl>

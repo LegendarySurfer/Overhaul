@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using Overhaul.Services;
+using Overhaul.Services.Health;
 
 namespace Overhaul.Views;
 
@@ -47,11 +48,10 @@ public partial class HomeView : UserControl
         Process.Start(new ProcessStartInfo(AppContext.BaseDirectory) { UseShellExecute = true });
     }
 
-    private void Tile_Click(object sender, RoutedEventArgs e)
+    private async void CheckHealth_Click(object sender, RoutedEventArgs e) => await HealthState.Current.RunAsync();
+
+    private void OpenEquipment_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: Section section } && Window.GetWindow(this) is MainWindow window)
-        {
-            window.Navigate(section);
-        }
+        if (Window.GetWindow(this) is MainWindow window) window.Navigate(Sections.Equipment);
     }
 }

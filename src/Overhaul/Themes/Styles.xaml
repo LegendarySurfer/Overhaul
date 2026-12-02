@@ -146,6 +146,29 @@
         </Setter>
     </Style>
 
+    <!-- Icono del estado de un componente (enlazado a una propiedad Status): bien, atención, mal, no aplica o sin datos -->
+    <Style x:Key="HealthStatusIcon" TargetType="TextBlock" BasedOn="{StaticResource IconText}">
+        <Setter Property="Text" Value="&#xE9CE;" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Status}" Value="Good">
+                <Setter Property="Text" Value="&#xE930;" />
+                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="Warning">
+                <Setter Property="Text" Value="&#xE7BA;" />
+                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="Bad">
+                <Setter Property="Text" Value="&#xEA39;" />
+                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="NotApplicable">
+                <Setter Property="Text" Value="&#xE738;" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- Tarjeta clicable de la página de inicio -->
     <Style x:Key="TileButton" TargetType="Button">
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />

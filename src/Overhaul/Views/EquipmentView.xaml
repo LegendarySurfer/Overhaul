@@ -1,0 +1,138 @@
+<UserControl x:Class="Overhaul.Views.EquipmentView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:services="clr-namespace:Overhaul.Services"
+             xmlns:health="clr-namespace:Overhaul.Services.Health">
+    <StackPanel DataContext="{x:Static health:HealthState.Current}">
+
+        <!-- Cabecera -->
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="Comprobar ahora"
+                        Style="{StaticResource AccentButtonStyle}" Click="CheckHealth_Click"
+                        IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="Estado del equipo" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Text="{Binding LastCheckText}" Style="{StaticResource SecondaryText}" Margin="0,4,0,0" />
+                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,8,0,0"
+                               Text="El chequeo tarda alrededor de un minuto (30 segundos con el procesador al 100 %), no modifica nada y se guarda en el USB. Cada dato se compara con el chequeo anterior." />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Un bloque por componente -->
+        <ItemsControl ItemsSource="{Binding Components}" Focusable="False" Margin="0,12,0,0">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <DockPanel>
+                                <Grid Width="32" Height="32" DockPanel.Dock="Left">
+                                    <Border Style="{StaticResource IconBackdrop}" />
+                                    <TextBlock Style="{StaticResource IconText}" Text="{Binding Glyph}" HorizontalAlignment="Center"
+                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                </Grid>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource HealthStatusIcon}" FontSize="16" />
+                                    <TextBlock Text="{Binding StatusText}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding Title}" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                           VerticalAlignment="Center" Margin="12,0,0,0" />
+                            </DockPanel>
+
+                            <StackPanel Margin="44,8,0,0">
+                                <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
+
+                                <ItemsControl ItemsSource="{Binding Details}" Focusable="False" Margin="0,6,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,2,0,0">
+                                                <TextBlock DockPanel.Dock="Left" Text="·" Margin="0,0,8,0"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                <TextBlock Text="{Binding}" Style="{StaticResource SecondaryText}" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- Datos medidos y cambio respecto al chequeo anterior -->
+                                <ItemsControl ItemsSource="{Binding Metrics}" Focusable="False" Margin="0,10,0,0"
+                                              Grid.IsSharedSizeScope="True">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,3,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="MetricName" />
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="MetricValue" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Name}" Margin="0,0,24,0"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Text}" FontWeight="SemiBold" Margin="0,0,24,0" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Change}" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Prueba completa de memoria -->
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Programar prueba de memoria…"
+                        Click="MemoryTest_Click" />
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="Prueba completa de memoria" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
+                               Text="El chequeo no puede revisar toda la RAM con Windows en marcha. El Diagnóstico de memoria de Windows la revisa entera al reiniciar (de 15 a 30 minutos); su resultado aparecerá en el siguiente chequeo." />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Historial -->
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0"
+                Visibility="{Binding HasReport, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <TextBlock Text="Historial de chequeos" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ItemsControl ItemsSource="{Binding HistoryItems}" Focusable="False" Margin="0,8,0,0" Grid.IsSharedSizeScope="True">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="HistoryDate" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="HistoryStatus" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding DateText}" Margin="0,0,24,0" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,24,0">
+                                    <TextBlock Style="{StaticResource HealthStatusIcon}" FontSize="14" />
+                                    <TextBlock Text="{Binding StatusText}" Margin="6,0,0,0" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding Counts}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <!-- Lo que falta de la sección -->
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource IconText}" Text="&#xE823;" FontSize="20"
+                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                <StackPanel Margin="12,0,0,0">
+                    <TextBlock Text="Próximamente" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="Ficha completa del hardware, licencia de Windows e informe en HTML." Style="{StaticResource SecondaryText}"
+                               Margin="0,4,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

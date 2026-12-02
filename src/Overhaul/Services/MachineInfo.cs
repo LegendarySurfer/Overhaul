@@ -92,6 +92,11 @@ public sealed partial record MachineInfo(
         return new SpecItem(caption, JoinParts(release, $"compilación {build}", architecture));
     }
 
+    private static Task<MachineId>? _machineId;
+
+    /// <summary>El ID del equipo, detectado una sola vez por sesión.</summary>
+    public static Task<MachineId> GetMachineIdAsync() => _machineId ??= Task.Run(DetectMachineId);
+
     /// <summary>Número de serie de la BIOS o, si la placa no trae uno válido, el nombre del equipo.</summary>
     public static MachineId DetectMachineId()
     {

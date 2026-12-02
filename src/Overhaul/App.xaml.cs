@@ -1,6 +1,7 @@
 ﻿using System.Windows;
 using System.Windows.Threading;
 using Overhaul.Services;
+using Overhaul.Services.Health;
 
 namespace Overhaul;
 
@@ -74,8 +75,9 @@ public partial class App : Application
     {
         try
         {
-            var machine = await Task.Run(() => MachineInfo.DetectMachineId());
+            var machine = await MachineInfo.GetMachineIdAsync();
             Log.OpenFile(AppPaths.Logs, machine.Id);
+            _ = HealthState.Current.LoadAsync(machine.Id);
 
             var origin = machine.FromBios ? "número de serie de la BIOS" : "nombre del equipo; la BIOS no trae un número de serie válido";
             Log.Info($"Equipo: {Environment.MachineName} · ID: {machine.Id} ({origin}).");

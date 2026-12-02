@@ -44,6 +44,13 @@ internal sealed class WmiRow(Dictionary<string, object?> values)
     public string Text(string name) =>
         values.TryGetValue(name, out var value) && value is not null ? value.ToString()!.Trim() : "";
 
+    /// <summary>El valor tal cual (por ejemplo, un byte[] o un bool), o null si no existe.</summary>
+    public object? Value(string name) => values.TryGetValue(name, out var value) ? value : null;
+
+    /// <summary>Como Number, pero null si el dato no existe (por ejemplo, un contador que el disco no informa).</summary>
+    public ulong? NumberOrNull(string name) =>
+        values.TryGetValue(name, out var value) && value is not null ? Number(name) : null;
+
     public ulong Number(string name)
     {
         if (!values.TryGetValue(name, out var value) || value is null) return 0;
