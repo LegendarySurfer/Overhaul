@@ -18,6 +18,9 @@ Hecha en **C# con WPF sobre .NET 10** y el tema Fluent de Windows, que sigue el 
     junto al exe.
   - Tareas largas en segundo plano, de una en una, con progreso, tiempo y cancelación en la barra inferior.
   - Ajustes › Diagnóstico: tarea de prueba para comprobar todo lo anterior.
+- Preparar USB (en curso): lista los discos USB conectados (nunca los internos) con sus particiones, si tienen Ventoy y
+  qué versión, y si Overhaul se ejecuta desde ellos; descarga la última versión de Ventoy desde GitHub, comprueba su
+  SHA-256 y la guarda en `tools\ventoy\<versión>`.
 - Estado del equipo (Inicio y Equipo): chequeo de alrededor de un minuto que revisa discos (salud SMART, desgaste,
   datos escritos, temperatura y velocidad de lectura), memoria, procesador (30 s al 100 %), gráfica, estabilidad,
   dispositivos, red y batería. Cada chequeo se guarda en `informes\<ID del equipo>\estado\` y se compara con el anterior.

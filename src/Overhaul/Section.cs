@@ -7,6 +7,10 @@ public record Section(string Title, string Description, string Glyph, IReadOnlyL
 public sealed record HomeSection(string Title, string Description, string Glyph)
     : Section(Title, Description, Glyph, []);
 
+/// <summary>La sección Preparar USB (tiene su propia vista: Ventoy y discos USB).</summary>
+public sealed record PrepareUsbSection(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
+    : Section(Title, Description, Glyph, Features);
+
 /// <summary>La sección Equipo (tiene su propia vista: estado del equipo e historial).</summary>
 public sealed record EquipmentSection(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
     : Section(Title, Description, Glyph, Features);
@@ -25,7 +29,7 @@ public static class Sections
 
     public static IReadOnlyList<Section> Tools { get; } =
     [
-        new("Preparar USB",
+        new PrepareUsbSection("Preparar USB",
             "Instala o actualiza Ventoy y prepara las carpetas del USB.",
             "",
             ["Instalar o actualizar Ventoy", "Crear las carpetas para las ISOs de Windows y Linux", "Copiar Overhaul al USB"]),

@@ -4,7 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
-namespace Overhaul.Services.Health;
+namespace Overhaul.Services;
 
 /// <summary>Registro de salud estándar de un disco NVMe (página de log 02h).</summary>
 internal sealed record NvmeHealthLog(
@@ -136,6 +136,39 @@ internal static class NativeDisk
         }
         clock.Stop();
         return read >= 64L << 20 ? read / 1e6 / clock.Elapsed.TotalSeconds : null;
+    }
+
+    /// <summary>
+    /// Lee bytes en bruto de un disco (solo lectura), por ejemplo el comienzo de una partición.
+    /// Null si no se puede (sin permisos, disco retirado…).
+    /// </summary>
+    public static byte[]? ReadRaw(int diskNumber, long offset, int length)
+    {
+        try
+        {
+            using var handle = Open(diskNumber, GenericRead, 0);
+            if (handle is null) return null;
+
+            // En un disco físico las lecturas tienen que ir alineadas al tamaño de sector: se alinea a 4 KiB.
+            const int alignment = 4096;
+            var start = offset / alignment * alignment;
+            var skip = (int)(offset - start);
+            var total = (skip + length + alignment - 1) / alignment * alignment;
+            var buffer = new byte[total];
+            var read = 0;
+            while (read < total)
+            {
+                var bytes = RandomAccess.Read(handle, buffer.AsSpan(read, Math.Min(4 << 20, total - read)), start + read);
+                if (bytes <= 0) break;
+                read += bytes;
+            }
+            return read > skip ? buffer.AsSpan(skip, Math.Min(length, read - skip)).ToArray() : null;
+        }
+        catch (Exception ex)
+        {
+            Log.Debug($"Disco {diskNumber}: no se puede leer en bruto: {ex.Message}");
+            return null;
+        }
     }
 
     private static SafeFileHandle? Open(int diskNumber, uint access, uint flags)
