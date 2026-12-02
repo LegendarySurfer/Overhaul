@@ -38,7 +38,7 @@ public static class Sections
             "",
             ["Instalar o actualizar Ventoy", "Crear las carpetas para las ISOs de Windows y Linux", "Copiar Overhaul al USB"]),
         new EquipmentSection("Equipo",
-            "Estado del equipo, su evolución entre chequeos y la ficha completa del hardware.",
+            "Estado del equipo, su evolución entre chequeos, la ficha completa del hardware y la licencia de Windows.",
             "",
             ["Ficha de hardware y licencia de Windows", "Salud de los discos", "Informe de batería", "Dispositivos sin driver"]),
         new AppsSection("Apps",

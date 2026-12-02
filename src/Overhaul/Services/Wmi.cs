@@ -35,6 +35,53 @@ internal static class Wmi
 
     public static WmiRow First(string wql, string scope = @"root\cimv2") =>
         Query(wql, scope).FirstOrDefault() ?? WmiRow.Empty;
+
+    /// <summary>
+    /// Como Query, pero pasa cada objeto a map mientras sigue vivo: sirve para leer objetos incrustados
+    /// (por ejemplo, la lista de modos de un monitor). Los objetos que map no puede leer se omiten.
+    /// </summary>
+    public static List<T> Select<T>(string wql, string scope, Func<ManagementBaseObject, T> map)
+    {
+        var items = new List<T>();
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(scope, wql);
+            using var results = searcher.Get();
+            foreach (ManagementBaseObject obj in results)
+            {
+                using (obj)
+                {
+                    try
+                    {
+                        items.Add(map(obj));
+                    }
+                    catch (Exception)
+                    {
+                        // Objeto incompleto: se omite.
+                    }
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Clase inexistente, WMI dañado, sin permisos… La información es opcional.
+        }
+        return items;
+    }
+
+    /// <summary>
+    /// Convierte una fecha de WMI (20240312000000.000000+060) en DateTime, o null si no es válida.
+    /// Se toma tal cual, sin aplicar la zona horaria: las fechas de drivers y BIOS son solo días
+    /// (a veces con asteriscos en la parte horaria) y convertirlas podría moverlas al día anterior.
+    /// </summary>
+    public static DateTime? Date(string cimDate) =>
+        cimDate.Length >= 14 && DateTime.TryParseExact(cimDate[..14], "yyyyMMddHHmmss", CultureInfo.InvariantCulture,
+            DateTimeStyles.None, out var date)
+            ? date
+            : cimDate.Length >= 8 && DateTime.TryParseExact(cimDate[..8], "yyyyMMdd", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var day)
+                ? day
+                : null;
 }
 
 internal sealed class WmiRow(Dictionary<string, object?> values)

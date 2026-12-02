@@ -54,4 +54,10 @@ public partial class HomeView : UserControl
     {
         if (Window.GetWindow(this) is MainWindow window) window.Navigate(Sections.Equipment);
     }
+
+    private void OpenSheet_Click(object sender, RoutedEventArgs e)
+    {
+        EquipmentView.OpenSheetNext = true;
+        OpenEquipment_Click(sender, e);
+    }
 }

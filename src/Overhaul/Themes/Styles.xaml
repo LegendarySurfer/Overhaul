@@ -169,6 +169,35 @@
         </Style.Triggers>
     </Style>
 
+    <!-- Pestaña de una sección (como el SelectorBar de WinUI): texto y una barrita de acento bajo la elegida -->
+    <Style x:Key="PivotTab" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="Margin" Value="0,0,28,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid Background="Transparent">
+                        <ContentPresenter Margin="0,4,0,12" HorizontalAlignment="Center" />
+                        <Border x:Name="Pill" Height="3" Width="22" CornerRadius="1.5" VerticalAlignment="Bottom"
+                                HorizontalAlignment="Center" Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                Visibility="Hidden" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Tarjeta clicable de la página de inicio -->
     <Style x:Key="TileButton" TargetType="Button">
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />

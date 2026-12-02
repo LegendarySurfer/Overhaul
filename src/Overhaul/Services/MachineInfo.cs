@@ -53,7 +53,7 @@ public sealed partial record MachineInfo(
             Motherboard: DetectMotherboard(bios));
     }
 
-    private static string DetectManufacturerModel(WmiRow system)
+    internal static string DetectManufacturerModel(WmiRow system)
     {
         var manufacturer = Clean(system.Text("Manufacturer"));
         var model = Clean(system.Text("Model"));
@@ -110,9 +110,7 @@ public sealed partial record MachineInfo(
         var cpus = Wmi.Query("SELECT Name, NumberOfCores, NumberOfLogicalProcessors FROM Win32_Processor");
         if (cpus.Count == 0) return new SpecItem(NotAvailable);
 
-        var name = TrademarkNoise().Replace(cpus[0].Text("Name"), "");
-        name = CpuWordBeforeFrequency().Replace(name, " @");
-        name = Spaces().Replace(name, " ").Trim();
+        var name = CleanProcessorName(cpus[0].Text("Name"));
         if (cpus.Count > 1) name = $"{cpus.Count} × {name}";
 
         var cores = cpus.Sum(c => (long)c.Number("NumberOfCores"));
@@ -150,7 +148,7 @@ public sealed partial record MachineInfo(
             .DistinctBy(g => g.Text("Name"), StringComparer.OrdinalIgnoreCase)
             .Select(g =>
             {
-                var name = Spaces().Replace(TrademarkNoise().Replace(g.Text("Name"), ""), " ").Trim();
+                var name = CleanDeviceName(g.Text("Name"));
                 var memory = videoMemory.TryGetValue(g.Text("Name"), out var bytes) ? FormatBinarySize(bytes) : "";
                 var driver = g.Text("DriverVersion");
                 return new SpecItem(name, JoinParts(memory, driver.Length > 0 ? $"driver {driver}" : ""));
@@ -163,7 +161,7 @@ public sealed partial record MachineInfo(
     /// Memoria dedicada de cada adaptador, leída del registro del driver.
     /// (Win32_VideoController.AdapterRAM no sirve: se queda en 4 GB como máximo.)
     /// </summary>
-    private static Dictionary<string, ulong> VideoMemoryByAdapter()
+    internal static Dictionary<string, ulong> VideoMemoryByAdapter()
     {
         var result = new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
         try
@@ -245,10 +243,17 @@ public sealed partial record MachineInfo(
 
     // ---- Utilidades de formato ----
 
-    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
+    /// <summary>Nombre del procesador sin (R), (TM) ni la palabra CPU delante de la frecuencia.</summary>
+    internal static string CleanProcessorName(string name) =>
+        Spaces().Replace(CpuWordBeforeFrequency().Replace(TrademarkNoise().Replace(name, ""), " @"), " ").Trim();
+
+    /// <summary>Nombre de un dispositivo sin (R), (TM) ni espacios de más.</summary>
+    internal static string CleanDeviceName(string name) => Spaces().Replace(TrademarkNoise().Replace(name, ""), " ").Trim();
+
+    internal static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
 
     /// <summary>Tamaño en GB/TB decimales, como lo anuncian los fabricantes de discos.</summary>
-    private static string FormatDecimalSize(ulong bytes)
+    internal static string FormatDecimalSize(ulong bytes)
     {
         if (bytes == 0) return "";
         var gb = bytes / 1e9;
@@ -258,7 +263,7 @@ public sealed partial record MachineInfo(
     }
 
     /// <summary>Tamaño en GB (o MB) binarios, como se anuncia la memoria RAM y la de vídeo.</summary>
-    private static string FormatBinarySize(ulong bytes)
+    internal static string FormatBinarySize(ulong bytes)
     {
         var gb = bytes / (double)(1UL << 30);
         if (gb < 1) return (bytes >> 20).ToString(Spanish) + " MB";
@@ -267,7 +272,7 @@ public sealed partial record MachineInfo(
             : gb.ToString("0.#", Spanish) + " GB";
     }
 
-    private static string MemoryType(ulong smbiosType) => smbiosType switch
+    internal static string MemoryType(ulong smbiosType) => smbiosType switch
     {
         20 => "DDR",
         21 => "DDR2",
@@ -281,7 +286,7 @@ public sealed partial record MachineInfo(
         _ => "",
     };
 
-    private static string DiskMediaType(ulong mediaType) => mediaType switch
+    internal static string DiskMediaType(ulong mediaType) => mediaType switch
     {
         3 => "HDD",
         4 => "SSD",
@@ -289,7 +294,7 @@ public sealed partial record MachineInfo(
         _ => "",
     };
 
-    private static string DiskBusType(ulong busType) => busType switch
+    internal static string DiskBusType(ulong busType) => busType switch
     {
         3 => "ATA",
         8 => "RAID",
@@ -301,20 +306,20 @@ public sealed partial record MachineInfo(
     };
 
     /// <summary>Une marca y modelo sin repetir la marca si el modelo ya la incluye.</summary>
-    private static string JoinBrand(string brand, string model)
+    internal static string JoinBrand(string brand, string model)
     {
         if (brand.Length == 0) return model;
         if (model.Length == 0) return brand;
         return model.StartsWith(brand, StringComparison.OrdinalIgnoreCase) ? model : $"{brand} {model}";
     }
 
-    private static string JoinParts(params string[] parts) =>
+    internal static string JoinParts(params string[] parts) =>
         string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
 
-    private static string OrNotAvailable(string value) => value.Length > 0 ? value : NotAvailable;
+    internal static string OrNotAvailable(string value) => value.Length > 0 ? value : NotAvailable;
 
     /// <summary>Descarta los valores de relleno que traen muchas placas ("To be filled by O.E.M.", "Default string"…).</summary>
-    private static string Clean(string value)
+    internal static string Clean(string value)
     {
         value = value.Trim();
         return value.Length == 0 || Placeholder().IsMatch(value) ? "" : value;

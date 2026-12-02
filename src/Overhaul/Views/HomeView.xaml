@@ -124,12 +124,20 @@
                     </WrapPanel>
                 </StackPanel>
 
-                <Button Grid.Column="2" VerticalAlignment="Top" Click="OpenFolder_Click">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource IconText}" Text="&#xE838;" FontSize="14" />
-                        <TextBlock Text="Abrir carpeta de Overhaul" Margin="8,0,0,0" />
-                    </StackPanel>
-                </Button>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button Margin="0,0,8,0" Click="OpenSheet_Click" AutomationProperties.Name="Ver ficha completa">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xE9F9;" FontSize="14" />
+                            <TextBlock Text="Ver ficha completa" Margin="8,0,0,0" />
+                        </StackPanel>
+                    </Button>
+                    <Button Click="OpenFolder_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xE838;" FontSize="14" />
+                            <TextBlock Text="Abrir carpeta de Overhaul" Margin="8,0,0,0" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
             </Grid>
         </Border>
 

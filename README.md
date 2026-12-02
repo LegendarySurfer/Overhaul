@@ -44,6 +44,7 @@ Ese mismo USB sirve también para **instalar Windows o Linux**: Overhaul lo prep
 | | Herramienta | Para qué sirve |
 |:-:|---|---|
 | 🩺 | **Estado del equipo** | Revisa en un minuto los discos, la memoria, el procesador, la gráfica, la batería y la red, y te dice con un semáforo 🟢🟡🔴 si algo va mal. Guarda cada revisión en el USB para que veas **cómo evoluciona tu equipo entre formateos**. |
+| 📋 | **Ficha y licencia** | Todo el hardware del equipo (placa, memoria ranura por ranura, pantallas, discos, red…), **si Windows está activado y la clave que trae la placa**. La guarda como una página web para verla, imprimirla o pasarla a PDF. |
 | 📦 | **Apps** | Marca las aplicaciones que quieres (Chrome, Discord, VLC, 7-Zip, LibreOffice, las de ArtCraft…) y se instalan solas. Recuerda tu selección para la próxima vez y no te deja reinstalar lo que ya tienes. |
 | 💾 | **Preparar USB** *(a medias)* | Muestra los USB conectados, si tienen Ventoy y qué versión, y descarga la última versión de Ventoy. |
 | 🖥️ | **Inicio** | Ficha rápida de tu ordenador: modelo, número de serie, Windows, procesador, memoria, gráfica y discos. |
@@ -70,8 +71,9 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 | 🧱 | Base del programa | Se abre como administrador, barra de progreso, registro, tareas sin que se congele la ventana | 0.1 | ✅ |
 | 🩺 | Estado del equipo | Revisión completa con semáforo e historial entre formateos | 0.1 | ✅ |
 | 📦 | Apps | Instalar tus aplicaciones favoritas marcando casillas | 0.3 | ✅ |
+| 🔌 | Electrónica e IoT | Apps para programar placas y encontrar y vigilar los aparatos de tu red | 0.3 | ⏳ |
 | 💾 | Preparar USB | Dejar el USB listo para instalar Windows o Linux | 0.2 | 🔨 |
-| 🖥️ | Ficha del equipo | Informe completo del ordenador, listo para guardar o imprimir | 0.3 | ⏳ |
+| 🖥️ | Ficha del equipo | Informe completo del ordenador, listo para guardar o imprimir | 0.3 | ✅ |
 | 🔄 | Actualizar | Poner al día Windows y todas las aplicaciones | 0.4 | ⏳ |
 | 🗄️ | Copia de seguridad | Guardar tus cosas antes de formatear y recuperarlas después | 0.5 | ⏳ |
 | 🧹 | Mantenimiento | Limpiar, reparar y acelerar Windows | 0.6 | ⏳ |
@@ -93,9 +95,9 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 
 - [x] Resumen del hardware en la pantalla de Inicio
 - [x] Salud de los discos, la batería y los dispositivos sin driver (dentro de *Estado del equipo*)
-- [ ] Ficha completa: placa, BIOS, memoria por módulos, discos, pantallas, red…
-- [ ] Licencia de Windows: si está activado y qué clave trae la placa
-- [ ] Informe en una página web para guardar, imprimir o enviar
+- [x] Ficha completa: placa, BIOS, arranque UEFI, Secure Boot y TPM, memoria ranura por ranura, pantallas, discos, red, sonido y batería
+- [x] Licencia de Windows: si está activado, qué tipo de licencia es, qué clave trae la placa y qué edición instalar al formatear
+- [x] Informe en una página web para guardar, imprimir o enviar, con la ficha y el último chequeo del estado
 
 ### 📦 Apps · versión 0.3
 
@@ -103,7 +105,14 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 - [x] Estado de cada app de ArtCraft (alfa, en desarrollo…), que desaparece cuando la app está terminada
 - [x] Las apps ya instaladas aparecen marcadas y no se pueden reinstalar
 - [x] Tu selección se recuerda para el próximo formateo
-- [ ] Perfiles con nombre (por ejemplo *Casa*, *Trabajo*, *Juegos*)
+
+### 🔌 Electrónica e IoT · versión 0.3
+
+Una categoría nueva dentro de *Apps* para trabajar con placas y aparatos conectados:
+
+- [ ] **Arduino IDE 2**: programar placas Arduino y ESP32
+- [ ] **Advanced IP Scanner**: encontrar la dirección IP de un sensor, una cámara o una placa recién conectada a tu red (los ESP32 aparecen con su fabricante, *Espressif*)
+- [ ] **Wireshark**: ver qué datos envía exactamente un aparato por la red
 
 ### 🔄 Actualizar · versión 0.4
 
@@ -122,6 +131,7 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 
 ### 🧹 Mantenimiento · versión 0.6
 
+- [ ] Quitar las apps que trae Windows de serie y no usas (Candy Crush, Xbox, Clipchamp…), sin que vuelvan a aparecer
 - [ ] Liberar espacio: archivos temporales y la carpeta `Windows.old`
 - [ ] Reparar archivos dañados de Windows (SFC y DISM)
 - [ ] Revisar el disco en busca de errores
@@ -190,7 +200,7 @@ esa etiqueta desaparecerá sola.
 <details>
 <summary><b>¿Dónde están los registros y las revisiones?</b></summary>
 
-En el USB, junto a `Overhaul.exe`: los registros en `logs`, las revisiones del equipo en `informes`, tu selección de
+En el USB, junto a `Overhaul.exe`: los registros en `logs`, las revisiones y las fichas del equipo en `informes`, tu selección de
 apps en `config` y las descargas en `tools`. El botón <i>Abrir carpeta de logs</i> te lleva directamente.
 </details>
 
@@ -225,6 +235,7 @@ $env:OVERHAUL_SIN_ADMIN = '1'; dotnet run --project src\Overhaul
 | `Views` | Pantallas de cada sección |
 | `Services` | Registro, tareas en segundo plano, rutas, permisos, descargas y acceso a disco |
 | `Services\Health` | Las comprobaciones de *Estado del equipo* |
+| `Services\Sheet` | La ficha del equipo, la licencia de Windows y el informe en HTML |
 | `Services\Apps` | Catálogo, logos e instalación de apps |
 | `Services\Usb` | Discos USB y descarga de Ventoy |
 | `Themes` | Estilos y logo |
