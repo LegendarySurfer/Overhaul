@@ -284,6 +284,15 @@ public static partial class AppInstaller
                 results.Add(new InstallResult(app, InstallOutcome.NotDetected, "No aparece entre los programas instalados."));
             }
         }
+
+        // Wireshark necesita Npcap para capturar, pero su instalación silenciosa (la de Ninite) no lo incluye,
+        // y la licencia gratuita de Npcap no permite instalarlo sin que el usuario pase por su asistente.
+        var wiresharkInstalled = results.Any(r => r.App.Key == "wireshark" && r.Outcome == InstallOutcome.Installed);
+        if (wiresharkInstalled && !after.Any(name => name.StartsWith("Npcap", StringComparison.OrdinalIgnoreCase)))
+        {
+            Log.Warning("Wireshark ya está instalado, pero para capturar tráfico le falta Npcap, que no se puede instalar solo: " +
+                        "descárgalo gratis de npcap.com e instálalo con las opciones que trae marcadas.");
+        }
         return results;
     }
 

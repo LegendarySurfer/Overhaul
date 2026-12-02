@@ -48,6 +48,7 @@ public static partial class AppCatalog
         ("juegos", "Juegos"),
         ("ia", "Inteligencia artificial"),
         ("desarrollo", "Desarrollo"),
+        ("iot", "Electrónica e IoT"),
         ("componentes", "Componentes de Windows"),
         (Other, "Otras"),
     ];
@@ -114,12 +115,24 @@ public static partial class AppCatalog
         ("pythonx3", "Python 3", "desarrollo", @"^Python 3\.\d+.*\(64-bit\)"),
         ("filezilla", "FileZilla", "desarrollo", @"^FileZilla\b"),
 
+        ("arduinoide2", "Arduino IDE 2", "iot", @"^Arduino IDE\b"),
+        ("advancedipscanner", "Advanced IP Scanner", "iot", @"^Advanced IP Scanner\b"),
+        ("wireshark", "Wireshark", "iot", @"^Wireshark\b"),
+
         ("vcredistx15", "Visual C++ 2015-2022 (64 bits)", "componentes", @"^Microsoft Visual C\+\+ 2015-20\d\d .*\(x64\)"),
         ("vcredist15", "Visual C++ 2015-2022 (32 bits)", "componentes", @"^Microsoft Visual C\+\+ 2015-20\d\d .*\(x86\)"),
         (".netx8", ".NET Desktop Runtime 8", "componentes", @"^Microsoft Windows Desktop Runtime - 8\..*\(x64\)"),
         (".netx10", ".NET Desktop Runtime 10", "componentes", @"^Microsoft Windows Desktop Runtime - 10\..*\(x64\)"),
         ("adoptjavax21", "Java 21", "componentes", @"^Eclipse Temurin JRE .*21\..*\(x64\)"),
     ];
+
+    // Descripción de las apps de Ninite menos conocidas: sale al pasar el ratón y el buscador también la tiene en cuenta.
+    private static readonly Dictionary<string, string> NiniteDescriptions = new()
+    {
+        ["arduinoide2"] = "Programa placas Arduino, ESP32 y compatibles.",
+        ["advancedipscanner"] = "Encuentra los aparatos de tu red (sensores, cámaras, placas ESP32…) con su IP y su fabricante.",
+        ["wireshark"] = "Muestra el tráfico de red para ver qué datos envía cada aparato. Para capturar necesita Npcap, que se instala aparte.",
+    };
 
     // Apps de ArtCraft (repositorio en github.com/storytold), con el estado conocido por si su web no se puede leer.
     private static readonly (string Repo, string Name, string Category, string Description, string KnownStatus)[] ArtCraftApps =
@@ -160,7 +173,8 @@ public static partial class AppCatalog
                 continue;
             }
             var info = ninite?.GetValueOrDefault(app.Slug);
-            apps.Add(new CatalogApp($"ninite:{app.Slug}", AppSource.Ninite, app.Slug, app.Name, app.Category, "",
+            apps.Add(new CatalogApp($"ninite:{app.Slug}", AppSource.Ninite, app.Slug, app.Name, app.Category,
+                NiniteDescriptions.GetValueOrDefault(app.Slug, ""),
                 Pattern(app.Detect), "", info?.Version ?? "", info?.IconUrl ?? ""));
         }
 
@@ -207,7 +221,9 @@ public static partial class AppCatalog
             foreach (Match match in NiniteApp().Matches(html))
             {
                 var title = WebUtility.HtmlDecode(match.Groups["title"].Value);
-                var version = TrailingVersion().Match(title) is { Success: true } v ? v.Value.Trim() : "";
+                // Algunas traen una nota al final que se quita antes de buscar la versión:
+                // «Network Protocol Analyzer 4.6.10 (32-bit machines get 3.6.24)».
+                var version = TrailingVersion().Match(TrailingNote().Replace(title, "")) is { Success: true } v ? v.Value.Trim() : "";
                 var icon = match.Groups["icon"].Success ? new Uri(new Uri("https://ninite.com/"), match.Groups["icon"].Value).AbsoluteUri : "";
                 versions[match.Groups["slug"].Value] = new NiniteInfo(version, icon);
             }
@@ -276,6 +292,9 @@ public static partial class AppCatalog
 
     [GeneratedRegex(@"\s\d[\w.\-]*$")]
     private static partial Regex TrailingVersion();
+
+    [GeneratedRegex(@"\s*\([^)]*\)\s*$")]
+    private static partial Regex TrailingNote();
 
     [GeneratedRegex("""data-track-app_name="(?<slug>[a-z0-9-]+)"[^>]*href="/apps/\k<slug>"[^>]*>""")]
     private static partial Regex ArtCraftCard();

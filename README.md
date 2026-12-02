@@ -71,7 +71,7 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 | 🧱 | Base del programa | Se abre como administrador, barra de progreso, registro, tareas sin que se congele la ventana | 0.1 | ✅ |
 | 🩺 | Estado del equipo | Revisión completa con semáforo e historial entre formateos | 0.1 | ✅ |
 | 📦 | Apps | Instalar tus aplicaciones favoritas marcando casillas | 0.3 | ✅ |
-| 🔌 | Electrónica e IoT | Apps para programar placas y encontrar y vigilar los aparatos de tu red | 0.3 | ⏳ |
+| 🔌 | Electrónica e IoT | Apps para programar placas y encontrar y vigilar los aparatos de tu red | 0.3 | 🧪 |
 | 💾 | Preparar USB | Dejar el USB listo para instalar Windows o Linux | 0.2 | 🔨 |
 | 🖥️ | Ficha del equipo | Informe completo del ordenador, listo para guardar o imprimir | 0.3 | ✅ |
 | 🔄 | Actualizar | Poner al día Windows y todas las aplicaciones | 0.4 | ⏳ |
@@ -110,9 +110,13 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 
 Una categoría nueva dentro de *Apps* para trabajar con placas y aparatos conectados:
 
-- [ ] **Arduino IDE 2**: programar placas Arduino y ESP32
-- [ ] **Advanced IP Scanner**: encontrar la dirección IP de un sensor, una cámara o una placa recién conectada a tu red (los ESP32 aparecen con su fabricante, *Espressif*)
-- [ ] **Wireshark**: ver qué datos envía exactamente un aparato por la red
+- [x] **Arduino IDE 2**: programar placas Arduino y ESP32
+- [x] **Advanced IP Scanner**: encontrar la dirección IP de un sensor, una cámara o una placa recién conectada a tu red (los ESP32 aparecen con su fabricante, *Espressif*)
+- [x] **Wireshark**: ver qué datos envía exactamente un aparato por la red
+
+> 💡 Para capturar tráfico, Wireshark necesita **Npcap**. Su versión gratuita no se puede instalar de forma
+> automática, así que, si falta, Overhaul te avisa al terminar: descárgalo de [npcap.com](https://npcap.com/#download)
+> e instálalo con las opciones que trae marcadas.
 
 ### 🔄 Actualizar · versión 0.4
 
