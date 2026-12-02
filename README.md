@@ -12,6 +12,12 @@ Hecha en **C# con WPF sobre .NET 10** y el tema Fluent de Windows, que sigue el 
 - Interfaz: menú lateral, página de inicio, una página «Próximamente» por sección, panel de registro y barra de estado.
 - Inicio detecta la información del equipo: nombre, fabricante y modelo, número de serie, Windows, permisos,
   procesador, memoria, gráfica, discos internos y placa base.
+- Base para las herramientas:
+  - Se abre siempre como administrador (si no lo es, se relanza pidiendo permiso) y solo una vez por equipo.
+  - Registro de la sesión en el panel y en `logs\<número de serie de la BIOS o nombre del equipo>_<fecha>.log`,
+    junto al exe.
+  - Tareas largas en segundo plano, de una en una, con progreso, tiempo y cancelación en la barra inferior.
+  - Ajustes › Diagnóstico: tarea de prueba para comprobar todo lo anterior.
 
 ## Requisitos para desarrollar
 
@@ -24,6 +30,13 @@ Hecha en **C# con WPF sobre .NET 10** y el tema Fluent de Windows, que sigue el 
 dotnet run --project src\Overhaul
 ```
 
+Cada arranque pide permisos de administrador. Para trabajar solo en la interfaz sin el aviso de UAC, las
+compilaciones Debug se pueden abrir sin elevar:
+
+```powershell
+$env:OVERHAUL_SIN_ADMIN = '1'; dotnet run --project src\Overhaul
+```
+
 ## Llevarlo al USB
 
 ```powershell
@@ -32,28 +45,5 @@ dotnet run --project src\Overhaul
 ```
 
 Genera un único `Overhaul.exe` (unos 60 MB) que lleva .NET dentro: funciona en cualquier Windows 10/11 sin instalar nada.
-
-## Estructura
-
-```
-Overhaul.slnx                Solución
-Publicar.ps1                 Genera el .exe portable y lo copia al USB
-nuget.config                 Origen de paquetes (nuget.org) solo para este proyecto
-assets\logo\
-  overhaul.svg               Logo (original vectorial)
-  overhaul.png               Logo en 512 px (para el README)
-  GenerarIcono.ps1           Regenera Overhaul.ico y overhaul.png desde Themes\Logo.xaml
-src\Overhaul\
-  Assets\Overhaul.ico        Icono del exe y de la ventana (16–256 px)
-  Themes\Logo.xaml           Logo vectorial que usa la app
-  Services\MachineInfo.cs    Detección de la información del equipo
-  Services\Wmi.cs            Consultas WMI que nunca fallan (devuelven vacío)
-  App.xaml                   Arranque y tema Fluent
-  MainWindow.xaml            Ventana: menú lateral, cabecera, página, registro y barra de estado
-  Section.cs                 Lista de secciones del menú (título, descripción, icono, funciones previstas)
-  Themes\Styles.xaml         Estilos propios (tarjetas, menú, mosaicos)
-  Views\HomeView.xaml        Página de inicio
-  Views\ComingSoonView.xaml  Página de las secciones aún sin hacer
-```
 
 Los iconos de la interfaz son caracteres de la fuente Segoe Fluent Icons (por ejemplo, E80F es «Inicio»).

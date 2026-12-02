@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Overhaul"
         xmlns:views="clr-namespace:Overhaul.Views"
+        xmlns:services="clr-namespace:Overhaul.Services"
         Style="{StaticResource {x:Type Window}}"
         Title="Overhaul" Icon="/Assets/Overhaul.ico"
         Width="1180" Height="760" MinWidth="920" MinHeight="600"
@@ -12,6 +13,9 @@
         <!-- Qué vista se muestra para cada sección -->
         <DataTemplate DataType="{x:Type local:HomeSection}">
             <views:HomeView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type local:SettingsSection}">
+            <views:SettingsView />
         </DataTemplate>
         <DataTemplate DataType="{x:Type local:Section}">
             <views:ComingSoonView />
@@ -60,7 +64,8 @@
                 <Image Source="{StaticResource LogoImage}" Width="32" Height="32" Margin="10,0,0,0" VerticalAlignment="Center" />
                 <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="Overhaul" FontSize="18" FontWeight="SemiBold" />
-                    <TextBlock Text="Versión 0.1.0" Style="{StaticResource CaptionTextBlockStyle}"
+                    <TextBlock Text="{Binding Source={x:Static services:AppInfo.Version}, StringFormat='Versión {0}'}"
+                               Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                 </StackPanel>
             </StackPanel>
@@ -113,26 +118,82 @@
                 <Border Grid.Row="2" Height="200" BorderThickness="0,1,0,0"
                         BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
                         Visibility="{Binding IsChecked, ElementName=LogToggle, Converter={StaticResource BoolToVisibility}}">
-                    <DockPanel Margin="20,12">
-                        <TextBlock DockPanel.Dock="Top" Text="Registro" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <TextBlock Text="Aquí aparecerán los mensajes de las tareas."
-                                   Style="{StaticResource SecondaryText}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <DockPanel Margin="20,8,12,8">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                            <Button DockPanel.Dock="Right" Click="OpenLogs_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource IconText}" Text="&#xE838;" FontSize="14" />
+                                    <TextBlock Text="Abrir carpeta de logs" Margin="8,0,0,0" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Text="Registro" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                        </DockPanel>
+
+                        <ListBox x:Name="LogList" ItemsSource="{x:Static services:Log.Entries}"
+                                 ItemContainerStyle="{StaticResource LogItem}" SelectionMode="Extended"
+                                 Background="Transparent" BorderThickness="0" Padding="0"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.CommandBindings>
+                                <CommandBinding Command="ApplicationCommands.Copy"
+                                                CanExecute="CopyLog_CanExecute" Executed="CopyLog_Executed" />
+                            </ListBox.CommandBindings>
+                            <ListBox.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Copiar" InputGestureText="Ctrl+C" Click="CopySelectedLog_Click" />
+                                    <MenuItem Header="Copiar todo" Click="CopyAllLog_Click" />
+                                </ContextMenu>
+                            </ListBox.ContextMenu>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate DataType="{x:Type services:LogEntry}">
+                                    <DockPanel>
+                                        <TextBlock Text="{Binding TimeText}" Margin="0,0,12,0" VerticalAlignment="Top"
+                                                   FontFamily="Cascadia Mono, Consolas" FontSize="12" Padding="0,1,0,0"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                        <TextBlock x:Name="Message" Text="{Binding Message}" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Level}" Value="Success">
+                                            <Setter TargetName="Message" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Level}" Value="Warning">
+                                            <Setter TargetName="Message" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Level}" Value="Error">
+                                            <Setter TargetName="Message" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                            <Setter TargetName="Message" Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
                     </DockPanel>
                 </Border>
 
-                <!-- Barra de estado -->
+                <!-- Barra de estado: tarea en curso, progreso y cancelación -->
                 <Border Grid.Row="3" Padding="20,8,12,8" BorderThickness="0,1,0,0"
                         BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
-                    <DockPanel>
+                    <DockPanel DataContext="{x:Static services:TaskManager.Current}">
                         <ToggleButton x:Name="LogToggle" DockPanel.Dock="Right">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource IconText}" Text="&#xE9D9;" FontSize="14" />
                                 <TextBlock Text="Registro" Margin="8,0,0,0" />
                             </StackPanel>
                         </ToggleButton>
-                        <TextBlock Text="Sin tareas en curso" VerticalAlignment="Center"
-                                   Style="{StaticResource SecondaryText}" />
+                        <Button DockPanel.Dock="Right" Content="Cancelar" Margin="0,0,8,0" Click="CancelTask_Click"
+                                IsEnabled="{Binding CanCancel}"
+                                Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,16,0" VerticalAlignment="Center"
+                                    Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}">
+                            <ProgressBar Width="180" VerticalAlignment="Center"
+                                         Value="{Binding Percent, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}" />
+                            <TextBlock Text="{Binding PercentText}" Width="44" TextAlignment="Right" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="{Binding ElapsedText}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                       FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </DockPanel>
                 </Border>
             </Grid>

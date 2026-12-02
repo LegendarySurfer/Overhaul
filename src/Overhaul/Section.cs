@@ -7,6 +7,10 @@ public record Section(string Title, string Description, string Glyph, IReadOnlyL
 public sealed record HomeSection(string Title, string Description, string Glyph)
     : Section(Title, Description, Glyph, []);
 
+/// <summary>La página de ajustes (tiene su propia vista).</summary>
+public sealed record SettingsSection(string Title, string Description, string Glyph)
+    : Section(Title, Description, Glyph, []);
+
 public static class Sections
 {
     // Iconos: códigos de Segoe Fluent Icons / Segoe MDL2 Assets.
@@ -47,11 +51,10 @@ public static class Sections
             ["Conversión de libros con Calibre", "Copia al lector conectado por USB", "Envío a Kindle por email"]),
     ];
 
-    public static Section Settings { get; } = new(
+    public static SettingsSection Settings { get; } = new(
         "Ajustes",
-        "Configuración de Overhaul.",
-        "",
-        ["Preferencias de la aplicación"]);
+        "Configuración y diagnóstico de Overhaul.",
+        "");
 
     public static IReadOnlyList<Section> All { get; } = [Home, .. Tools, Settings];
 }

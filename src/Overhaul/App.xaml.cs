@@ -1,15 +1,112 @@
 ﻿using System.Windows;
+using System.Windows.Threading;
 using Overhaul.Services;
 
 namespace Overhaul;
 
 public partial class App : Application
 {
+    private Mutex? _singleInstance;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
-        // Empezar a detectar el equipo mientras se abre la ventana.
-        _ = MachineInfo.GetAsync();
+        // Overhaul siempre trabaja como administrador: si no lo es, se relanza pidiendo permiso.
+        if (!Elevation.IsAdministrator() && !DevelopmentWithoutElevation())
+        {
+            if (!Elevation.TryRestartElevated(e.Args))
+            {
+                MessageBox.Show("Overhaul necesita permisos de administrador. Vuelve a abrirlo y acepta el aviso de Windows.",
+                    "Overhaul", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            Shutdown();
+            return;
+        }
+
+        // Una sola instancia por equipo.
+        _singleInstance = new Mutex(initiallyOwned: true, @"Global\Overhaul", out var isFirstInstance);
+        if (!isFirstInstance)
+        {
+            _singleInstance.Dispose();
+            _singleInstance = null;
+            MessageBox.Show("Overhaul ya está abierto en este equipo.", "Overhaul", MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown();
+            return;
+        }
+
+        DispatcherUnhandledException += OnUnhandledUiException;
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            Log.Error("Error no controlado en segundo plano", args.Exception);
+            args.SetObserved();
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception ex) Log.Error("Error fatal", ex);
+            Log.Close();
+        };
+
+        Log.AttachTo(Dispatcher);
+        Log.Info($"Overhaul {AppInfo.Version}: sesión iniciada.");
+        if (!Elevation.IsAdministrator()) Log.Warning("Ejecutando sin permisos de administrador (modo de desarrollo).");
+        _ = StartSessionLogAsync();
+
+        var window = new global::Overhaul.MainWindow();
+        MainWindow = window;
+        window.Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (_singleInstance is not null)
+        {
+            Log.Info("Sesión finalizada.");
+            Log.Close();
+            _singleInstance.ReleaseMutex();
+            _singleInstance.Dispose();
+        }
+        base.OnExit(e);
+    }
+
+    /// <summary>Crea el log de la sesión (su nombre lleva el ID del equipo) y anota los datos del equipo.</summary>
+    private static async Task StartSessionLogAsync()
+    {
+        try
+        {
+            var machine = await Task.Run(() => MachineInfo.DetectMachineId());
+            Log.OpenFile(AppPaths.Logs, machine.Id);
+
+            var origin = machine.FromBios ? "número de serie de la BIOS" : "nombre del equipo; la BIOS no trae un número de serie válido";
+            Log.Info($"Equipo: {Environment.MachineName} · ID: {machine.Id} ({origin}).");
+            var info = await MachineInfo.GetAsync();
+            Log.Info($"{info.ManufacturerModel} · {info.Windows.Title} ({info.Windows.Detail}).");
+            Log.Debug($"Carpeta de Overhaul: {AppPaths.Root}");
+        }
+        catch (Exception ex)
+        {
+            Log.Error("No se ha podido iniciar el registro de la sesión", ex);
+        }
+    }
+
+    private void OnUnhandledUiException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        Log.Error("Error inesperado en la interfaz", e.Exception);
+        MessageBox.Show($"Se ha producido un error inesperado:\n\n{e.Exception.Message}\n\nOverhaul sigue abierto y el detalle queda en el log.",
+            "Overhaul", MessageBoxButton.OK, MessageBoxImage.Error);
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// Solo en compilaciones Debug: con la variable de entorno OVERHAUL_SIN_ADMIN=1 se abre sin pedir
+    /// permisos de administrador, para trabajar en la interfaz sin el aviso de UAC.
+    /// </summary>
+    private static bool DevelopmentWithoutElevation()
+    {
+#if DEBUG
+        return Environment.GetEnvironmentVariable("OVERHAUL_SIN_ADMIN") == "1";
+#else
+        return false;
+#endif
     }
 }

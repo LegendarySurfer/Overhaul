@@ -1,0 +1,36 @@
+<UserControl x:Class="Overhaul.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:services="clr-namespace:Overhaul.Services">
+    <StackPanel>
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xEBE8;" FontSize="20"
+                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    <TextBlock Text="Diagnóstico" Style="{StaticResource SubtitleTextBlockStyle}" Margin="12,0,0,0" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource SecondaryText}" Margin="0,12,0,16"
+                           Text="Lanza una tarea larga simulada para comprobar que la ventana no se congela, que la barra inferior y el registro se actualizan y que se puede cancelar." />
+                <CheckBox x:Name="FailCheck" Content="Provocar un error a mitad de la tarea" Margin="0,0,0,16" />
+                <WrapPanel>
+                    <Button Content="Lanzar tarea de prueba" Style="{StaticResource AccentButtonStyle}" Margin="0,0,8,0"
+                            Click="RunTest_Click"
+                            IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
+                    <Button Content="Abrir carpeta de logs" Click="OpenLogs_Click" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource IconText}" Text="&#xE713;" FontSize="20"
+                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                <StackPanel Margin="12,0,0,0">
+                    <TextBlock Text="Preferencias" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Text="Próximamente." Style="{StaticResource SecondaryText}" Margin="0,4,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

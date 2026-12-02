@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
-using System.Security.Principal;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
@@ -8,6 +7,9 @@ namespace Overhaul.Services;
 
 /// <summary>Un dato para mostrar: valor principal y detalle secundario (opcional).</summary>
 public sealed record SpecItem(string Title, string Detail = "");
+
+/// <summary>Identificador del equipo para logs e informes, apto para nombres de archivo.</summary>
+public sealed record MachineId(string Id, bool FromBios);
 
 /// <summary>Resumen del equipo en el que se está ejecutando Overhaul, ya preparado para mostrar.</summary>
 public sealed partial record MachineInfo(
@@ -41,7 +43,7 @@ public sealed partial record MachineInfo(
             ComputerName: Environment.MachineName,
             ManufacturerModel: DetectManufacturerModel(system),
             SerialNumber: OrNotAvailable(Clean(bios.Text("SerialNumber"))),
-            IsAdministrator: DetectAdministrator(),
+            IsAdministrator: Elevation.IsAdministrator(),
             IsLaptop: system.Number("PCSystemType") == 2, // 2 = Mobile
             Windows: DetectWindows(),
             Processor: DetectProcessor(),
@@ -90,10 +92,12 @@ public sealed partial record MachineInfo(
         return new SpecItem(caption, JoinParts(release, $"compilación {build}", architecture));
     }
 
-    private static bool DetectAdministrator()
+    /// <summary>Número de serie de la BIOS o, si la placa no trae uno válido, el nombre del equipo.</summary>
+    public static MachineId DetectMachineId()
     {
-        using var identity = WindowsIdentity.GetCurrent();
-        return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+        var serial = Clean(Wmi.First("SELECT SerialNumber FROM Win32_BIOS").Text("SerialNumber"));
+        var id = UnsafeFileNameChars().Replace(serial.Length > 0 ? serial : Environment.MachineName, "_");
+        return new MachineId(id, FromBios: serial.Length > 0);
     }
 
     private static SpecItem DetectProcessor()
@@ -326,4 +330,7 @@ public sealed partial record MachineInfo(
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
+
+    [GeneratedRegex(@"[^A-Za-z0-9._-]")]
+    private static partial Regex UnsafeFileNameChars();
 }
