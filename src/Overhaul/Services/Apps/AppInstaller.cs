@@ -26,8 +26,7 @@ public static partial class AppInstaller
     public static async Task<IReadOnlyList<InstallResult>> InstallAsync(IReadOnlyList<CatalogApp> apps, TaskContext context)
     {
         var token = context.Token;
-        var folder = Path.Combine(Path.GetTempPath(), "Overhaul", "instaladores");
-        Directory.CreateDirectory(folder);
+        var folder = InstallersFolder();
         var before = InstalledPrograms.Read();
         var results = new List<InstallResult>();
 
@@ -232,28 +231,10 @@ public static partial class AppInstaller
         }
         if (pending.Count == 0) return results;
 
-        var url = $"https://ninite.com/{string.Join("-", pending.Select(a => a.Key))}/ninite.exe";
-        var installer = Path.Combine(folder, "ninite.exe");
         try
         {
-            context.Report("Ninite: descargando el instalador…", start);
             Log.Info($"Ninite instalará: {string.Join(", ", pending.Select(a => a.Name))}.");
-            await Web.DownloadAsync(url, installer, null, token);
-
-            context.Report("Ninite está instalando: sigue su ventana y ciérrala cuando termine", null);
-            Log.Info("Se abre Ninite. Cuando termine, cierra su ventana para que Overhaul compruebe el resultado.");
-            using var process = Process.Start(new ProcessStartInfo(installer) { UseShellExecute = true })
-                                ?? throw new InvalidOperationException("No se ha podido abrir Ninite.");
-            try
-            {
-                await process.WaitForExitAsync(token);
-            }
-            catch (OperationCanceledException)
-            {
-                try { process.Kill(entireProcessTree: true); } catch (Exception) { /* Ya había terminado. */ }
-                Log.Warning("Ninite cerrado a mitad: alguna app puede haber quedado sin instalar.");
-                throw;
-            }
+            await RunNiniteAsync(pending, folder, context, start);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -263,10 +244,6 @@ public static partial class AppInstaller
         {
             results.AddRange(pending.Select(app => Fail(app, $"Ninite: {ex.Message}")));
             return results;
-        }
-        finally
-        {
-            TryDelete(installer);
         }
 
         // Ninite no informa del resultado: se mira qué aparece ahora en la lista de programas instalados.
@@ -294,6 +271,65 @@ public static partial class AppInstaller
                         "descárgalo gratis de npcap.com e instálalo con las opciones que trae marcadas.");
         }
         return results;
+    }
+
+    /// <summary>
+    /// Descarga el instalador de Ninite con esas apps, lo abre y espera a que el usuario cierre su ventana.
+    /// Ninite instala las que faltan y actualiza las que ya están, así que sirve para las dos cosas.
+    /// </summary>
+    private static async Task RunNiniteAsync(IReadOnlyList<CatalogApp> apps, string folder, TaskContext context, double start)
+    {
+        var token = context.Token;
+        var url = $"https://ninite.com/{string.Join("-", apps.Select(a => a.Key))}/ninite.exe";
+        var installer = Path.Combine(folder, "ninite.exe");
+        try
+        {
+            context.Report("Ninite: descargando el instalador…", start);
+            await Web.DownloadAsync(url, installer, null, token);
+
+            context.Report("Ninite está trabajando: sigue su ventana y ciérrala cuando termine", null);
+            Log.Info("Se abre Ninite. Cuando termine, cierra su ventana para que Overhaul compruebe el resultado.");
+            using var process = Process.Start(new ProcessStartInfo(installer) { UseShellExecute = true })
+                                ?? throw new InvalidOperationException("No se ha podido abrir Ninite.");
+            try
+            {
+                await process.WaitForExitAsync(token);
+            }
+            catch (OperationCanceledException)
+            {
+                try { process.Kill(entireProcessTree: true); } catch (Exception) { /* Ya había terminado. */ }
+                Log.Warning("Ninite cerrado a mitad: alguna app puede haber quedado sin instalar o sin actualizar.");
+                throw;
+            }
+        }
+        finally
+        {
+            TryDelete(installer);
+        }
+    }
+
+    // ---- Para la sección Actualizar ----
+
+    /// <summary>Última versión publicada de una app de ArtCraft.</summary>
+    internal static async Task<string> LatestArtCraftVersionAsync(string repo, CancellationToken token) =>
+        (await ResolveArtCraftAsync(repo, token)).Version;
+
+    /// <summary>Instala encima la última versión de una app de ArtCraft: su MSI sustituye a la versión anterior.</summary>
+    internal static Task<InstallResult> UpdateArtCraftAsync(CatalogApp app, TaskContext context, double start, double share) =>
+        InstallArtCraftAsync(app, InstallersFolder(), context, start, share);
+
+    /// <summary>Pasa Ninite por esas apps (ya instaladas): las que tengan versión nueva se actualizan.</summary>
+    internal static Task UpdateWithNiniteAsync(IReadOnlyList<CatalogApp> apps, TaskContext context)
+    {
+        Log.Info($"Ninite actualizará, si hay versión nueva: {string.Join(", ", apps.Select(a => a.Name))}.");
+        return RunNiniteAsync(apps, InstallersFolder(), context, 0);
+    }
+
+    private static string InstallersFolder()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "Overhaul", "instaladores");
+        Directory.CreateDirectory(folder);
+        return folder;
     }
 
     // ---- Utilidades ----

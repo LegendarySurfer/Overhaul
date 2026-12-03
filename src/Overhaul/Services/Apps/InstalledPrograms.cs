@@ -2,15 +2,22 @@ using Microsoft.Win32;
 
 namespace Overhaul.Services.Apps;
 
+/// <summary>Un programa instalado: su nombre y su versión (vacía si no la declara).</summary>
+public sealed record InstalledProgram(string Name, string Version);
+
 /// <summary>Programas instalados según el registro de Windows (la lista de "Aplicaciones instaladas").</summary>
 public static class InstalledPrograms
 {
     private const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
 
     /// <summary>Nombres de los programas instalados para todos los usuarios (64 y 32 bits) y para el usuario actual.</summary>
-    public static List<string> Read()
+    public static List<string> Read() =>
+        ReadWithVersions().Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>Como Read, pero con la versión de cada programa.</summary>
+    public static List<InstalledProgram> ReadWithVersions()
     {
-        var names = new List<string>();
+        var programs = new List<InstalledProgram>();
         foreach (var (hive, view) in new[]
                  {
                      (RegistryHive.LocalMachine, RegistryView.Registry64),
@@ -28,7 +35,10 @@ public static class InstalledPrograms
                     try
                     {
                         using var entry = uninstall.OpenSubKey(subKeyName);
-                        if (entry?.GetValue("DisplayName") is string name && name.Trim().Length > 0) names.Add(name.Trim());
+                        if (entry?.GetValue("DisplayName") is string name && name.Trim().Length > 0)
+                        {
+                            programs.Add(new InstalledProgram(name.Trim(), (entry.GetValue("DisplayVersion") as string ?? "").Trim()));
+                        }
                     }
                     catch (Exception)
                     {
@@ -41,7 +51,7 @@ public static class InstalledPrograms
                 Log.Debug($"No se ha podido leer la lista de programas ({hive}, {view}): {ex.Message}");
             }
         }
-        return names.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return programs;
     }
 
     public static bool IsInstalled(CatalogApp app, IReadOnlyCollection<string> installed) =>

@@ -3,6 +3,53 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:services="clr-namespace:Overhaul.Services"
              xmlns:updates="clr-namespace:Overhaul.Services.Updates">
+
+    <UserControl.Resources>
+        <!-- Un grupo de actualizaciones (de Windows o de apps): nombre, explicación y una casilla por actualización -->
+        <DataTemplate x:Key="UpdateGroupTemplate">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,10">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Style="{StaticResource SecondaryText}" />
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding Description}" Style="{StaticResource SecondaryText}" Margin="0,2,0,12" />
+                    <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox Margin="0,0,0,10" IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanSelect}"
+                                          VerticalContentAlignment="Top">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                                        <WrapPanel Margin="0,2,0,0">
+                                            <TextBlock Text="{Binding Detail}" FontSize="12" Margin="0,0,10,0"
+                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                            <TextBlock x:Name="Result" Text="{Binding Result}" FontSize="12" FontWeight="SemiBold"
+                                                       TextWrapping="Wrap"
+                                                       Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </CheckBox>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding State}" Value="Installed">
+                                        <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding State}" Value="NeedsReboot">
+                                        <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding State}" Value="Failed">
+                                        <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <StackPanel>
     <StackPanel DataContext="{x:Static updates:UpdatesState.Current}">
 
         <!-- Windows 10: ya sin actualizaciones -->
@@ -85,62 +132,84 @@
         </Border>
 
         <!-- Actualizaciones por grupos -->
-        <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" Margin="0,12,0,0">
-            <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,10">
-                        <StackPanel>
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Style="{StaticResource SecondaryText}" />
-                                <TextBlock Text="{Binding Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                            </DockPanel>
-                            <TextBlock Text="{Binding Description}" Style="{StaticResource SecondaryText}" Margin="0,2,0,12" />
-                            <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <CheckBox Margin="0,0,0,10" IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanSelect}"
-                                                  VerticalContentAlignment="Top">
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
-                                                <WrapPanel Margin="0,2,0,0">
-                                                    <TextBlock Text="{Binding Detail}" FontSize="12" Margin="0,0,10,0"
-                                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                                                    <TextBlock x:Name="Result" Text="{Binding Result}" FontSize="12" FontWeight="SemiBold"
-                                                               Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}" />
-                                                </WrapPanel>
-                                            </StackPanel>
-                                        </CheckBox>
-                                        <DataTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding State}" Value="Installed">
-                                                <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding State}" Value="NeedsReboot">
-                                                <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding State}" Value="Failed">
-                                                <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
-                                            </DataTrigger>
-                                        </DataTemplate.Triggers>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource UpdateGroupTemplate}" Focusable="False" Margin="0,12,0,0" />
+    </StackPanel>
 
-        <!-- Lo que falta de la sección -->
+    <!-- ===== Aplicaciones ===== -->
+    <StackPanel DataContext="{x:Static updates:AppUpdatesState.Current}" Margin="0,12,0,0">
         <Border Style="{StaticResource Card}">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Style="{StaticResource IconText}" Text="&#xE823;" FontSize="20"
-                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                <StackPanel Margin="12,0,0,0">
-                    <TextBlock Text="Próximamente" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock Text="Actualizar las aplicaciones instaladas (con winget) y las de la Microsoft Store." Style="{StaticResource SecondaryText}"
-                               Margin="0,4,0,0" />
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button Content="Buscar actualizaciones" Style="{StaticResource AccentButtonStyle}" Click="AppsSearch_Click"
+                            IsEnabled="{Binding CanSearch}" Visibility="{Binding HasNoUpdates, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="Buscar otra vez" Margin="0,0,8,0" Click="AppsSearch_Click"
+                            IsEnabled="{Binding CanSearch}" Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="{Binding UpdateText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110" Click="AppsUpdate_Click"
+                            IsEnabled="{Binding CanUpdate}" Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+                <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                    <Border Style="{StaticResource IconBackdrop}" />
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE71D;" HorizontalAlignment="Center"
+                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                </Grid>
+                <StackPanel Margin="12,0,16,0">
+                    <TextBlock Text="Aplicaciones" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Text="{Binding SummaryText}" Margin="0,4,0,0" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsUpToDate}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
+                               Text="Con winget, que trae Windows, para casi todas las aplicaciones; las de ArtCraft, con su instalador oficial. Se actualizan sin ventanas, una a una." />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Sin winget (Windows recién instalado) -->
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                Visibility="{Binding WingetMissing, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE7BA;" FontSize="20" VerticalAlignment="Top"
+                               Margin="0,2,14,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                    <StackPanel>
+                        <TextBlock Text="winget no está disponible todavía" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
+                                   Text="En un Windows recién instalado aparece cuando la Microsoft Store actualiza el «Instalador de aplicaciones»: puede tardar unos minutos. Ábrelo en la Store, pulsa Actualizar y vuelve a buscar. Mientras tanto, Ninite puede actualizar las apps del catálogo que tengas instaladas." />
+                    </StackPanel>
+                </DockPanel>
+                <StackPanel Orientation="Horizontal" Margin="34,12,0,0">
+                    <Button Content="Abrir en la Microsoft Store" Margin="0,0,8,0" Click="OpenAppInstaller_Click" />
+                    <Button Content="{Binding NiniteText}" Click="NiniteUpdate_Click" IsEnabled="{Binding CanUseNinite}" />
                 </StackPanel>
             </StackPanel>
         </Border>
+
+        <!-- Error al buscar -->
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+        </Border>
+
+        <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource UpdateGroupTemplate}" Focusable="False" Margin="0,12,0,0" />
+    </StackPanel>
+
+    <!-- Lo que falta de la sección -->
+    <Border Style="{StaticResource Card}">
+        <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource IconText}" Text="&#xE823;" FontSize="20"
+                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+            <StackPanel Margin="12,0,0,0">
+                <TextBlock Text="Próximamente" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="Actualizar las aplicaciones de la Microsoft Store." Style="{StaticResource SecondaryText}" Margin="0,4,0,0" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
     </StackPanel>
 </UserControl>

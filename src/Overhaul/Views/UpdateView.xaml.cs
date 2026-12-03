@@ -18,6 +18,25 @@ public partial class UpdateView : UserControl
 
     private async void Install_Click(object sender, RoutedEventArgs e) => await UpdatesState.Current.InstallAsync();
 
+    private async void AppsSearch_Click(object sender, RoutedEventArgs e) => await AppUpdatesState.Current.SearchAsync();
+
+    private async void AppsUpdate_Click(object sender, RoutedEventArgs e) => await AppUpdatesState.Current.UpdateAsync();
+
+    private async void NiniteUpdate_Click(object sender, RoutedEventArgs e) => await AppUpdatesState.Current.UpdateWithNiniteAsync();
+
+    /// <summary>La página del «Instalador de aplicaciones» (que trae winget) en la Microsoft Store.</summary>
+    private void OpenAppInstaller_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1") { UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Log.Warning($"No se ha podido abrir la Microsoft Store: {ex.Message}");
+        }
+    }
+
     private void Reboot_Click(object sender, RoutedEventArgs e)
     {
         var answer = MessageBox.Show(Window.GetWindow(this)!,

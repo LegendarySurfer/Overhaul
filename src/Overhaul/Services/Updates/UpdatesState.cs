@@ -6,8 +6,11 @@ namespace Overhaul.Services.Updates;
 
 public enum UpdateItemState { Pending, Installed, NeedsReboot, Failed }
 
-/// <summary>Una actualización en la lista, con su casilla y, tras instalar, su resultado.</summary>
-public sealed class UpdateItem(WindowsUpdateInfo info, bool isChecked, Action selectionChanged) : INotifyPropertyChanged
+/// <summary>
+/// Una actualización en la lista (de Windows o de una app), con su casilla y, tras instalar, su resultado.
+/// Source es lo que representa: un WindowsUpdateInfo o un AppUpdateInfo.
+/// </summary>
+public sealed class UpdateItem(string title, string detail, object source, bool isChecked, Action selectionChanged) : INotifyPropertyChanged
 {
     private bool _isChecked = isChecked;
     private UpdateItemState _state;
@@ -15,9 +18,9 @@ public sealed class UpdateItem(WindowsUpdateInfo info, bool isChecked, Action se
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public WindowsUpdateInfo Info { get; } = info;
-    public string Title => Info.Title;
-    public string Detail => Info.Detail;
+    public object Source { get; } = source;
+    public string Title { get; } = title;
+    public string Detail { get; } = detail;
 
     /// <summary>Las ya instaladas no se pueden volver a marcar; las que han fallado, sí (para reintentar).</summary>
     public bool CanSelect => State is UpdateItemState.Pending or UpdateItemState.Failed;
@@ -178,9 +181,9 @@ public sealed class UpdatesState : INotifyPropertyChanged
         if (outcome == TaskOutcome.Completed && found is not null)
         {
             HasSearched = true;
-            _items = found.Select(u => new UpdateItem(u, GroupInfo.First(g => g.Kind == u.Kind).Checked, SelectionChanged)).ToList();
+            _items = found.Select(u => new UpdateItem(u.Title, u.Detail, u, GroupInfo.First(g => g.Kind == u.Kind).Checked, SelectionChanged)).ToList();
             Groups = GroupInfo
-                .Select(g => new UpdateGroup(g.Name, g.Description, _items.Where(i => i.Info.Kind == g.Kind).ToList()))
+                .Select(g => new UpdateGroup(g.Name, g.Description, _items.Where(i => ((WindowsUpdateInfo)i.Source).Kind == g.Kind).ToList()))
                 .Where(g => g.Items.Count > 0)
                 .ToList();
             Log.Info(found.Count == 0
@@ -206,7 +209,7 @@ public sealed class UpdatesState : INotifyPropertyChanged
         var name = selected.Count == 1 ? "Instalar 1 actualización de Windows" : $"Instalar {selected.Count} actualizaciones de Windows";
         await TaskManager.Current.RunAsync(name, context =>
         {
-            WindowsUpdate.Install(selected.Select(i => i.Info).ToList(), context, result =>
+            WindowsUpdate.Install(selected.Select(i => (WindowsUpdateInfo)i.Source).ToList(), context, result =>
             {
                 lock (results) results.Add(result);
                 dispatcher.Invoke(() => Apply(result));
@@ -228,7 +231,7 @@ public sealed class UpdatesState : INotifyPropertyChanged
 
     private void Apply(UpdateInstallResult result)
     {
-        if (_items.FirstOrDefault(i => ReferenceEquals(i.Info, result.Update)) is not { } item) return;
+        if (_items.FirstOrDefault(i => ReferenceEquals(i.Source, result.Update)) is not { } item) return;
         item.State = !result.Succeeded ? UpdateItemState.Failed
             : result.RebootRequired ? UpdateItemState.NeedsReboot
             : UpdateItemState.Installed;
