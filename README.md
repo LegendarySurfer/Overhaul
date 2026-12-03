@@ -46,7 +46,7 @@ Ese mismo USB sirve también para **instalar Windows o Linux**: Overhaul lo prep
 | 🩺 | **Estado del equipo** | Revisa en un minuto los discos, la memoria, el procesador, la gráfica, la batería y la red, y te dice con un semáforo 🟢🟡🔴 si algo va mal. Guarda cada revisión en el USB para que veas **cómo evoluciona tu equipo entre formateos**. |
 | 📋 | **Ficha y licencia** | Todo el hardware del equipo (placa, memoria ranura por ranura, pantallas, discos, red…), **si Windows está activado y la clave que trae la placa**. La guarda como una página web **sin datos personales** (ni claves, ni números de serie, ni datos de red), lista para enseñarla si vendes el equipo, imprimirla o pasarla a PDF. |
 | 📦 | **Apps** | Marca las aplicaciones que quieres (Chrome, Discord, VLC, 7-Zip, LibreOffice, las de ArtCraft…) y se instalan solas. Recuerda tu selección para la próxima vez y no te deja reinstalar lo que ya tienes. |
-| 🔄 | **Actualizar** *(a medias)* | Busca e instala las actualizaciones de **Windows Update**, también drivers y el antivirus, y te avisa cuando hay que reiniciar. Pone al día **todas tus aplicaciones** de una vez, sin ventanas. |
+| 🔄 | **Actualizar** | Busca e instala las actualizaciones de **Windows Update**, también drivers y el antivirus, y te avisa cuando hay que reiniciar. Pone al día **todas tus aplicaciones** de una vez, sin ventanas, y las de la **Microsoft Store**, viendo el progreso de cada una. |
 | 💾 | **Preparar USB** *(a medias)* | Muestra los USB conectados, si tienen Ventoy y qué versión, y descarga la última versión de Ventoy. |
 | 🖥️ | **Inicio** | Ficha rápida de tu ordenador: modelo, número de serie, Windows, procesador, memoria, gráfica y discos. |
 
@@ -75,7 +75,7 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 | 🔌 | Electrónica e IoT | Apps para programar placas y encontrar y vigilar los aparatos de tu red | 0.3 | 🧪 |
 | 💾 | Preparar USB | Dejar el USB listo para instalar Windows o Linux | 0.2 | 🔨 |
 | 🖥️ | Ficha del equipo | Informe completo del ordenador, listo para guardar o imprimir | 0.3 | ✅ |
-| 🔄 | Actualizar | Poner al día Windows y todas las aplicaciones | 0.4 | 🔨 |
+| 🔄 | Actualizar | Poner al día Windows y todas las aplicaciones | 0.4 | 🧪 |
 | 🗄️ | Copia de seguridad | Guardar tus cosas antes de formatear y recuperarlas después | 0.5 | ⏳ |
 | 🧹 | Mantenimiento | Limpiar, reparar y acelerar Windows | 0.6 | ⏳ |
 | 📚 | Libros electrónicos | Convertir libros y pasarlos a tu lector o a tu Kindle | 0.7 | ⏳ |
@@ -125,7 +125,7 @@ Una categoría nueva dentro de *Apps* para trabajar con placas y aparatos conect
 - [x] Buscar e instalar las actualizaciones de Windows, con los drivers y el antivirus, y avisar cuando hay que reiniciar
 - [x] Avisar si el equipo tiene Windows 10, que ya no recibe actualizaciones
 - [x] Actualizar las aplicaciones instaladas: con winget casi todas, las de ArtCraft con su instalador oficial y, si winget aún no está disponible, las del catálogo con Ninite
-- [ ] Actualizar las aplicaciones de la Microsoft Store
+- [x] Actualizar las aplicaciones de la Microsoft Store con la propia Store, viendo el progreso de cada app
 
 ### 🗄️ Copia de seguridad · versión 0.5
 

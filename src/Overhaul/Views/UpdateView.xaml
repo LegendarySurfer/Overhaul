@@ -182,7 +182,7 @@
                     <StackPanel>
                         <TextBlock Text="winget no está disponible todavía" FontWeight="SemiBold" />
                         <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                                   Text="En un Windows recién instalado aparece cuando la Microsoft Store actualiza el «Instalador de aplicaciones»: puede tardar unos minutos. Ábrelo en la Store, pulsa Actualizar y vuelve a buscar. Mientras tanto, Ninite puede actualizar las apps del catálogo que tengas instaladas." />
+                                   Text="En un Windows recién instalado aparece cuando la Microsoft Store actualiza el «Instalador de aplicaciones». Pulsa «Buscar e instalar» en Microsoft Store, más abajo (o ábrelo en la Store y pulsa Actualizar), espera unos minutos y vuelve a buscar. Mientras tanto, Ninite puede actualizar las apps del catálogo que tengas instaladas." />
                     </StackPanel>
                 </DockPanel>
                 <StackPanel Orientation="Horizontal" Margin="34,12,0,0">
@@ -200,16 +200,65 @@
         <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource UpdateGroupTemplate}" Focusable="False" Margin="0,12,0,0" />
     </StackPanel>
 
-    <!-- Lo que falta de la sección -->
-    <Border Style="{StaticResource Card}">
-        <StackPanel Orientation="Horizontal">
-            <TextBlock Style="{StaticResource IconText}" Text="&#xE823;" FontSize="20"
-                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-            <StackPanel Margin="12,0,0,0">
-                <TextBlock Text="Próximamente" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <TextBlock Text="Actualizar las aplicaciones de la Microsoft Store." Style="{StaticResource SecondaryText}" Margin="0,4,0,0" />
+    <!-- ===== Microsoft Store ===== -->
+    <Border Style="{StaticResource Card}" Margin="0,12,0,0" DataContext="{x:Static updates:StoreUpdatesState.Current}">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                <Button Content="Ver en la Store" Margin="0,0,8,0" Click="OpenStoreDownloads_Click" />
+                <Button Content="Buscar e instalar" Style="{StaticResource AccentButtonStyle}" Click="StoreUpdate_Click"
+                        IsEnabled="{Binding CanRequest}" />
             </StackPanel>
-        </StackPanel>
+            <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                <Border Style="{StaticResource IconBackdrop}" />
+                <TextBlock Style="{StaticResource IconText}" Text="&#xE719;" HorizontalAlignment="Center"
+                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+            </Grid>
+            <StackPanel Margin="12,0,16,0">
+                <TextBlock Text="Microsoft Store" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
+                           Text="Las apps de la Store (Fotos, Cámara, extensiones de vídeo, el Instalador de aplicaciones…) se actualizan con la propia Store: Overhaul le pide que busque e instale todo lo pendiente y sigue el progreso de cada una. Las que estén abiertas se actualizan al cerrarlas." />
+                <ItemsControl ItemsSource="{Binding Items}" Focusable="False" Margin="0,10,0,0" Grid.IsSharedSizeScope="True"
+                              Visibility="{Binding HasItems, Converter={StaticResource BoolToVisibility}}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,3,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="StoreAppName" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Name}" Margin="0,0,24,0" />
+                                <TextBlock x:Name="State" Grid.Column="1" Text="{Binding StateText}"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding State}" Value="Completed">
+                                    <Setter TargetName="State" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding State}" Value="Paused">
+                                    <Setter TargetName="State" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding State}" Value="Failed">
+                                    <Setter TargetName="State" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding Result}" Margin="0,8,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
+                           Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Succeeded}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </DockPanel>
     </Border>
     </StackPanel>
 </UserControl>

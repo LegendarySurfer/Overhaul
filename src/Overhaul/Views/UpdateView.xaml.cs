@@ -24,6 +24,10 @@ public partial class UpdateView : UserControl
 
     private async void NiniteUpdate_Click(object sender, RoutedEventArgs e) => await AppUpdatesState.Current.UpdateWithNiniteAsync();
 
+    private async void StoreUpdate_Click(object sender, RoutedEventArgs e) => await StoreUpdatesState.Current.RequestAsync();
+
+    private void OpenStoreDownloads_Click(object sender, RoutedEventArgs e) => StoreUpdates.OpenDownloadsPage();
+
     /// <summary>La página del «Instalador de aplicaciones» (que trae winget) en la Microsoft Store.</summary>
     private void OpenAppInstaller_Click(object sender, RoutedEventArgs e)
     {
