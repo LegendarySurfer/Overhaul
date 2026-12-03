@@ -133,7 +133,7 @@ Una categoría nueva dentro de *Apps* para trabajar con placas y aparatos conect
 Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y sin instalar nada:
 
 - [x] Encontrar todos los aparatos de la red en unos segundos, también los que no responden al ping (con su IP y su MAC)
-- [ ] El nombre de cada aparato
+- [x] El nombre de cada aparato (el de los PC con Windows y los NAS, y el que conoce el router)
 - [ ] El fabricante de cada aparato (Espressif, Raspberry Pi, TP-Link…) y avisar de las MAC privadas de los móviles
 - [ ] Sus servicios (web, MQTT, escritorio remoto, cámaras…) y un botón para abrir su web
 - [ ] Ponerles nombre, avisar de los aparatos nuevos, encender un PC a distancia y los nombres `.local`

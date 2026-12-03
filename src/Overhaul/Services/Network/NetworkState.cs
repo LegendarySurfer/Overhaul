@@ -7,6 +7,23 @@ namespace Overhaul.Services.Network;
 /// <summary>Un aparato tal y como se ve en la tabla.</summary>
 public sealed record DeviceView(NetworkDevice Device)
 {
+    public string Name => Device.Name?.Display is { Length: > 0 } name ? name : "Sin nombre";
+    public bool HasName => Device.Name?.Display.Length > 0;
+
+    /// <summary>De dónde sale el nombre, para el tooltip.</summary>
+    public string NameDetail
+    {
+        get
+        {
+            if (Device.IsThisComputer) return "El nombre de este equipo.";
+            if (Device.Name is not { } name || name.Display.Length == 0) return "El aparato no da su nombre ni al router ni por NetBIOS.";
+            var lines = new List<string>();
+            if (name.NetBios.Length > 0) lines.Add($"Nombre del equipo (NetBIOS): {name.NetBios}");
+            if (name.Dns.Length > 0) lines.Add($"Nombre en la red (DNS): {name.Dns}");
+            return string.Join("\n", lines);
+        }
+    }
+
     public string Ip => Device.Address.ToString();
     public string Mac => Device.Mac.Length > 0 ? Device.Mac : "—";
     public string Response => Device.PingMs switch
@@ -104,9 +121,10 @@ public sealed class NetworkState : INotifyPropertyChanged
 
         Devices = found.Select(d => new DeviceView(d)).ToList();
         var ping = found.Count(d => d.RespondsToPing);
-        Summary = $"{Plural(found.Count, "aparato encontrado", "aparatos encontrados")} · {ping} responden al ping · " +
+        var named = Devices.Count(d => d.HasName);
+        Summary = $"{Plural(found.Count, "aparato encontrado", "aparatos encontrados")} · {ping} responden al ping · {named} con nombre · " +
                   $"escaneado a las {DateTime.Now:HH:mm} en {stopwatch.Elapsed.TotalSeconds:0} s.";
-        Log.Info($"Red {network.Address}/{network.PrefixLength}: {Plural(found.Count, "aparato", "aparatos")} ({ping} responden al ping).");
+        Log.Info($"Red {network.Address}/{network.PrefixLength}: {Plural(found.Count, "aparato", "aparatos")} ({ping} responden al ping, {named} con nombre).");
         foreach (var name in new[] { nameof(Devices), nameof(HasDevices), nameof(Summary), nameof(HasSummary) }) Notify(name);
     }
 

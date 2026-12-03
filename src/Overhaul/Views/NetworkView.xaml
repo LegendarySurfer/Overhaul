@@ -33,14 +33,16 @@
                 <Grid Margin="0,0,0,8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="36" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceName" />
                         <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceIp" />
                         <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceMac" />
                         <ColumnDefinition Width="Auto" SharedSizeGroup="DevicePing" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="1" Text="Dirección IP" Style="{StaticResource SecondaryText}" FontWeight="SemiBold" Margin="0,0,28,0" />
-                    <TextBlock Grid.Column="2" Text="MAC" Style="{StaticResource SecondaryText}" FontWeight="SemiBold" Margin="0,0,28,0" />
-                    <TextBlock Grid.Column="3" Text="Respuesta" Style="{StaticResource SecondaryText}" FontWeight="SemiBold" Margin="0,0,28,0" />
+                    <TextBlock Grid.Column="1" Text="Nombre" Style="{StaticResource SecondaryText}" FontWeight="SemiBold" Margin="0,0,28,0" />
+                    <TextBlock Grid.Column="2" Text="Dirección IP" Style="{StaticResource SecondaryText}" FontWeight="SemiBold" Margin="0,0,28,0" />
+                    <TextBlock Grid.Column="3" Text="MAC" Style="{StaticResource SecondaryText}" FontWeight="SemiBold" Margin="0,0,28,0" />
+                    <TextBlock Grid.Column="4" Text="Respuesta" Style="{StaticResource SecondaryText}" FontWeight="SemiBold" Margin="0,0,28,0" />
                 </Grid>
                 <Border Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
                 <ItemsControl ItemsSource="{Binding Devices}" Focusable="False">
@@ -49,6 +51,7 @@
                             <Grid Margin="0,7,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="36" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceName" />
                                     <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceIp" />
                                     <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceMac" />
                                     <ColumnDefinition Width="Auto" SharedSizeGroup="DevicePing" />
@@ -56,17 +59,23 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Style="{StaticResource IconText}" Text="{Binding Glyph}" FontSize="16"
                                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                                <TextBox Grid.Column="1" Style="{StaticResource SelectableText}" Text="{Binding Ip, Mode=OneWay}"
+                                <TextBox x:Name="DeviceName" Grid.Column="1" Style="{StaticResource SelectableText}" Text="{Binding Name, Mode=OneWay}"
+                                         MaxWidth="240" TextWrapping="NoWrap" Margin="-2,0,28,0" VerticalAlignment="Center"
+                                         ToolTip="{Binding NameDetail}" />
+                                <TextBox Grid.Column="2" Style="{StaticResource SelectableText}" Text="{Binding Ip, Mode=OneWay}"
                                          FontFamily="Cascadia Mono, Consolas" Margin="-2,0,28,0" VerticalAlignment="Center" />
-                                <TextBox Grid.Column="2" Style="{StaticResource SelectableText}" Text="{Binding Mac, Mode=OneWay}"
+                                <TextBox Grid.Column="3" Style="{StaticResource SelectableText}" Text="{Binding Mac, Mode=OneWay}"
                                          FontFamily="Cascadia Mono, Consolas" Margin="-2,0,28,0" VerticalAlignment="Center" />
-                                <TextBlock x:Name="Ping" Grid.Column="3" Text="{Binding Response}" Margin="0,0,28,0" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="4" Text="{Binding Role}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                <TextBlock x:Name="Ping" Grid.Column="4" Text="{Binding Response}" Margin="0,0,28,0" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="5" Text="{Binding Role}" FontWeight="SemiBold" VerticalAlignment="Center"
                                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                             </Grid>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding RespondsToPing}" Value="False">
                                     <Setter TargetName="Ping" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding HasName}" Value="False">
+                                    <Setter TargetName="DeviceName" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
                                 </DataTrigger>
                             </DataTemplate.Triggers>
                         </DataTemplate>
@@ -83,7 +92,7 @@
                 <StackPanel Margin="12,0,0,0">
                     <TextBlock Text="Próximamente" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0" TextWrapping="Wrap"
-                               Text="El nombre y el fabricante de cada aparato, sus servicios (web, MQTT, cámaras…) y las placas conectadas por USB con su monitor serie." />
+                               Text="El fabricante de cada aparato, sus servicios (web, MQTT, cámaras…) y las placas conectadas por USB con su monitor serie." />
                 </StackPanel>
             </StackPanel>
         </Border>

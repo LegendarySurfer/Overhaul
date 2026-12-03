@@ -27,7 +27,7 @@ public sealed record LocalNetwork(
 }
 
 /// <summary>Un aparato encontrado en la red.</summary>
-public sealed record NetworkDevice(IPAddress Address, string Mac, long? PingMs, bool IsThisComputer, bool IsGateway)
+public sealed record NetworkDevice(IPAddress Address, string Mac, long? PingMs, bool IsThisComputer, bool IsGateway, DeviceName? Name = null)
 {
     public bool RespondsToPing => PingMs is not null;
 }
@@ -140,7 +140,7 @@ internal static class NetworkScanner
                     var count = Interlocked.Increment(ref done);
                     if (count % 16 == 0 || count == total)
                     {
-                        context.Report($"Preguntando a {count} de {total} direcciones… ({replies.Count} responden)", count * 80.0 / total);
+                        context.Report($"Preguntando a {count} de {total} direcciones… ({replies.Count} responden)", count * 70.0 / total);
                     }
                 }
             });
@@ -148,7 +148,7 @@ internal static class NetworkScanner
         }
 
         // 2. La tabla ARP: quién ha contestado a «¿quién tiene esta dirección?», aunque no conteste al ping.
-        context.Report("Comprobando los que no responden al ping…", 85);
+        context.Report("Comprobando los que no responden al ping…", 75);
         var arp = ReadArpTable(network);
 
         // 3. Los que solo están en la tabla ARP se confirman (la tabla puede tener aparatos que ya se han ido).
@@ -166,15 +166,23 @@ internal static class NetworkScanner
             if (AskArp(ip) is { } mac) arp[ip] = mac;
         }
 
+        var found = replies.Keys.Union(confirmed.Keys).Append(self).Distinct().OrderBy(ip => ip).ToList();
+
+        // 4. El nombre de cada uno (este equipo ya se sabe cómo se llama).
+        context.Report($"Buscando el nombre de {found.Count} aparatos…", 85);
+        var names = await NameResolver.ResolveAsync(found.Where(ip => ip != self).Select(ToIp).ToList(), token);
+
         var devices = new List<NetworkDevice>();
-        foreach (var ip in replies.Keys.Union(confirmed.Keys).Append(self).Distinct())
+        foreach (var ip in found)
         {
+            var address = ToIp(ip);
             var mac = ip == self ? network.Mac : confirmed.TryGetValue(ip, out var m) ? m : arp.GetValueOrDefault(ip, "");
             long? pingMs = replies.TryGetValue(ip, out var ms) ? ms : null;
-            devices.Add(new NetworkDevice(ToIp(ip), mac, pingMs, ip == self, ip == gateway));
+            var name = ip == self ? new DeviceName(Environment.MachineName, "") : names.GetValueOrDefault(address);
+            devices.Add(new NetworkDevice(address, mac, pingMs, ip == self, ip == gateway, name));
         }
         context.Report("Terminado", 100);
-        return devices.OrderBy(d => ToUInt(d.Address)).ToList();
+        return devices;
     }
 
     // ---- ARP ----
