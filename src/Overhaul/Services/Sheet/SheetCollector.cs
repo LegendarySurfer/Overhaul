@@ -104,7 +104,7 @@ internal static partial class SheetCollector
             { "Arquitectura", architecture },
             { "Idioma", Capitalize(CultureInfo.InstalledUICulture.NativeName) },
             { "Instalado o actualizado", installed?.ToString("d 'de' MMMM 'de' yyyy", Info.Spanish) },
-            { "Nombre del equipo", Environment.MachineName },
+            { "Nombre del equipo", FieldList.Private(Environment.MachineName) },
         });
     }
 
@@ -121,7 +121,7 @@ internal static partial class SheetCollector
         {
             { "Fabricante y modelo", Info.DetectManufacturerModel(system) },
             { "Tipo", system.Number("PCSystemType") switch { 1 => "Sobremesa", 2 => "Portátil", 3 => "Estación de trabajo", _ => "" } },
-            { "Nº de serie", Info.Clean(bios.Text("SerialNumber")) },
+            { "Nº de serie", FieldList.Private(Info.Clean(bios.Text("SerialNumber"))) },
             { "Placa base", Info.JoinBrand(Info.Clean(board.Text("Manufacturer")), Info.Clean(board.Text("Product"))) },
             { "BIOS", Info.JoinParts(Info.Clean(bios.Text("Manufacturer")), biosVersion) },
         };
@@ -423,7 +423,7 @@ internal static partial class SheetCollector
             var number = disk.Number("DeviceId");
             var fields = new FieldList
             {
-                { "Nº de serie", disk.Text("SerialNumber").Trim().TrimEnd('.') },
+                { "Nº de serie", FieldList.Private(disk.Text("SerialNumber").Trim().TrimEnd('.')) },
                 { "Firmware", disk.Text("FirmwareVersion") },
                 { "Tabla de particiones", styles.GetValueOrDefault(number) switch { 1 => "MBR", 2 => "GPT", _ => "" } },
             };
@@ -440,9 +440,10 @@ internal static partial class SheetCollector
                 }
                 var size = volume.Number("Size");
                 var freeSpace = volume.Number("FreeSpace");
-                var text = Info.JoinParts(volume.Text("VolumeName"), volume.Text("FileSystem"),
-                    $"{Info.FormatBinarySize(size)}, {Info.FormatBinarySize(freeSpace)} libres");
-                fields.Add($"Unidad {drive}", text, size > 0 && freeSpace < size / 10 ? SheetTone.Warning : SheetTone.Normal);
+                // El nombre de la unidad («Datos de Pablo»…) puede ser personal: el informe lo lleva sin él.
+                var details = Info.JoinParts(volume.Text("FileSystem"), $"{Info.FormatBinarySize(size)}, {Info.FormatBinarySize(freeSpace)} libres");
+                fields.Add($"Unidad {drive}", Info.JoinParts(volume.Text("VolumeName"), details),
+                    size > 0 && freeSpace < size / 10 ? SheetTone.Warning : SheetTone.Normal, publicValue: details);
             }
             if (withoutLetter > 0)
             {
@@ -480,8 +481,8 @@ internal static partial class SheetCollector
             // La MAC en uso (el Wi-Fi puede usar una aleatoria) y, si no se sabe, la de fábrica.
             var fields = new FieldList
             {
-                { "Dirección MAC", FormatMac(mac is { Length: > 0 } ? mac : adapter.Text("PermanentAddress")) },
-                { "Dirección IP", connected ? ips : "" },
+                { "Dirección MAC", FieldList.Private(FormatMac(mac is { Length: > 0 } ? mac : adapter.Text("PermanentAddress"))) },
+                { "Dirección IP", FieldList.Private(connected ? ips : "") },
                 { "Driver", Info.JoinParts(adapter.Text("DriverVersionString"), driverDate) },
             };
             return new SheetGroup(Info.CleanDeviceName(adapter.Text("InterfaceDescription")), subtitle, fields);

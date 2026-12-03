@@ -81,7 +81,7 @@ internal static partial class LicenseSheet
         if (isDigital) fields.Add("Clave instalada", $"Genérica de Windows {genericEdition}: la licencia digital no necesita clave");
         else if (installedKey is not null && installedKey.Equals(firmwareKey, StringComparison.OrdinalIgnoreCase)) fields.Add("Clave instalada", "La de la placa");
         else if (installedKey is not null) fields.Add("Clave instalada", installedKey, secret: true);
-        else if (partialKey.Length > 0) fields.Add("Clave instalada", $"•••••-•••••-•••••-•••••-{partialKey}");
+        else if (partialKey.Length > 0) fields.Add("Clave instalada", $"•••••-•••••-•••••-•••••-{partialKey}", isPrivate: true);
         AddFirmwareKey(fields, firmwareKey, firmwareEdition);
 
         var note = Advice(activated, channel, isDigital, genericEdition, firmwareKey, firmwareEdition, installedEdition, installedKey is not null);
@@ -126,7 +126,7 @@ internal static partial class LicenseSheet
                    "Si la licencia está vinculada a tu cuenta de Microsoft, también la recuperas iniciando sesión con ella.";
         }
         if (channel.StartsWith("VOLUME", StringComparison.Ordinal)) return "Licencia de empresa: la activación depende de tu organización.";
-        if (hasFullKey) return "Guarda la clave instalada (el informe la incluye): te hará falta para activar Windows si lo reinstalas.";
+        if (hasFullKey) return "Apunta la clave instalada (en Overhaul, con el botón «Mostrar»): te hará falta para activar Windows si lo reinstalas.";
         return "";
     }
 

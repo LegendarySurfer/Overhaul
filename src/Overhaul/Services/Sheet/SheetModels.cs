@@ -4,11 +4,26 @@ namespace Overhaul.Services.Sheet;
 public enum SheetTone { Normal, Good, Warning, Bad }
 
 /// <summary>
-/// Un dato de la ficha: nombre y valor. Los secretos (claves de Windows) se muestran ocultos en pantalla
-/// hasta pulsar «Mostrar»; en el informe guardado aparecen completos.
+/// Un dato de la ficha: nombre y valor.
+/// El informe guardado está pensado para enseñarlo o enviarlo (por ejemplo, al vender el equipo), así que no lleva
+/// datos personales: ni los secretos (claves de Windows, que en pantalla salen ocultos hasta pulsar «Mostrar»)
+/// ni los privados (números de serie, MAC, IP, nombre del equipo…). PublicValue, si lo hay, es la versión del
+/// valor sin datos personales que se usa en el informe (por ejemplo, una unidad sin su nombre).
 /// </summary>
-public sealed record SheetField(string Name, string Value, SheetTone Tone = SheetTone.Normal, bool IsSecret = false)
+public sealed record SheetField(
+    string Name,
+    string Value,
+    SheetTone Tone = SheetTone.Normal,
+    bool IsSecret = false,
+    bool IsPrivate = false,
+    string? PublicValue = null)
 {
+    /// <summary>Si se queda fuera del informe; en pantalla lleva un candado.</summary>
+    public bool IsHiddenInReport => IsSecret || IsPrivate;
+
+    /// <summary>Lo que se pone en el informe, o null si no se incluye.</summary>
+    public string? ReportValue => IsHiddenInReport ? null : PublicValue ?? Value;
+
     /// <summary>El valor con todo oculto salvo el último bloque, por ejemplo •••••-•••••-•••••-•••••-3V66T.</summary>
     public string MaskedValue
     {
@@ -63,8 +78,18 @@ public sealed record MachineSheet(
 /// <summary>Lista de datos que omite los vacíos, para no llenar la ficha de «No disponible».</summary>
 internal sealed class FieldList : List<SheetField>
 {
-    public void Add(string name, string? value, SheetTone tone = SheetTone.Normal, bool secret = false)
+    public void Add(string name, string? value, SheetTone tone = SheetTone.Normal, bool secret = false,
+        bool isPrivate = false, string? publicValue = null)
     {
-        if (!string.IsNullOrWhiteSpace(value)) Add(new SheetField(name, value.Trim(), tone, secret));
+        if (!string.IsNullOrWhiteSpace(value)) Add(new SheetField(name, value.Trim(), tone, secret, isPrivate, publicValue?.Trim()));
     }
+
+    /// <summary>Para los inicializadores: { "Nº de serie", FieldList.Private(serial) }.</summary>
+    public void Add(string name, PrivateValue value) => Add(name, value.Value, isPrivate: true);
+
+    /// <summary>Marca un valor como privado: se ve en Overhaul, pero no sale en el informe.</summary>
+    public static PrivateValue Private(string? value) => new(value);
 }
+
+/// <summary>Un valor privado para FieldList (ver FieldList.Private).</summary>
+internal readonly record struct PrivateValue(string? Value);

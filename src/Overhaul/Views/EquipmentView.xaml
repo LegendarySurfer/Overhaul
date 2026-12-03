@@ -14,7 +14,13 @@
                     <ColumnDefinition Width="Auto" SharedSizeGroup="SheetFieldName" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding Name}" Style="{StaticResource SecondaryText}" MaxWidth="180" Margin="0,0,16,0" />
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,0" VerticalAlignment="Top">
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource SecondaryText}" MaxWidth="180" />
+                    <!-- Candado: este dato se ve aquí, pero no sale en el informe guardado -->
+                    <TextBlock x:Name="PrivateIcon" Style="{StaticResource IconText}" Text="&#xE72E;" FontSize="11" Margin="6,1,0,0"
+                               VerticalAlignment="Top" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Visibility="Collapsed"
+                               ToolTip="Dato privado: no sale en el informe guardado" />
+                </StackPanel>
                 <DockPanel Grid.Column="1">
                     <ToggleButton x:Name="Reveal" DockPanel.Dock="Right" Content="Mostrar" Visibility="Collapsed"
                                   Padding="10,2" FontSize="12" Margin="8,-2,0,0" VerticalAlignment="Top" />
@@ -30,6 +36,9 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Tone}" Value="Bad">
                     <Setter TargetName="Value" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsHiddenInReport}" Value="True">
+                    <Setter TargetName="PrivateIcon" Property="Visibility" Value="Visible" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsSecret}" Value="True">
                     <Setter TargetName="Reveal" Property="Visibility" Value="Visible" />
@@ -283,6 +292,12 @@
                         <TextBlock Text="Ficha del equipo" Style="{StaticResource SubtitleTextBlockStyle}" />
                         <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
                                    Text="Todo el hardware de este equipo y su licencia de Windows. «Guardar informe» crea en el USB una página web con la ficha y el último chequeo del estado, para verla en cualquier navegador, imprimirla o guardarla como PDF." />
+                        <DockPanel Margin="0,6,0,0">
+                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE72E;" FontSize="12"
+                                       VerticalAlignment="Top" Margin="0,2,8,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Style="{StaticResource SecondaryText}"
+                                       Text="El informe no lleva datos personales (los marcados con el candado: claves, números de serie, MAC, IP y nombre del equipo), así que puedes enseñarlo o enviarlo, por ejemplo al vender el equipo." />
+                        </DockPanel>
                         <TextBlock x:Name="ReportStatus" Style="{StaticResource SecondaryText}" Margin="0,8,0,0" Visibility="Collapsed" />
                     </StackPanel>
                 </DockPanel>

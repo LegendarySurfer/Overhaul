@@ -26,9 +26,19 @@ internal static class SheetReport
 
     private static string Render(MachineSheet sheet, HealthReport? health, DateTime date)
     {
+        // El informe es para enseñarlo (por ejemplo, al vender el equipo): no lleva el nombre del equipo, ni números
+        // de serie, ni claves, ni datos de red. Todo lo que se escribe aquí sale de ReportValue, que ya los excluye.
         var html = new StringBuilder();
-        var edition = sheet.License.Groups.SelectMany(g => g.Fields).FirstOrDefault(f => f.Name == "Edición instalada")?.Value ?? "";
-        var hasKey = sheet.License.Groups.SelectMany(g => g.Fields).Any(f => f.IsSecret);
+        var summary = Info.JoinParts(
+            FieldValue(sheet, "procesador", "Modelo"),
+            FieldValue(sheet, "memoria", "Total") is { Length: > 0 } memory ? $"{memory} de RAM" : "");
+        var chips = new List<(string Text, string Class)>
+        {
+            (FieldValue(sheet, "equipo", "Tipo"), ""),
+            (FieldValue(sheet, "licencia", "Edición instalada"), ""),
+            (sheet.License.Headline, Tone(sheet.License.HeadlineTone)),
+            (FieldValue(sheet, "licencia", "Edición de esa clave") is { Length: > 0 } keyEdition ? $"Clave de {keyEdition} en la placa" : "", ""),
+        };
 
         html.Append($$"""
             <!doctype html>
@@ -37,23 +47,22 @@ internal static class SheetReport
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <meta name="generator" content="Overhaul {{E(AppInfo.Version)}}">
-            <title>Ficha de {{E(sheet.ComputerName)}} · {{date:dd/MM/yyyy}}</title>
+            <title>Ficha técnica · {{E(sheet.ManufacturerModel)}}</title>
             <style>{{Css}}</style>
             </head>
             <body>
             <main class="page">
             <header class="hero">
               <div>
-                <p class="eyebrow">Ficha del equipo</p>
-                <h1>{{E(sheet.ComputerName)}}</h1>
-                <p class="model">{{E(sheet.ManufacturerModel)}}</p>
+                <p class="eyebrow">Ficha técnica</p>
+                <h1>{{E(sheet.ManufacturerModel)}}</h1>
+                <p class="model">{{E(summary)}}</p>
                 <div class="chips">
-                  <span class="chip">Nº de serie <b>{{E(sheet.SerialNumber)}}</b></span>
+
             """);
-        if (edition.Length > 0) html.Append($"      <span class=\"chip\">{E(edition)}</span>\n");
-        if (sheet.License.HasHeadline)
+        foreach (var (text, cssClass) in chips.Where(c => c.Text.Length > 0))
         {
-            html.Append($"      <span class=\"chip {Tone(sheet.License.HeadlineTone)}\">{E(sheet.License.Headline)}</span>\n");
+            html.Append($"      <span class=\"chip {cssClass}\">{E(text)}</span>\n");
         }
         html.Append($$"""
                 </div>
@@ -73,10 +82,17 @@ internal static class SheetReport
         HealthCard(html, health);
 
         html.Append("<footer>");
-        html.Append($"Generado con Overhaul {E(AppInfo.Version)} · Guardado en el USB, en informes\\{E(sheet.MachineId)}");
-        if (hasKey) html.Append("<br>Contiene la clave de Windows de este equipo: compártelo solo con personas de confianza.");
+        html.Append($"Generado con Overhaul {E(AppInfo.Version)} el {date:dd/MM/yyyy}.<br>");
+        html.Append("Sin datos personales: no incluye claves de Windows, números de serie, direcciones de red ni el nombre del equipo.");
         html.Append("</footer>\n</main>\n</body>\n</html>\n");
         return html.ToString();
+    }
+
+    /// <summary>El valor de un dato tal y como puede salir en el informe (vacío si no existe o es privado).</summary>
+    private static string FieldValue(MachineSheet sheet, string sectionId, string name)
+    {
+        var section = sectionId == sheet.License.Id ? sheet.License : sheet.Sections.FirstOrDefault(s => s.Id == sectionId);
+        return section?.Groups.SelectMany(g => g.Fields).FirstOrDefault(f => f.Name == name)?.ReportValue ?? "";
     }
 
     private static void Card(StringBuilder html, SheetSection section, string extraClass = "")
@@ -86,17 +102,20 @@ internal static class SheetReport
 
         foreach (var group in section.Groups)
         {
+            // Solo los datos que pueden salir en el informe; un bloque que se queda sin nada que enseñar, no aparece.
+            var fields = group.Fields.Where(f => f.ReportValue is not null).ToList();
+            if (fields.Count == 0 && !group.HasTitle && !group.HasSubtitle) continue;
+
             html.Append("<div class=\"group\">");
             if (group.HasTitle) html.Append($"<h3>{E(group.Title)}</h3>");
             if (group.HasSubtitle) html.Append($"<p class=\"sub\">{E(group.Subtitle)}</p>");
-            if (group.Fields.Count > 0)
+            if (fields.Count > 0)
             {
                 html.Append("<dl>");
-                foreach (var field in group.Fields)
+                foreach (var field in fields)
                 {
-                    var classes = string.Join(" ", new[] { Tone(field.Tone), field.IsSecret ? "key" : "" }.Where(c => c.Length > 0));
-                    var attribute = classes.Length > 0 ? $" class=\"{classes}\"" : "";
-                    html.Append($"<dt>{E(field.Name)}</dt><dd{attribute}>{E(field.Value).Replace("\n", "<br>")}</dd>");
+                    var attribute = Tone(field.Tone) is { Length: > 0 } tone ? $" class=\"{tone}\"" : "";
+                    html.Append($"<dt>{E(field.Name)}</dt><dd{attribute}>{E(field.ReportValue!).Replace("\n", "<br>")}</dd>");
                 }
                 html.Append("</dl>");
             }
@@ -252,7 +271,6 @@ internal static class SheetReport
         dd.good { color: var(--good); }
         dd.warn { color: var(--warn); }
         dd.bad { color: var(--bad); }
-        dd.key { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13.5px; letter-spacing: .03em; }
         .note { margin: 14px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--soft); color: var(--muted); font-size: 13px; }
 
         .components { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-top: 14px; }

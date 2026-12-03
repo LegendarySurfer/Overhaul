@@ -56,7 +56,7 @@ internal static class MonitorSheet
                 { "Conexión", ConnectionText(connection) },
                 { "Fabricante", brand },
                 { "Fabricada en", year is > 1990 and < 2100 ? year.ToString(Info.Spanish) : "" },
-                { "Nº de serie", serial.Trim('0').Length > 0 ? serial : "" },
+                { "Nº de serie", FieldList.Private(serial.Trim('0').Length > 0 ? serial : "") },
             };
             groups.Add(new SheetGroup(title, subtitle, fields));
         }

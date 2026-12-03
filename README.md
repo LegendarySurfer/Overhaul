@@ -44,7 +44,7 @@ Ese mismo USB sirve también para **instalar Windows o Linux**: Overhaul lo prep
 | | Herramienta | Para qué sirve |
 |:-:|---|---|
 | 🩺 | **Estado del equipo** | Revisa en un minuto los discos, la memoria, el procesador, la gráfica, la batería y la red, y te dice con un semáforo 🟢🟡🔴 si algo va mal. Guarda cada revisión en el USB para que veas **cómo evoluciona tu equipo entre formateos**. |
-| 📋 | **Ficha y licencia** | Todo el hardware del equipo (placa, memoria ranura por ranura, pantallas, discos, red…), **si Windows está activado y la clave que trae la placa**. La guarda como una página web para verla, imprimirla o pasarla a PDF. |
+| 📋 | **Ficha y licencia** | Todo el hardware del equipo (placa, memoria ranura por ranura, pantallas, discos, red…), **si Windows está activado y la clave que trae la placa**. La guarda como una página web **sin datos personales** (ni claves, ni números de serie, ni datos de red), lista para enseñarla si vendes el equipo, imprimirla o pasarla a PDF. |
 | 📦 | **Apps** | Marca las aplicaciones que quieres (Chrome, Discord, VLC, 7-Zip, LibreOffice, las de ArtCraft…) y se instalan solas. Recuerda tu selección para la próxima vez y no te deja reinstalar lo que ya tienes. |
 | 💾 | **Preparar USB** *(a medias)* | Muestra los USB conectados, si tienen Ventoy y qué versión, y descarga la última versión de Ventoy. |
 | 🖥️ | **Inicio** | Ficha rápida de tu ordenador: modelo, número de serie, Windows, procesador, memoria, gráfica y discos. |
@@ -98,6 +98,7 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 - [x] Ficha completa: placa, BIOS, arranque UEFI, Secure Boot y TPM, memoria ranura por ranura, pantallas, discos, red, sonido y batería
 - [x] Licencia de Windows: si está activado, qué tipo de licencia es, qué clave trae la placa y qué edición instalar al formatear
 - [x] Informe en una página web para guardar, imprimir o enviar, con la ficha y el último chequeo del estado
+- [x] El informe no lleva datos personales (claves, números de serie, MAC, IP ni nombre del equipo), para poder enseñarlo al vender el equipo
 
 ### 📦 Apps · versión 0.3
 
@@ -246,3 +247,30 @@ $env:OVERHAUL_SIN_ADMIN = '1'; dotnet run --project src\Overhaul
 
 Los iconos de la interfaz son caracteres de la fuente Segoe Fluent Icons (por ejemplo, E80F es «Inicio»).
 </details>
+
+Sí, dos de ellas encajan muy bien dentro de Overhaul sin instalar nada. La tercera solo en parte.
+
+App	¿Se puede hacer dentro de Overhaul?	Cómo
+Advanced IP Scanner	✅ Sí, entera	Es la más fácil y la más útil (detalle abajo).
+Arduino IDE	🟡 Solo una parte	El IDE completo no: lleva editor, compiladores para cada placa y librerías. Pero sí lo que más se usa con un ESP32 fuera del IDE (detalle abajo).
+Wireshark	🟡 Capturar sí, analizar no	Windows 10 y 11 traen de serie una herramienta de captura, pktmon. Overhaul puede usarla para grabar el tráfico en un archivo .pcapng en el USB, sin Npcap ni nada instalado, y enseñar un resumen: con qué servidores habla cada aparato, por qué puertos y cuántos datos envía. Lo que no tiene sentido es copiar el análisis paquete a paquete de Wireshark, que es enorme. Ese archivo se abre luego en Wireshark en otro equipo si hace falta.
+El escáner de red haría esto:
+
+Detecta tu red, «pregunta» a todas sus direcciones a la vez en unos segundos y lista cada aparato con su IP, nombre, MAC y fabricante: los ESP32 salen como Espressif, y también se reconocen Raspberry Pi, Shelly, TP-Link…
+La lista de fabricantes sale de la oficial del IEEE y se descarga una vez a tools\, como hacemos con Ventoy.
+Si el aparato tiene página web (puerto 80 o 443), un botón la abre en el navegador.
+No necesita permisos especiales.
+Límite: un ESP32 en reposo profundo (deep sleep) no aparece mientras duerme, y los móviles salen con «MAC privada».
+La parte de Arduino:
+
+Placas conectadas: detecta lo que enchufas por USB (ESP32, Arduino, chips CH340 o CP2102), en qué puerto COM está y si le falta el driver.
+Monitor serie: ves lo que imprime la placa y puedes enviarle texto. Es sencillo de hacer.
+Grabar un firmware ya hecho (WLED, Tasmota, ESPHome…): con esptool, la herramienta oficial de Espressif, en versión portable en tools\. Es opcional, para más adelante.
+Lo que te propongo:
+
+Un apartado nuevo en el menú, «Red e IoT», empezando por el escáner de red. Es lo que más aporta y lo que mejor sustituye a una app.
+Después, placas conectadas y monitor serie.
+La captura con pktmon la dejaría para el final, porque tiene un límite: en una red normal tu PC solo ve su propio tráfico. Para ver el de un ESP32, el ESP32 tiene que conectarse a la zona Wi-Fi que crea el propio PC. Esto le pasaría igual a Wireshark.
+Las tres apps seguirían en Apps, para quien quiera la herramienta completa.
+
+¿Empezamos con el apartado «Red e IoT» y el escáner de red?
