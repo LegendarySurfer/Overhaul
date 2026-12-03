@@ -299,3 +299,4 @@ En ajuste:
 - Experimental: Transparencia al perder el foco (Ghost Mode): Cuando Always on Top está activo, si haces clic fuera del lanzador para trabajar en otra ventana, tu app se vuelve semitransparente (por ejemplo, al 40 % de opacidad) para que puedas ver lo que hay debajo sin cerrarla.
 - Cerrar procesos hijos al salir (Kill Switch): Un botón o ajuste de seguridad que, al cerrar el lanzador o expulsar el USB, cierra automáticamente todas las herramientas que abriste desde él para que Windows no te dé el clásico error de "No se puede expulsar el dispositivo porque está en uso".
 - Expulsión segura integrada (Safe Eject): Un ajuste para añadir un botón directo de "Expulsar USB" en la interfaz que cierra tus herramientas y desmonta el pendrive de forma segura con un solo clic.
+- Aplicacion futura para Linux u otros entornos de red.
