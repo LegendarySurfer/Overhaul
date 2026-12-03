@@ -26,6 +26,9 @@
         <DataTemplate DataType="{x:Type local:AppsSection}">
             <views:AppsView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type local:UpdateSection}">
+            <views:UpdateView />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type local:Section}">
             <views:ComingSoonView />
         </DataTemplate>

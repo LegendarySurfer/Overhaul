@@ -1,0 +1,252 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Windows;
+
+namespace Overhaul.Services.Updates;
+
+public enum UpdateItemState { Pending, Installed, NeedsReboot, Failed }
+
+/// <summary>Una actualización en la lista, con su casilla y, tras instalar, su resultado.</summary>
+public sealed class UpdateItem(WindowsUpdateInfo info, bool isChecked, Action selectionChanged) : INotifyPropertyChanged
+{
+    private bool _isChecked = isChecked;
+    private UpdateItemState _state;
+    private string _result = "";
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public WindowsUpdateInfo Info { get; } = info;
+    public string Title => Info.Title;
+    public string Detail => Info.Detail;
+
+    /// <summary>Las ya instaladas no se pueden volver a marcar; las que han fallado, sí (para reintentar).</summary>
+    public bool CanSelect => State is UpdateItemState.Pending or UpdateItemState.Failed;
+
+    public bool IsChecked
+    {
+        get => _isChecked && CanSelect;
+        set
+        {
+            if (CanSelect && Set(ref _isChecked, value)) selectionChanged();
+        }
+    }
+
+    public UpdateItemState State
+    {
+        get => _state;
+        set
+        {
+            if (!Set(ref _state, value)) return;
+            Notify(nameof(CanSelect));
+            Notify(nameof(IsChecked));
+            selectionChanged();
+        }
+    }
+
+    public string Result
+    {
+        get => _result;
+        set
+        {
+            if (Set(ref _result, value)) Notify(nameof(HasResult));
+        }
+    }
+
+    public bool HasResult => Result.Length > 0;
+
+    private bool Set<T>(ref T field, T value, [CallerMemberName] string name = "")
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value)) return false;
+        field = value;
+        Notify(name);
+        return true;
+    }
+
+    private void Notify(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
+public sealed record UpdateGroup(string Name, string Description, IReadOnlyList<UpdateItem> Items)
+{
+    public string CountText => Items.Count == 1 ? "1 actualización" : $"{Items.Count} actualizaciones";
+}
+
+/// <summary>Estado de la sección Actualizar › Windows Update.</summary>
+public sealed class UpdatesState : INotifyPropertyChanged
+{
+    public static UpdatesState Current { get; } = new();
+
+    // Grupos en pantalla, en orden, y si sus actualizaciones salen marcadas de entrada.
+    private static readonly (UpdateKind Kind, string Name, string Description, bool Checked)[] GroupInfo =
+    [
+        (UpdateKind.Quality, "Seguridad y calidad", "Las acumulativas y las de seguridad de Windows: las más importantes.", true),
+        (UpdateKind.Driver, "Drivers", "Los que Windows Update tiene para el hardware de este equipo.", true),
+        (UpdateKind.Defender, "Microsoft Defender", "Definiciones del antivirus de Windows.", true),
+        (UpdateKind.Optional, "Opcionales", "Mejoras y drivers en prueba. Microsoft solo las recomienda si tienes algún problema con el equipo.", false),
+        (UpdateKind.Upgrade, "Nueva versión de Windows", "Una actualización grande, como pasar de 24H2 a 25H2. Tarda bastante: mejor hacerla con calma.", false),
+    ];
+
+    private List<UpdateItem> _items = [];
+    private bool _searching;
+
+    private UpdatesState()
+    {
+        TaskManager.Current.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(TaskManager.IsBusy)) NotifyAll();
+        };
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public IReadOnlyList<UpdateGroup> Groups { get; private set; } = [];
+    public WindowsUpdateStatus? Status { get; private set; }
+    public bool HasSearched { get; private set; }
+    public string Error { get; private set; } = "";
+    public bool HasError => Error.Length > 0;
+
+    public bool HasUpdates => _items.Count > 0;
+    public bool HasNoUpdates => !HasUpdates;
+    public bool IsUpToDate => HasSearched && _items.Count == 0 && !_searching;
+    public bool RebootPending => Status?.RebootPending == true || _items.Any(i => i.State == UpdateItemState.NeedsReboot);
+    public bool IsManaged => Status?.ManagedByOrganization == true;
+
+    /// <summary>Windows 10 (compilaciones anteriores a la 22000) ya no recibe actualizaciones.</summary>
+    public bool IsWindows10 => Environment.OSVersion.Version.Build < 22000;
+
+    public int SelectedCount => _items.Count(i => i.IsChecked);
+    public bool CanSearch => TaskManager.Current.IsIdle;
+    public bool CanInstall => SelectedCount > 0 && TaskManager.Current.IsIdle;
+    public string InstallText => SelectedCount > 0 ? $"Instalar {SelectedCount}" : "Instalar";
+
+    public string SummaryText
+    {
+        get
+        {
+            if (_searching) return "Buscando actualizaciones… La primera vez puede tardar unos minutos.";
+            if (!HasSearched) return "Pulsa «Buscar actualizaciones» para ver qué le falta a este equipo.";
+            if (_items.Count == 0) return "Windows está al día: no hay actualizaciones pendientes.";
+            var pending = _items.Count(i => i.CanSelect);
+            if (pending == 0) return "Todas las actualizaciones encontradas están instaladas.";
+            return $"{Plural(pending, "actualización pendiente", "actualizaciones pendientes")} · {Plural(SelectedCount, "marcada", "marcadas")}.";
+        }
+    }
+
+    public string HistoryText
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (Status?.LastSearch is { } search) parts.Add($"Windows buscó por última vez el {search:dd/MM/yyyy} a las {search:HH:mm}");
+            if (Status?.LastInstall is { } install) parts.Add($"instaló el {install:dd/MM/yyyy} a las {install:HH:mm}");
+            return parts.Count > 0 ? string.Join(" e ", parts) + "." : "";
+        }
+    }
+
+    public bool HasHistory => HistoryText.Length > 0;
+
+    /// <summary>Lee el estado (reinicio pendiente, últimas búsquedas…) sin buscar nada. Se llama al abrir la sección.</summary>
+    public async Task LoadStatusAsync()
+    {
+        Status = await Task.Run(WindowsUpdate.ReadStatus);
+        NotifyAll();
+    }
+
+    public async Task SearchAsync()
+    {
+        IReadOnlyList<WindowsUpdateInfo>? found = null;
+        var error = "";
+        _searching = true;
+        Error = "";
+        NotifyAll();
+
+        // La búsqueda de Windows Update no se puede interrumpir a medias.
+        var outcome = await TaskManager.Current.RunAsync("Buscar actualizaciones de Windows", context =>
+        {
+            try
+            {
+                found = WindowsUpdate.Search(context);
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                throw;
+            }
+            return Task.CompletedTask;
+        }, cancellable: false);
+
+        _searching = false;
+        if (outcome == TaskOutcome.Completed && found is not null)
+        {
+            HasSearched = true;
+            _items = found.Select(u => new UpdateItem(u, GroupInfo.First(g => g.Kind == u.Kind).Checked, SelectionChanged)).ToList();
+            Groups = GroupInfo
+                .Select(g => new UpdateGroup(g.Name, g.Description, _items.Where(i => i.Info.Kind == g.Kind).ToList()))
+                .Where(g => g.Items.Count > 0)
+                .ToList();
+            Log.Info(found.Count == 0
+                ? "Windows está al día: no hay actualizaciones pendientes."
+                : $"Windows Update: {string.Join(", ", Groups.Select(g => $"{g.Name.ToLowerInvariant()} ({g.Items.Count})"))}.");
+        }
+        else if (outcome == TaskOutcome.Failed)
+        {
+            Error = error.Length > 0 ? error : "No se ha podido buscar actualizaciones. El detalle está en el registro.";
+        }
+        await LoadStatusAsync();
+    }
+
+    public async Task InstallAsync()
+    {
+        var selected = _items.Where(i => i.IsChecked).ToList();
+        if (selected.Count == 0) return;
+
+        var dispatcher = Application.Current.Dispatcher;
+        var results = new List<UpdateInstallResult>();
+        foreach (var item in selected) item.Result = "";
+
+        var name = selected.Count == 1 ? "Instalar 1 actualización de Windows" : $"Instalar {selected.Count} actualizaciones de Windows";
+        await TaskManager.Current.RunAsync(name, context =>
+        {
+            WindowsUpdate.Install(selected.Select(i => i.Info).ToList(), context, result =>
+            {
+                lock (results) results.Add(result);
+                dispatcher.Invoke(() => Apply(result));
+            });
+            return Task.CompletedTask;
+        });
+
+        var installed = results.Count(r => r.Succeeded);
+        var failed = results.Count(r => !r.Succeeded);
+        if (results.Count > 0)
+        {
+            var summary = $"Windows Update: {Plural(installed, "instalada", "instaladas")}" + (failed > 0 ? $", {Plural(failed, "con error", "con error")}" : "");
+            if (failed > 0) Log.Warning(summary + ".");
+            else Log.Success(summary + ".");
+        }
+        await LoadStatusAsync();
+        if (RebootPending) Log.Info("Hay que reiniciar el equipo para terminar de instalar. Después, vuelve a buscar actualizaciones.");
+    }
+
+    private void Apply(UpdateInstallResult result)
+    {
+        if (_items.FirstOrDefault(i => ReferenceEquals(i.Info, result.Update)) is not { } item) return;
+        item.State = !result.Succeeded ? UpdateItemState.Failed
+            : result.RebootRequired ? UpdateItemState.NeedsReboot
+            : UpdateItemState.Installed;
+        item.Result = result.Message;
+        NotifyAll();
+    }
+
+    private void SelectionChanged()
+    {
+        foreach (var name in new[] { nameof(SelectedCount), nameof(CanInstall), nameof(InstallText), nameof(SummaryText) })
+        {
+            Notify(name);
+        }
+    }
+
+    private static string Plural(int count, string singular, string plural) => $"{count} {(count == 1 ? singular : plural)}";
+
+    private void NotifyAll() => Notify("");
+
+    private void Notify([CallerMemberName] string name = "") => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}

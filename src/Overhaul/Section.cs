@@ -19,6 +19,10 @@ public sealed record AppsSection(string Title, string Description, string Glyph,
 public sealed record EquipmentSection(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
     : Section(Title, Description, Glyph, Features);
 
+/// <summary>La sección Actualizar (tiene su propia vista: Windows Update).</summary>
+public sealed record UpdateSection(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
+    : Section(Title, Description, Glyph, Features);
+
 /// <summary>La página de ajustes (tiene su propia vista).</summary>
 public sealed record SettingsSection(string Title, string Description, string Glyph)
     : Section(Title, Description, Glyph, []);
@@ -45,7 +49,7 @@ public static class Sections
             "Elige las aplicaciones de Ninite y ArtCraft que quieres y se instalan en el equipo.",
             "",
             ["Apps de Ninite y ArtCraft por categorías", "Instalación de las seleccionadas", "Apps ya instaladas marcadas"]),
-        new("Actualizar",
+        new UpdateSection("Actualizar",
             "Windows Update y actualización de las aplicaciones.",
             "",
             ["Windows Update", "Actualizar aplicaciones con winget", "Actualizar aplicaciones de la Microsoft Store"]),
