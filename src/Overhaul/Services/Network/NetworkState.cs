@@ -1,0 +1,116 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+
+namespace Overhaul.Services.Network;
+
+/// <summary>Un aparato tal y como se ve en la tabla.</summary>
+public sealed record DeviceView(NetworkDevice Device)
+{
+    public string Ip => Device.Address.ToString();
+    public string Mac => Device.Mac.Length > 0 ? Device.Mac : "—";
+    public string Response => Device.PingMs switch
+    {
+        null => "No responde al ping",
+        < 1 => "< 1 ms",
+        var ms => $"{ms} ms",
+    };
+    public bool RespondsToPing => Device.RespondsToPing;
+    public string Role => Device.IsThisComputer ? "Este equipo" : Device.IsGateway ? "Router" : "";
+
+    /// <summary>Icono: este equipo, el router (salida a internet) o un aparato cualquiera.</summary>
+    public string Glyph => Device.IsThisComputer ? "" : Device.IsGateway ? "" : "";
+}
+
+/// <summary>Estado de la sección Red e IoT › Escáner de red.</summary>
+public sealed class NetworkState : INotifyPropertyChanged
+{
+    public static NetworkState Current { get; } = new();
+
+    private LocalNetwork? _selected;
+
+    private NetworkState()
+    {
+        TaskManager.Current.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(TaskManager.IsBusy)) Notify(nameof(CanScan));
+        };
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public IReadOnlyList<LocalNetwork> Networks { get; private set; } = [];
+    public bool HasManyNetworks => Networks.Count > 1;
+    public bool HasNoNetwork => Networks.Count == 0;
+    public IReadOnlyList<DeviceView> Devices { get; private set; } = [];
+    public bool HasDevices => Devices.Count > 0;
+    public string Summary { get; private set; } = "";
+    public bool HasSummary => Summary.Length > 0;
+    public bool CanScan => SelectedNetwork is not null && TaskManager.Current.IsIdle;
+
+    public LocalNetwork? SelectedNetwork
+    {
+        get => _selected;
+        set
+        {
+            if (Equals(_selected, value)) return;
+            _selected = value;
+            Notify();
+            Notify(nameof(NetworkText));
+            Notify(nameof(CanScan));
+        }
+    }
+
+    public string NetworkText
+    {
+        get
+        {
+            if (SelectedNetwork is not { } network) return "Este equipo no está conectado a ninguna red.";
+            var parts = new List<string>
+            {
+                network.Kind.Length > 0 ? $"{network.Kind} ({network.AdapterName})" : network.AdapterName,
+                $"este equipo es {network.Address}",
+            };
+            if (network.Gateway is { } gateway) parts.Add($"router {gateway}");
+            parts.Add($"se revisan {network.HostCount} direcciones ({network.RangeText})");
+            var text = string.Join(" · ", parts) + ".";
+            return network.IsLimited ? text + " La red es muy grande: solo se revisa la parte de este equipo." : text;
+        }
+    }
+
+    /// <summary>Busca las redes de este equipo. Se llama al abrir la sección.</summary>
+    public void LoadNetworks()
+    {
+        var previous = SelectedNetwork;
+        Networks = NetworkScanner.DetectNetworks();
+        SelectedNetwork = Networks.FirstOrDefault(n => previous is not null && n.Address.Equals(previous.Address)) ?? Networks.FirstOrDefault();
+        foreach (var name in new[] { nameof(Networks), nameof(HasManyNetworks), nameof(HasNoNetwork), nameof(NetworkText), nameof(CanScan) })
+        {
+            Notify(name);
+        }
+    }
+
+    public async Task ScanAsync()
+    {
+        if (SelectedNetwork is not { } network) return;
+        IReadOnlyList<NetworkDevice>? found = null;
+        var stopwatch = Stopwatch.StartNew();
+
+        var outcome = await TaskManager.Current.RunAsync("Escanear la red", async context =>
+        {
+            found = await NetworkScanner.ScanAsync(network, context);
+        });
+        if (outcome != TaskOutcome.Completed || found is null) return;
+
+        Devices = found.Select(d => new DeviceView(d)).ToList();
+        var ping = found.Count(d => d.RespondsToPing);
+        Summary = $"{Plural(found.Count, "aparato encontrado", "aparatos encontrados")} · {ping} responden al ping · " +
+                  $"escaneado a las {DateTime.Now:HH:mm} en {stopwatch.Elapsed.TotalSeconds:0} s.";
+        Log.Info($"Red {network.Address}/{network.PrefixLength}: {Plural(found.Count, "aparato", "aparatos")} ({ping} responden al ping).");
+        foreach (var name in new[] { nameof(Devices), nameof(HasDevices), nameof(Summary), nameof(HasSummary) }) Notify(name);
+    }
+
+    private static string Plural(int count, string singular, string plural) => $"{count} {(count == 1 ? singular : plural)}";
+
+    private void Notify([CallerMemberName] string name = "") => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}

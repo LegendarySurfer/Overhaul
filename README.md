@@ -76,6 +76,7 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 | 💾 | Preparar USB | Dejar el USB listo para instalar Windows o Linux | 0.2 | 🔨 |
 | 🖥️ | Ficha del equipo | Informe completo del ordenador, listo para guardar o imprimir | 0.3 | ✅ |
 | 🔄 | Actualizar | Poner al día Windows y todas las aplicaciones | 0.4 | 🧪 |
+| 📡 | Red e IoT | Encontrar los aparatos de tu red (sensores, cámaras, placas ESP32…) sin instalar nada | 0.4 | 🔨 |
 | 🗄️ | Copia de seguridad | Guardar tus cosas antes de formatear y recuperarlas después | 0.5 | ⏳ |
 | 🧹 | Mantenimiento | Limpiar, reparar y acelerar Windows | 0.6 | ⏳ |
 | 📚 | Libros electrónicos | Convertir libros y pasarlos a tu lector o a tu Kindle | 0.7 | ⏳ |
@@ -126,6 +127,17 @@ Una categoría nueva dentro de *Apps* para trabajar con placas y aparatos conect
 - [x] Avisar si el equipo tiene Windows 10, que ya no recibe actualizaciones
 - [x] Actualizar las aplicaciones instaladas: con winget casi todas, las de ArtCraft con su instalador oficial y, si winget aún no está disponible, las del catálogo con Ninite
 - [x] Actualizar las aplicaciones de la Microsoft Store con la propia Store, viendo el progreso de cada app
+
+### 📡 Red e IoT · versión 0.4
+
+Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y sin instalar nada:
+
+- [x] Encontrar todos los aparatos de la red en unos segundos, también los que no responden al ping (con su IP y su MAC)
+- [ ] El nombre de cada aparato
+- [ ] El fabricante de cada aparato (Espressif, Raspberry Pi, TP-Link…) y avisar de las MAC privadas de los móviles
+- [ ] Sus servicios (web, MQTT, escritorio remoto, cámaras…) y un botón para abrir su web
+- [ ] Ponerles nombre, avisar de los aparatos nuevos, encender un PC a distancia y los nombres `.local`
+- [ ] Placas conectadas por USB (ESP32, Arduino…) y su monitor serie
 
 ### 🗄️ Copia de seguridad · versión 0.5
 

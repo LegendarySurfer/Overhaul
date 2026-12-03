@@ -29,6 +29,9 @@
         <DataTemplate DataType="{x:Type local:UpdateSection}">
             <views:UpdateView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type local:NetworkSection}">
+            <views:NetworkView />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type local:Section}">
             <views:ComingSoonView />
         </DataTemplate>
