@@ -30,6 +30,12 @@ public sealed record LocalNetwork(
 public sealed record NetworkDevice(IPAddress Address, string Mac, long? PingMs, bool IsThisComputer, bool IsGateway, DeviceName? Name = null)
 {
     public bool RespondsToPing => PingMs is not null;
+
+    /// <summary>El fabricante según la MAC, o vacío si no está en la lista (o la MAC es privada).</summary>
+    public string Vendor { get; init; } = "";
+
+    /// <summary>MAC inventada por el aparato (móviles con MAC aleatoria, máquinas virtuales): no dice la marca.</summary>
+    public bool IsPrivateMac { get; init; }
 }
 
 /// <summary>
@@ -115,6 +121,9 @@ internal static class NetworkScanner
         var self = ToUInt(network.Address);
         var gateway = network.Gateway is { } g ? ToUInt(g) : 0;
 
+        // La lista de fabricantes se carga (o se descarga la primera vez) mientras tanto.
+        var vendors = Vendors.EnsureLoadedAsync(context);
+
         // 1. Ping a todas a la vez (como mucho 128 a la vez).
         var replies = new ConcurrentDictionary<uint, long>();
         var done = 0;
@@ -171,6 +180,14 @@ internal static class NetworkScanner
         // 4. El nombre de cada uno (este equipo ya se sabe cómo se llama).
         context.Report($"Buscando el nombre de {found.Count} aparatos…", 85);
         var names = await NameResolver.ResolveAsync(found.Where(ip => ip != self).Select(ToIp).ToList(), token);
+        try
+        {
+            await vendors;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log.Warning($"No se ha podido cargar la lista de fabricantes: {ex.Message}");
+        }
 
         var devices = new List<NetworkDevice>();
         foreach (var ip in found)
@@ -179,7 +196,12 @@ internal static class NetworkScanner
             var mac = ip == self ? network.Mac : confirmed.TryGetValue(ip, out var m) ? m : arp.GetValueOrDefault(ip, "");
             long? pingMs = replies.TryGetValue(ip, out var ms) ? ms : null;
             var name = ip == self ? new DeviceName(Environment.MachineName, "") : names.GetValueOrDefault(address);
-            devices.Add(new NetworkDevice(address, mac, pingMs, ip == self, ip == gateway, name));
+            var isPrivate = Vendors.IsPrivate(mac);
+            devices.Add(new NetworkDevice(address, mac, pingMs, ip == self, ip == gateway, name)
+            {
+                Vendor = isPrivate ? "" : Vendors.Lookup(mac) ?? "",
+                IsPrivateMac = isPrivate,
+            });
         }
         context.Report("Terminado", 100);
         return devices;

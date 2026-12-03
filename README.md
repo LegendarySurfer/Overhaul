@@ -288,3 +288,14 @@ La captura con pktmon la dejaría para el final, porque tiene un límite: en una
 Las tres apps seguirían en Apps, para quien quiera la herramienta completa.
 
 ¿Empezamos con el apartado «Red e IoT» y el escáner de red?
+
+Poder revisar si los drivers de la grafica y de la cpu estan actualizados.
+
+En ajuste: 
+- Mantener ventana siempre visible (Always on Top): Muy útil para que el lanzador no se pierda detrás de otras ventanas mientras diagnosticas un PC.
+- Detección automática de arquitectura (32/64 bits): Si guardas ambas versiones de una herramienta (ej. app32.exe y app64.exe), que el lanzador abra automáticamente la que corresponda al Windows donde estés.
+- Detección de versión de Windows (Win 7 / 10 / 11 / Server): Permite ocultar automáticamente herramientas que no son compatibles con el sistema operativo anfitrión o lanzar una versión antigua de la utilidad si estás reparando un equipo viejo.
+- Experimental: Acoplamiento magnético a los bordes (Edge Docking): Permite pegar la ventana del lanzador al borde derecho o izquierdo de la pantalla (como una barra lateral) y que se oculte automáticamente hasta que pases el ratón por encima.
+- Experimental: Transparencia al perder el foco (Ghost Mode): Cuando Always on Top está activo, si haces clic fuera del lanzador para trabajar en otra ventana, tu app se vuelve semitransparente (por ejemplo, al 40 % de opacidad) para que puedas ver lo que hay debajo sin cerrarla.
+- Cerrar procesos hijos al salir (Kill Switch): Un botón o ajuste de seguridad que, al cerrar el lanzador o expulsar el USB, cierra automáticamente todas las herramientas que abriste desde él para que Windows no te dé el clásico error de "No se puede expulsar el dispositivo porque está en uso".
+- Expulsión segura integrada (Safe Eject): Un ajuste para añadir un botón directo de "Expulsar USB" en la interfaz que cierra tus herramientas y desmonta el pendrive de forma segura con un solo clic.
