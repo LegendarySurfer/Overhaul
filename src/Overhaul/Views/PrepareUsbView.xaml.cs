@@ -60,4 +60,13 @@ public partial class PrepareUsbView : UserControl
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await UsbState.Current.RefreshDisksAsync();
 
     private async void Download_Click(object sender, RoutedEventArgs e) => await UsbState.Current.DownloadAsync();
+
+    private void OpenForm_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is UsbDiskView disk) UsbState.Current.OpenForm(disk.Disk);
+    }
+
+    private void CloseForm_Click(object sender, RoutedEventArgs e) => UsbState.Current.CloseForm();
+
+    private async void Prepare_Click(object sender, RoutedEventArgs e) => await UsbState.Current.PrepareAsync();
 }

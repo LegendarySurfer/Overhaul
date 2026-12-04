@@ -48,7 +48,7 @@ Ese mismo USB sirve también para **instalar Windows o Linux**: Overhaul lo prep
 | 📦 | **Apps** | Marca las aplicaciones que quieres (Chrome, Discord, VLC, 7-Zip, LibreOffice, las de ArtCraft, la de los drivers de tu gráfica…) y se instalan solas. Recuerda tu selección para la próxima vez y no te deja reinstalar lo que ya tienes. |
 | 🔄 | **Actualizar** | Busca e instala las actualizaciones de **Windows Update**, también drivers y el antivirus, y te avisa cuando hay que reiniciar. Pone al día **todas tus aplicaciones** de una vez, sin ventanas, y las de la **Microsoft Store**, viendo el progreso de cada una. En **Drivers** ves el de cada pieza del equipo, las que no tienen driver y los nuevos que hay. |
 | 📡 | **Red e IoT** | Encuentra en unos segundos **todos los aparatos de tu red** con su nombre, su fabricante y sus servicios (web, MQTT, escritorio remoto, cámaras…), con un botón para abrir su web. Te avisa de los **aparatos nuevos**, **enciende tus PC a distancia** y tiene un **monitor serie** para tus placas ESP32 y Arduino. |
-| 💾 | **Preparar USB** *(a medias)* | Muestra los USB conectados, si tienen Ventoy y qué versión, y descarga la última versión de Ventoy. |
+| 💾 | **Preparar USB** *(a medias)* | Muestra los USB conectados y si tienen Ventoy y qué versión. Con un botón prepara otro USB: instala o actualiza Ventoy, crea las carpetas para las ISOs y copia Overhaul. |
 | 🖥️ | **Inicio** | Ficha rápida de tu ordenador: modelo, número de serie, Windows, procesador, memoria, gráfica y discos. |
 
 ## 🚀 Cómo se usa
@@ -76,8 +76,8 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 | 🔌 | Electrónica e IoT | Apps para programar placas y encontrar y vigilar los aparatos de tu red | 0.3 | ✅ |
 | 💾 | Preparar USB | Dejar el USB listo para instalar Windows o Linux | 0.2 | 🔨 |
 | 🖥️ | Ficha del equipo | Informe completo del ordenador, listo para guardar o imprimir | 0.3 | ✅ |
-| 🔄 | Actualizar | Poner al día Windows y todas las aplicaciones | 0.4 | 🧪 |
-| 📡 | Red e IoT | Encontrar los aparatos de tu red (sensores, cámaras, placas ESP32…) y hablar con tus placas por USB, sin instalar nada | 0.4 | 🧪 |
+| 🔄 | Actualizar | Poner al día Windows y todas las aplicaciones | 0.4 | ✅ |
+| 📡 | Red e IoT | Encontrar los aparatos de tu red (sensores, cámaras, placas ESP32…) y hablar con tus placas por USB, sin instalar nada | 0.4 | ✅ |
 | 🗄️ | Copia de seguridad | Guardar tus cosas antes de formatear y recuperarlas después | 0.5 | ⏳ |
 | 🧹 | Mantenimiento | Limpiar, reparar y acelerar Windows | 0.6 | ⏳ |
 | 📚 | Libros electrónicos | Convertir libros y pasarlos a tu lector o a tu Kindle | 0.7 | ⏳ |
@@ -89,10 +89,10 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 - [x] Ver los USB conectados, su capacidad y su espacio libre (los discos internos nunca aparecen)
 - [x] Saber si un USB ya tiene Ventoy y qué versión
 - [x] Descargar la última versión oficial de Ventoy y comprobar que es la original
-- [ ] Instalar o actualizar Ventoy en otro USB (con aviso claro antes de borrar nada)
+- [x] Instalar o actualizar Ventoy en otro USB (con aviso claro antes de borrar nada: hay que escribir BORRAR)
 - [ ] Preparar el mismo USB desde el que se ejecuta Overhaul, sin perder Overhaul ni sus datos
-- [ ] Crear las carpetas `ISOs\Windows` e `ISOs\Linux` para ordenar los instaladores
-- [ ] Copiar Overhaul a un USB nuevo
+- [x] Crear las carpetas `ISOs\Windows` e `ISOs\Linux` para ordenar los instaladores
+- [x] Copiar Overhaul a un USB nuevo (de momento, la carpeta entera: programa, ajustes, herramientas, registros e informes)
 
 ### 🖥️ Ficha del equipo · versión 0.3
 
@@ -312,8 +312,6 @@ Las tres apps seguirían en Apps, para quien quiera la herramienta completa.
 
 ¿Empezamos con el apartado «Red e IoT» y el escáner de red?
 
-Poder revisar si los drivers de la grafica y de la cpu estan actualizados.
-
 En ajuste: 
 - Mantener ventana siempre visible (Always on Top): Muy útil para que el lanzador no se pierda detrás de otras ventanas mientras diagnosticas un PC.
 - Detección automática de arquitectura (32/64 bits): Si guardas ambas versiones de una herramienta (ej. app32.exe y app64.exe), que el lanzador abra automáticamente la que corresponda al Windows donde estés.
@@ -323,3 +321,7 @@ En ajuste:
 - Cerrar procesos hijos al salir (Kill Switch): Un botón o ajuste de seguridad que, al cerrar el lanzador o expulsar el USB, cierra automáticamente todas las herramientas que abriste desde él para que Windows no te dé el clásico error de "No se puede expulsar el dispositivo porque está en uso".
 - Expulsión segura integrada (Safe Eject): Un ajuste para añadir un botón directo de "Expulsar USB" en la interfaz que cierra tus herramientas y desmonta el pendrive de forma segura con un solo clic.
 - Aplicacion futura para Linux u otros entornos de red.
+
+
+Poder hacer un dualboot automatico.
+Como para muchas cosas necesita internet un indicativo led que el usuario sabra para saber si tiene red o wifi y si no tiene las opciones que necesitan internet no funcionaran.

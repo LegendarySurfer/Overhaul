@@ -12,9 +12,15 @@ public sealed record UsbDiskView(
     bool HasVentoy,
     bool UpdateAvailable,
     bool HostsOverhaul,
-    IReadOnlyList<string> PartitionLines)
+    IReadOnlyList<string> PartitionLines,
+    bool CanPrepare,
+    string PrepareNote,
+    UsbPrepareForm? Form)
 {
     public bool HasVentoyNote => VentoyNote.Length > 0;
+    public bool HasPrepareNote => PrepareNote.Length > 0;
+    public bool HasForm => Form is not null;
+    public bool ShowPrepareButton => Form is null;
 }
 
 /// <summary>Estado de la sección Preparar USB: discos USB conectados y versiones de Ventoy (publicada y descargada).</summary>
@@ -23,6 +29,7 @@ public sealed class UsbState : INotifyPropertyChanged
     public static UsbState Current { get; } = new();
 
     private List<UsbDisk> _disks = [];
+    private UsbPrepareForm? _form;
     private bool _firstScanDone;
     private bool _latestChecked;
     private int _scan;
@@ -89,6 +96,8 @@ public sealed class UsbState : INotifyPropertyChanged
             if (scan != _scan) return; // Ya hay una búsqueda más reciente.
             LogChanges(disks);
             _disks = disks;
+            // Si el USB del formulario ya no está (o ha cambiado), el formulario se cierra.
+            if (_form is { } form && !disks.Any(d => SameDisk(d, form.Disk))) _form = null;
         }
         catch (Exception ex)
         {
@@ -113,6 +122,56 @@ public sealed class UsbState : INotifyPropertyChanged
         Local = downloaded ?? await Task.Run(VentoyDownloads.FindLocal);
         Refresh();
     }
+
+    // ---- Preparar un USB ----
+
+    /// <summary>La versión de Ventoy más reciente que se puede instalar: la publicada o, sin conexión, la descargada.</summary>
+    private string? NewestVentoy =>
+        Latest is { } latest && (Local is null || !VentoyDownloads.IsNewer(Local.Version, latest.Version)) ? latest.Version : Local?.Version;
+
+    /// <summary>Abre el formulario «Preparar este USB» de un disco (y cierra el de otro, si lo había).</summary>
+    public void OpenForm(UsbDisk disk)
+    {
+        if (disk.HostsOverhaul || disk.IsReadOnly) return;
+        _form = new UsbPrepareForm(disk, NewestVentoy);
+        Refresh();
+    }
+
+    public void CloseForm()
+    {
+        _form = null;
+        Refresh();
+    }
+
+    /// <summary>
+    /// Prepara el USB del formulario y después descarga las ISO pedidas. Son dos tareas: la preparación no se puede
+    /// cancelar (cortar a Ventoy a medias dejaría el USB inservible) y las descargas, que pueden durar mucho, sí.
+    /// </summary>
+    public async Task PrepareAsync()
+    {
+        if (_form is not { CanPrepare: true } form || TaskManager.Current.IsBusy) return;
+        var options = form.ToOptions();
+        var isos = form.ToIsoRequest();
+        _form = null;
+        Refresh();
+
+        var outcome = TaskOutcome.Completed;
+        if (options.HasWork)
+        {
+            outcome = await TaskManager.Current.RunAsync($"Preparar {form.Disk.Name}",
+                context => UsbPreparer.PrepareAsync(form.Disk, options, Latest, context), cancellable: false);
+            Local = await Task.Run(VentoyDownloads.FindLocal);
+        }
+        if (outcome == TaskOutcome.Completed && !isos.IsEmpty)
+        {
+            await TaskManager.Current.RunAsync($"Descargar ISOs en {form.Disk.Name}",
+                context => UsbPreparer.DownloadIsosAsync(form.Disk, isos, context));
+        }
+        await RefreshDisksAsync();
+    }
+
+    private static bool SameDisk(UsbDisk a, UsbDisk b) =>
+        a.Number == b.Number && a.Name == b.Name && a.Size == b.Size && a.SerialNumber == b.SerialNumber;
 
     private void LogChanges(List<UsbDisk> disks)
     {
@@ -172,6 +231,12 @@ public sealed class UsbState : INotifyPropertyChanged
         }).ToList();
         if (lines.Count == 0) lines.Add("Sin particiones.");
 
-        return new UsbDiskView(disk, disk.Name, details, ventoyText, ventoy.Note, ventoy.Installed, update, disk.HostsOverhaul, lines);
+        var prepareNote = disk.HostsOverhaul
+            ? "Es el USB desde el que se ejecuta Overhaul: para prepararlo, abre Overhaul desde otro sitio (prepararlo desde aquí mismo llegará más adelante)."
+            : disk.IsReadOnly ? "Está protegido contra escritura: no se puede preparar." : "";
+        var form = _form is { } open && SameDisk(open.Disk, disk) ? open : null;
+
+        return new UsbDiskView(disk, disk.Name, details, ventoyText, ventoy.Note, ventoy.Installed, update, disk.HostsOverhaul, lines,
+            CanPrepare: prepareNote.Length == 0, prepareNote, form);
     }
 }

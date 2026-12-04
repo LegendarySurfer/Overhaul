@@ -1,0 +1,284 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+
+namespace Overhaul.Services.Usb;
+
+/// <summary>Una opción de la lista «Ventoy» del formulario.</summary>
+public sealed record VentoyChoice(VentoyAction Action, string Text)
+{
+    public override string ToString() => Text;
+}
+
+/// <summary>
+/// El formulario «Preparar este USB» de un disco: qué hacer con Ventoy (con sus opciones de instalación), el nombre del
+/// USB, las carpetas, la copia de Overhaul y las ISO que se descargan. Si se va a borrar el USB, hay que escribir BORRAR
+/// para poder continuar.
+/// </summary>
+public sealed class UsbPrepareForm : INotifyPropertyChanged
+{
+    public const string ConfirmationWord = "BORRAR";
+
+    /// <summary>El nombre que pone Ventoy a la unidad al instalarse.</summary>
+    private const string VentoyLabel = "Ventoy";
+
+    private readonly UsbPartition? _data;
+    private VentoyChoice _choice;
+    private string _label;
+    private bool _labelEdited;
+    private bool _createFolders = true;
+    private bool _copyOverhaul = true;
+    private int _partitionStyle;
+    private bool _secureBoot = true;
+    private string _fileSystem = "exFAT";
+    private string _confirmation = "";
+    private bool _downloadWindows;
+    private WindowsVersion _windowsVersion = IsoDownloads.WindowsVersions[0];
+    private WindowsLanguage _windowsLanguage = IsoDownloads.DefaultLanguage;
+    private bool _downloadLinux;
+    private LinuxDistro _linuxDistro = IsoDownloads.LinuxDistros[0];
+
+    /// <param name="newest">La versión de Ventoy más reciente que se puede instalar (publicada o ya descargada), o null si no se sabe.</param>
+    public UsbPrepareForm(UsbDisk disk, string? newest)
+    {
+        Disk = disk;
+        _data = UsbPreparer.DataPartition(disk);
+        var install = new VentoyChoice(VentoyAction.Install,
+            $"{(disk.Ventoy.Installed ? "Instalar de cero" : "Instalar")} Ventoy{(newest is null ? "" : $" {newest}")} (borra todo el USB)");
+        if (disk.Ventoy.Installed)
+        {
+            var choices = new List<VentoyChoice> { new(VentoyAction.None, $"Dejar Ventoy {disk.Ventoy.Version} como está".Replace("  ", " ")) };
+            // Actualizar solo si hay una versión más nueva (o si no se sabe cuál tiene: así queda al día seguro).
+            if (newest is not null && (disk.Ventoy.Version is null || VentoyDownloads.IsNewer(newest, disk.Ventoy.Version)))
+            {
+                choices.Insert(0, new VentoyChoice(VentoyAction.Update, $"Actualizar a Ventoy {newest} (no borra nada)"));
+            }
+            choices.Add(install);
+            VentoyChoices = choices;
+        }
+        else
+        {
+            VentoyChoices = [install, new VentoyChoice(VentoyAction.None, "No instalar Ventoy (sin borrar nada)")];
+        }
+        _choice = VentoyChoices[0];
+        _label = DefaultLabel;
+
+        // Un USB recién formateado ya tiene unos MB ocupados por el propio formato: por debajo de 50 MB no se cuentan.
+        var used = disk.Partitions.Where(p => p.FileSystem.Length > 0).Sum(p => p.Size - p.FreeBytes);
+        LossText = $"Se borrará todo lo que hay en {disk.Name} ({UsbDisks.FormatSize(disk.Size)}" +
+                   (used > 50_000_000 ? $", con {UsbDisks.FormatSize(used)} ocupados" : ", que parece vacío") + ") y no se podrá recuperar.";
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public UsbDisk Disk { get; }
+    public IReadOnlyList<VentoyChoice> VentoyChoices { get; }
+    public IReadOnlyList<string> PartitionStyles { get; } = ["MBR (recomendado: arranca en casi todos los equipos)", "GPT"];
+    public IReadOnlyList<string> FileSystems { get; } = ["exFAT", "NTFS", "FAT32"];
+    public IReadOnlyList<WindowsVersion> WindowsVersions => IsoDownloads.WindowsVersions;
+    public IReadOnlyList<WindowsLanguage> WindowsLanguages => IsoDownloads.LanguagesFor(WindowsVersion);
+    public IReadOnlyList<LinuxDistro> LinuxDistros => IsoDownloads.LinuxDistros;
+    public string LossText { get; }
+    public string ConfirmationHint => $"Escribe {ConfirmationWord} para confirmar";
+
+    public VentoyChoice SelectedChoice
+    {
+        get => _choice;
+        set
+        {
+            if (value is null || !Set(ref _choice, value)) return;
+            Notify(nameof(IsDestructive));
+            Notify(nameof(PrepareText));
+            FormatChanged();
+        }
+    }
+
+    // ---- Nombre del USB ----
+
+    /// <summary>El nombre de la unidad: al instalar Ventoy, «Ventoy»; si no, el que ya tiene.</summary>
+    private string DefaultLabel => IsDestructive ? VentoyLabel : _data?.Label ?? "";
+
+    public string Label
+    {
+        get => _label;
+        set
+        {
+            if (!Set(ref _label, value ?? "")) return;
+            _labelEdited = true;
+            Notify(nameof(LabelError));
+            Notify(nameof(HasLabelError));
+            Notify(nameof(CanPrepare));
+        }
+    }
+
+    /// <summary>El formato que tendrá la unidad de datos: el elegido si se instala Ventoy, o el que ya tiene.</summary>
+    public string TargetFileSystem => IsDestructive ? FileSystem : _data?.FileSystem ?? "";
+
+    /// <summary>Se puede poner nombre si se instala Ventoy o si el USB ya tiene una unidad con letra.</summary>
+    public bool CanEditLabel => IsDestructive || _data is not null;
+
+    public string LabelHint
+    {
+        get
+        {
+            if (!CanEditLabel) return "El USB no tiene ninguna unidad con letra a la que poner nombre.";
+            var fileSystem = TargetFileSystem;
+            var fat = fileSystem.StartsWith("FAT", StringComparison.OrdinalIgnoreCase);
+            return $"Hasta {UsbPreparer.MaxLabelLength(fileSystem)} caracteres en {fileSystem}" +
+                   (fat ? ", sin tildes (Windows lo guarda en mayúsculas)." : ".");
+        }
+    }
+
+    public string? LabelError => CanEditLabel && Label.Trim().Length > 0 ? UsbPreparer.LabelError(Label.Trim(), TargetFileSystem) : null;
+    public bool HasLabelError => LabelError is not null;
+
+    /// <summary>El nombre que hay que poner, o null si no cambia (vacío, el mismo que ya tiene o el que pone Ventoy).</summary>
+    private string? WantedLabel
+    {
+        get
+        {
+            var label = Label.Trim();
+            if (!CanEditLabel || label.Length == 0) return null;
+            var current = IsDestructive ? VentoyLabel : _data?.Label ?? "";
+            return label == current ? null : label;
+        }
+    }
+
+    // ---- Carpetas, copia e instalación de Ventoy ----
+
+    public bool CreateFolders
+    {
+        get => _createFolders;
+        set { if (Set(ref _createFolders, value)) Notify(nameof(CanPrepare)); }
+    }
+
+    public bool CopyOverhaul
+    {
+        get => _copyOverhaul;
+        set { if (Set(ref _copyOverhaul, value)) Notify(nameof(CanPrepare)); }
+    }
+
+    /// <summary>0 = MBR, 1 = GPT.</summary>
+    public int PartitionStyle
+    {
+        get => _partitionStyle;
+        set => Set(ref _partitionStyle, value);
+    }
+
+    public bool SecureBoot
+    {
+        get => _secureBoot;
+        set => Set(ref _secureBoot, value);
+    }
+
+    public string FileSystem
+    {
+        get => _fileSystem;
+        set { if (Set(ref _fileSystem, value ?? "exFAT")) FormatChanged(); }
+    }
+
+    public string Confirmation
+    {
+        get => _confirmation;
+        set { if (Set(ref _confirmation, value ?? "")) Notify(nameof(CanPrepare)); }
+    }
+
+    // ---- Descargas ----
+
+    public bool DownloadWindows
+    {
+        get => _downloadWindows;
+        set
+        {
+            if (!Set(ref _downloadWindows, value)) return;
+            Notify(nameof(ShowFat32Warning));
+            Notify(nameof(CanPrepare));
+        }
+    }
+
+    /// <summary>Al cambiar de versión cambia la lista de idiomas; si el elegido no está en la nueva, se vuelve al español.</summary>
+    public WindowsVersion WindowsVersion
+    {
+        get => _windowsVersion;
+        set
+        {
+            if (!Set(ref _windowsVersion, value ?? IsoDownloads.WindowsVersions[0])) return;
+            var keep = _windowsLanguage;
+            Notify(nameof(WindowsNote));
+            Notify(nameof(WindowsLanguages));
+            // Al cambiar la lista, el desplegable puede dejar la selección vacía un instante: se recupera la que había.
+            WindowsLanguage = WindowsLanguages.Contains(keep) ? keep : IsoDownloads.DefaultLanguage;
+        }
+    }
+
+    public WindowsLanguage WindowsLanguage
+    {
+        get => _windowsLanguage;
+        set
+        {
+            // null llega del desplegable cuando cambia su lista: no se toca la elección.
+            if (value is null) { Notify(nameof(WindowsLanguage)); return; }
+            Set(ref _windowsLanguage, value);
+        }
+    }
+
+    public bool DownloadLinux
+    {
+        get => _downloadLinux;
+        set { if (Set(ref _downloadLinux, value)) Notify(nameof(CanPrepare)); }
+    }
+
+    public LinuxDistro LinuxDistro
+    {
+        get => _linuxDistro;
+        set => Set(ref _linuxDistro, value ?? IsoDownloads.LinuxDistros[0]);
+    }
+
+    public string WindowsNote =>
+        $"Unos {(WindowsVersion.Number == 10 ? 6 : 9)} GB, directamente de Microsoft. Si Microsoft no da el enlace, se abre su página para descargarla a mano.";
+
+    /// <summary>La ISO de Windows pasa de 4 GB: en FAT32 no cabe.</summary>
+    public bool ShowFat32Warning => DownloadWindows && TargetFileSystem.StartsWith("FAT", StringComparison.OrdinalIgnoreCase);
+
+    // ---- Confirmación y resultado ----
+
+    /// <summary>Si se va a borrar el USB (instalar Ventoy): se muestran el aviso, la confirmación y las opciones de instalación.</summary>
+    public bool IsDestructive => SelectedChoice.Action == VentoyAction.Install;
+
+    public bool IsConfirmed => string.Equals(Confirmation.Trim(), ConfirmationWord, StringComparison.OrdinalIgnoreCase);
+
+    public bool CanPrepare =>
+        (SelectedChoice.Action != VentoyAction.None || WantedLabel is not null || CreateFolders || CopyOverhaul || DownloadWindows || DownloadLinux) &&
+        !HasLabelError && (!IsDestructive || IsConfirmed);
+
+    public string PrepareText => IsDestructive ? "Borrar y preparar" : "Preparar";
+
+    public UsbPrepareOptions ToOptions() =>
+        new(SelectedChoice.Action, PartitionStyle == 1, SecureBoot, FileSystem, WantedLabel, CreateFolders, CopyOverhaul);
+
+    public IsoRequest ToIsoRequest() =>
+        new(DownloadWindows ? WindowsVersion : null, DownloadWindows ? WindowsLanguage : null, DownloadLinux ? LinuxDistro : null);
+
+    /// <summary>
+    /// Ha cambiado la opción de Ventoy o el formato: cambian el nombre por defecto (si no se ha tocado), sus límites y el
+    /// aviso de FAT32.
+    /// </summary>
+    private void FormatChanged()
+    {
+        if (!_labelEdited) Set(ref _label, DefaultLabel, nameof(Label));
+        foreach (var name in new[] { nameof(TargetFileSystem), nameof(CanEditLabel), nameof(LabelHint), nameof(LabelError),
+                     nameof(HasLabelError), nameof(ShowFat32Warning), nameof(CanPrepare) })
+        {
+            Notify(name);
+        }
+    }
+
+    private bool Set<T>(ref T field, T value, [CallerMemberName] string name = "")
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value)) return false;
+        field = value;
+        Notify(name);
+        return true;
+    }
+
+    private void Notify(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}

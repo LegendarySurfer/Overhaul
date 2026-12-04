@@ -49,5 +49,12 @@ Write-Host ('Generado {0} ({1:N0} MB)' -f $exe, ((Get-Item $exe).Length / 1MB)) 
 if ($Unidad) {
     New-Item -ItemType Directory -Path $destino -Force | Out-Null
     Copy-Item -LiteralPath $exe -Destination $destino -Force
+    # Ventoy busca imágenes de arranque en todas las carpetas del USB: con .ventoyignore (oculto) se salta la de Overhaul.
+    $ignorar = Join-Path $destino '.ventoyignore'
+    if (-not (Test-Path -LiteralPath $ignorar)) {
+        [System.IO.File]::WriteAllText($ignorar, "Ventoy no busca imágenes en esta carpeta (la de Overhaul).`r`n")
+    }
+    $archivo = Get-Item -LiteralPath $ignorar -Force
+    $archivo.Attributes = $archivo.Attributes -bor [System.IO.FileAttributes]::Hidden
     Write-Host "Copiado en $destino\Overhaul.exe" -ForegroundColor Green
 }
