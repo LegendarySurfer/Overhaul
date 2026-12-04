@@ -16,7 +16,7 @@
                     <StackPanel Margin="0,0,16,0">
                         <TextBlock Text="{Binding SelectionText}" Style="{StaticResource SubtitleTextBlockStyle}" />
                         <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                                   Text="Las de ArtCraft y GitHub se instalan solas, una a una. Las de Ninite se instalan juntas al final con la ventana de Ninite: ciérrala cuando termine. La selección se recuerda para la próxima vez." />
+                                   Text="Casi todas se instalan solas, una a una. Las de Ninite se instalan juntas con la ventana de Ninite: ciérrala cuando termine. La de AMD abre su instalador al final para que sigas sus pasos. En «Drivers y hardware» solo salen las que sirven para este equipo. La selección se recuerda para la próxima vez." />
                     </StackPanel>
                 </DockPanel>
                 <DockPanel Margin="0,16,0,0">

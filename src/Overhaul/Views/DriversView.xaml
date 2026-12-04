@@ -1,0 +1,139 @@
+<UserControl x:Class="Overhaul.Views.DriversView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:drivers="clr-namespace:Overhaul.Services.Drivers"
+             DataContext="{x:Static drivers:DriversState.Current}">
+
+    <UserControl.Resources>
+        <!-- Una versión nueva de un driver, con su casilla y, tras instalar, su resultado -->
+        <DataTemplate x:Key="DriverUpdateTemplate">
+            <CheckBox Margin="0,6,0,0" IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanSelect}" VerticalContentAlignment="Top">
+                <StackPanel>
+                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                    <WrapPanel Margin="0,2,0,0">
+                        <TextBlock Text="{Binding Detail}" FontSize="12" Margin="0,0,10,0" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                        <TextBlock x:Name="Result" Text="{Binding Result}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"
+                                   Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}" />
+                    </WrapPanel>
+                </StackPanel>
+            </CheckBox>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="Installed">
+                    <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="NeedsReboot">
+                    <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Failed">
+                    <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Un driver: la pieza, su versión y, a la derecha, cómo está -->
+        <DataTemplate x:Key="DriverRowTemplate">
+            <StackPanel Margin="0,0,0,12" Background="Transparent" ToolTip="{Binding Tooltip}" ToolTipService.ShowDuration="30000">
+                <DockPanel>
+                    <TextBlock x:Name="Status" DockPanel.Dock="Right" Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold"
+                               Margin="16,2,0,0" TextAlignment="Right"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Visibility="{Binding HasStatus, Converter={StaticResource BoolToVisibility}}" />
+                    <StackPanel>
+                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Detail}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                    </StackPanel>
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding Updates}" ItemTemplate="{StaticResource DriverUpdateTemplate}" Focusable="False"
+                              Margin="0,2,0,0" Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Status}" Value="Problem">
+                    <Setter TargetName="Status" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Generic">
+                    <Setter TargetName="Status" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="UpdateAvailable">
+                    <Setter TargetName="Status" Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Un componente (gráfica, red, sonido…) con sus drivers -->
+        <DataTemplate x:Key="DriverGroupTemplate">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,4">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Style="{StaticResource SecondaryText}" />
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding Description}" Style="{StaticResource SecondaryText}" Margin="0,2,0,12" TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource DriverRowTemplate}" Focusable="False" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <!-- El equipo, el resumen y los botones -->
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button Margin="0,0,8,0" Click="OpenDeviceManager_Click" ToolTip="Abrir el Administrador de dispositivos"
+                            AutomationProperties.Name="Abrir el Administrador de dispositivos">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE7F8;" FontSize="14" />
+                    </Button>
+                    <Button Content="Buscar actualizaciones" Style="{StaticResource AccentButtonStyle}" Click="Search_Click"
+                            IsEnabled="{Binding CanSearch}" Visibility="{Binding HasNoUpdates, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="Buscar otra vez" Margin="0,0,8,0" Click="Search_Click"
+                            IsEnabled="{Binding CanSearch}" Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="{Binding InstallText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110" Click="Install_Click"
+                            IsEnabled="{Binding CanInstall}" Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+                <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                    <Border Style="{StaticResource IconBackdrop}" />
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE950;" HorizontalAlignment="Center"
+                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                </Grid>
+                <StackPanel Margin="12,0,16,0">
+                    <TextBlock Text="Drivers" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Text="{Binding MachineText}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding SummaryText}" Margin="0,8,0,0" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsUpToDate}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <ItemsControl ItemsSource="{Binding Notes}" Focusable="False" Margin="0,4,0,0"
+                                  Visibility="{Binding HasNotes, Converter={StaticResource BoolToVisibility}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,6,0,0">
+                                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE7BA;" FontSize="14"
+                                               Margin="0,1,8,0" VerticalAlignment="Top" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Error al buscar -->
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+        </Border>
+
+        <!-- Los drivers, por componente -->
+        <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource DriverGroupTemplate}" Focusable="False" Margin="0,12,0,0" />
+    </StackPanel>
+</UserControl>

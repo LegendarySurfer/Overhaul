@@ -2,7 +2,8 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:services="clr-namespace:Overhaul.Services"
-             xmlns:updates="clr-namespace:Overhaul.Services.Updates">
+             xmlns:updates="clr-namespace:Overhaul.Services.Updates"
+             xmlns:views="clr-namespace:Overhaul.Views">
 
     <UserControl.Resources>
         <!-- Un grupo de actualizaciones (de Windows o de apps): nombre, explicación y una casilla por actualización -->
@@ -50,6 +51,16 @@
     </UserControl.Resources>
 
     <StackPanel>
+    <!-- Pestañas -->
+    <StackPanel Orientation="Horizontal" Margin="0,-6,0,10">
+        <RadioButton x:Name="WindowsTab" Style="{StaticResource PivotTab}" GroupName="UpdateTabs" IsChecked="True"
+                     Content="Windows y aplicaciones" />
+        <RadioButton x:Name="DriversTab" Style="{StaticResource PivotTab}" GroupName="UpdateTabs"
+                     Content="Drivers" />
+    </StackPanel>
+
+    <!-- ===== Windows y aplicaciones ===== -->
+    <StackPanel Visibility="{Binding IsChecked, ElementName=WindowsTab, Converter={StaticResource BoolToVisibility}}">
     <StackPanel DataContext="{x:Static updates:UpdatesState.Current}">
 
         <!-- Windows 10: ya sin actualizaciones -->
@@ -260,5 +271,9 @@
             </StackPanel>
         </DockPanel>
     </Border>
+    </StackPanel>
+
+    <!-- ===== Drivers ===== -->
+    <views:DriversView Visibility="{Binding IsChecked, ElementName=DriversTab, Converter={StaticResource BoolToVisibility}}" />
     </StackPanel>
 </UserControl>

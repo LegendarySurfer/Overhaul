@@ -27,6 +27,23 @@ public static class Web
         return await Client.GetStringAsync(url, timeout.Token);
     }
 
+    /// <summary>
+    /// Una página web pidiéndola como un navegador: las de algunos fabricantes (NVIDIA, AMD) no responden o devuelven otra
+    /// página a los programas que no se identifican así.
+    /// </summary>
+    public static async Task<string> GetPageAsync(string url, CancellationToken token, int timeoutSeconds = 30)
+    {
+        using var timeout = WithTimeout(token, timeoutSeconds);
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.UserAgent.ParseAdd(BrowserAgent);
+        request.Headers.Accept.ParseAdd("text/html,application/xhtml+xml");
+        using var response = await Client.SendAsync(request, timeout.Token);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsStringAsync(timeout.Token);
+    }
+
+    private const string BrowserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36";
+
     /// <summary>A dónde redirige una dirección (por ejemplo, releases/latest de GitHub apunta a la última versión).</summary>
     public static async Task<Uri?> GetRedirectAsync(string url, CancellationToken token)
     {
@@ -37,11 +54,19 @@ public static class Web
 
     /// <summary>
     /// Descarga a un archivo e informa del progreso (bytes descargados y total, si se conoce) unas cinco veces por segundo.
-    /// Devuelve el SHA-256 del archivo en minúsculas.
+    /// Devuelve el SHA-256 del archivo en minúsculas. Algunas webs (AMD) solo dejan descargar si se indica desde qué
+    /// página se viene (referer).
     /// </summary>
-    public static async Task<string> DownloadAsync(string url, string path, Action<long, long?>? progress, CancellationToken token)
+    public static async Task<string> DownloadAsync(string url, string path, Action<long, long?>? progress, CancellationToken token,
+        string? referer = null)
     {
-        using var response = await Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        if (referer is not null)
+        {
+            request.Headers.Referrer = new Uri(referer);
+            request.Headers.UserAgent.ParseAdd(BrowserAgent);
+        }
+        using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
         response.EnsureSuccessStatusCode();
         var total = response.Content.Headers.ContentLength;
 

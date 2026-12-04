@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using Windows.Management.Deployment;
 
 namespace Overhaul.Services.Apps;
 
@@ -10,9 +11,28 @@ public static class InstalledPrograms
 {
     private const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
 
-    /// <summary>Nombres de los programas instalados para todos los usuarios (64 y 32 bits) y para el usuario actual.</summary>
+    /// <summary>Prefijo de los paquetes de la Store en la lista de Read: «paquete:» + nombre de familia.</summary>
+    public const string PackagePrefix = "paquete:";
+
+    /// <summary>
+    /// Nombres de los programas instalados para todos los usuarios (64 y 32 bits) y para el usuario actual, más los paquetes
+    /// de la Store del usuario («paquete:E046963F.LenovoCompanion_k1h2ywk1493x8»), que no están en el registro.
+    /// </summary>
     public static List<string> Read() =>
-        ReadWithVersions().Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        ReadWithVersions().Select(p => p.Name).Concat(ReadPackages()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    private static List<string> ReadPackages()
+    {
+        try
+        {
+            return new PackageManager().FindPackagesForUser("").Select(p => PackagePrefix + p.Id.FamilyName).ToList();
+        }
+        catch (Exception ex)
+        {
+            Log.Debug($"No se ha podido leer la lista de paquetes de la Store: {ex.Message}");
+            return [];
+        }
+    }
 
     /// <summary>Como Read, pero con la versión de cada programa.</summary>
     public static List<InstalledProgram> ReadWithVersions()

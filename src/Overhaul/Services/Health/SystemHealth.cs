@@ -82,7 +82,8 @@ internal static class DeviceHealth
         return b.Build("Todos los dispositivos funcionan y tienen driver.");
     }
 
-    private static string Describe(ulong code) => code switch
+    /// <summary>Qué le pasa a un dispositivo según su código de error de Windows (el del Administrador de dispositivos).</summary>
+    internal static string Describe(ulong code) => code switch
     {
         1 => "configuración incorrecta",
         3 => "driver dañado o sin memoria suficiente",

@@ -11,7 +11,7 @@ public sealed record HomeSection(string Title, string Description, string Glyph)
 public sealed record PrepareUsbSection(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
     : Section(Title, Description, Glyph, Features);
 
-/// <summary>La sección Apps (tiene su propia vista: catálogo de Ninite, ArtCraft y GitHub).</summary>
+/// <summary>La sección Apps (tiene su propia vista: catálogo de Ninite, ArtCraft, GitHub, winget y la web de cada fabricante).</summary>
 public sealed record AppsSection(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
     : Section(Title, Description, Glyph, Features);
 
@@ -50,13 +50,13 @@ public static class Sections
             "",
             ["Ficha de hardware y licencia de Windows", "Salud de los discos", "Informe de batería", "Dispositivos sin driver"]),
         new AppsSection("Apps",
-            "Elige las aplicaciones que quieres (de Ninite, ArtCraft y GitHub) y se instalan en el equipo.",
+            "Elige las aplicaciones que quieres (de Ninite, ArtCraft, GitHub, winget o la web de su fabricante) y se instalan en el equipo.",
             "",
-            ["Apps de Ninite, ArtCraft y GitHub por categorías", "Instalación de las seleccionadas", "Apps ya instaladas marcadas"]),
+            ["Apps por categorías", "Herramientas de drivers y hardware para este equipo", "Instalación de las seleccionadas", "Apps ya instaladas marcadas"]),
         new UpdateSection("Actualizar",
-            "Windows Update y actualización de las aplicaciones.",
+            "Windows Update, las aplicaciones y los drivers del equipo.",
             "",
-            ["Windows Update", "Actualizar aplicaciones con winget", "Actualizar aplicaciones de la Microsoft Store"]),
+            ["Windows Update", "Actualizar aplicaciones con winget", "Actualizar aplicaciones de la Microsoft Store", "Drivers del equipo"]),
         new("Backup",
             "Copia y restauración de los datos del usuario.",
             "",

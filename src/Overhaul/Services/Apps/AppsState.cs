@@ -49,10 +49,13 @@ public sealed class AppItem(CatalogApp app, Action selectionChanged) : INotifyPr
             if (App.Version.Length > 0) lines.Add($"Versión {App.Version}.");
             if (!IsInstalled)
             {
-                lines.Add(App.Source switch
+                lines.Add(App.InstallNote.Length > 0 ? App.InstallNote : App.Source switch
                 {
                     AppSource.ArtCraft => "Se instala sola, sin preguntas (ArtCraft).",
                     AppSource.GitHub => "Se instala sola, sin preguntas, con su instalador oficial de GitHub.",
+                    AppSource.Winget => "Se instala sola, sin preguntas, con winget (el instalador de apps de Windows).",
+                    AppSource.Store => "Se instala sola, sin preguntas, desde la Microsoft Store.",
+                    AppSource.Official => "Se descarga de la web de su fabricante y se instala sola.",
                     _ => "Se instala con Ninite, que abre su propia ventana.",
                 });
             }

@@ -6,10 +6,12 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Overhaul.Services.Updates;
 
 namespace Overhaul.Services.Apps;
 
-public enum InstallOutcome { Installed, AlreadyInstalled, NotDetected, Failed, Skipped }
+/// <summary>Resultado de instalar una app. Opened: se ha abierto su instalador, que sigue el usuario en su ventana.</summary>
+public enum InstallOutcome { Installed, AlreadyInstalled, NotDetected, Failed, Skipped, Opened }
 
 public sealed record InstallResult(CatalogApp App, InstallOutcome Outcome, string Detail);
 
@@ -19,6 +21,9 @@ public sealed record InstallResult(CatalogApp App, InstallOutcome Outcome, strin
 ///   SHA256SUMS.txt y se instala con Windows Installer.
 /// - Las de GitHub (Hydra Launcher), una a una y en silencio: se descarga el instalador de su última versión, se
 ///   comprueba con la huella de su latest.yml y se ejecuta sin preguntas.
+/// - Las de winget y la Microsoft Store, una a una y en silencio, con winget (que comprueba la huella de cada instalador).
+/// - Las de la web de su fabricante (NVIDIA App, AMD Software): se descarga su instalador, se comprueba su firma digital
+///   y se ejecuta; el de NVIDIA en silencio y el de AMD, que no tiene modo silencioso, con su ventana, al final de todo.
 /// - Ninite, todas a la vez con un único instalador de ninite.com, que muestra su propia ventana.
 /// Al final se compara la lista de programas instalados de antes y de después.
 /// </summary>
@@ -33,38 +38,39 @@ public static partial class AppInstaller
         var before = InstalledPrograms.Read();
         var results = new List<InstallResult>();
 
-        // Primero las que se instalan solas, una a una; Ninite, que abre su ventana, al final.
-        var direct = apps.Where(a => a.Source != AppSource.Ninite).ToList();
+        // Primero las que se instalan solas, una a una; después Ninite, que abre su ventana, y por último las que hay que
+        // instalar a mano en su ventana (AMD), para que no coincidan con otra instalación.
+        var direct = apps.Where(a => a.Source != AppSource.Ninite && !IsInteractive(a)).ToList();
         var ninite = apps.Where(a => a.Source == AppSource.Ninite).ToList();
-        var steps = direct.Count + (ninite.Count > 0 ? 1 : 0);
+        var interactive = apps.Where(IsInteractive).ToList();
+        var steps = direct.Count + (ninite.Count > 0 ? 1 : 0) + interactive.Count;
         var step = 0;
 
         foreach (var app in direct)
         {
             token.ThrowIfCancellationRequested();
-            var start = step * 100.0 / steps;
-            var share = 100.0 / steps;
-            if (InstalledPrograms.IsInstalled(app, before))
-            {
-                Log.Info($"{app.Name} ya está instalada: se omite.");
-                results.Add(new InstallResult(app, InstallOutcome.AlreadyInstalled, "Ya estaba instalada."));
-            }
-            else
-            {
-                results.Add(await InstallDirectAsync(app, folder, context, start, share));
-            }
-            step++;
+            results.Add(await InstallOneAsync(app, before, folder, context, step++, steps));
         }
 
         if (ninite.Count > 0)
         {
             token.ThrowIfCancellationRequested();
-            results.AddRange(await InstallNiniteAsync(ninite, before, folder, context, step * 100.0 / steps));
+            results.AddRange(await InstallNiniteAsync(ninite, before, folder, context, step++ * 100.0 / steps));
+        }
+
+        foreach (var app in interactive)
+        {
+            token.ThrowIfCancellationRequested();
+            results.Add(await InstallOneAsync(app, before, folder, context, step++, steps));
         }
 
         var installed = results.Count(r => r.Outcome == InstallOutcome.Installed);
         var failed = results.Where(r => r.Outcome is InstallOutcome.Failed or InstallOutcome.NotDetected).ToList();
         var summary = $"Resultado: {installed} instaladas, {results.Count(r => r.Outcome == InstallOutcome.AlreadyInstalled)} ya lo estaban";
+        if (results.Count(r => r.Outcome == InstallOutcome.Opened) is var opened and > 0)
+        {
+            summary += $", {opened} con su instalador abierto para que sigas sus pasos";
+        }
         if (failed.Count > 0)
         {
             Log.Warning($"{summary}, {failed.Count} con problemas: {string.Join(", ", failed.Select(f => f.App.Name))}.");
@@ -76,11 +82,30 @@ public static partial class AppInstaller
         return results;
     }
 
+    /// <summary>Instala una app que no es de Ninite (paso step de steps), salvo que ya esté instalada.</summary>
+    private static async Task<InstallResult> InstallOneAsync(CatalogApp app, List<string> before, string folder, TaskContext context,
+        int step, int steps)
+    {
+        if (InstalledPrograms.IsInstalled(app, before))
+        {
+            Log.Info($"{app.Name} ya está instalada: se omite.");
+            return new InstallResult(app, InstallOutcome.AlreadyInstalled, "Ya estaba instalada.");
+        }
+        return await InstallDirectAsync(app, folder, context, step * 100.0 / steps, 100.0 / steps);
+    }
+
+    /// <summary>Si su instalador necesita al usuario (no tiene modo silencioso): el de AMD.</summary>
+    private static bool IsInteractive(CatalogApp app) => app.Source == AppSource.Official && app.Key == AppCatalog.AmdSoftware;
+
     /// <summary>Instala, o instala encima para actualizarla, una app que no es de Ninite, con su instalador oficial.</summary>
     private static Task<InstallResult> InstallDirectAsync(CatalogApp app, string folder, TaskContext context, double start, double share) =>
-        app.Source == AppSource.GitHub
-            ? InstallGitHubAsync(app, folder, context, start, share)
-            : InstallArtCraftAsync(app, folder, context, start, share);
+        app.Source switch
+        {
+            AppSource.GitHub => InstallGitHubAsync(app, folder, context, start, share),
+            AppSource.Winget or AppSource.Store => InstallWithWingetAsync(app, context, start),
+            AppSource.Official => InstallOfficialAsync(app, folder, context, start, share),
+            _ => InstallArtCraftAsync(app, folder, context, start, share),
+        };
 
     /// <summary>Progreso de una descarga: ocupa el primer 70 % de la parte de la barra que le toca a la app.</summary>
     private static Action<long, long?> DownloadProgress(CatalogApp app, TaskContext context, double start, double share) =>
@@ -243,7 +268,7 @@ public static partial class AppInstaller
             }
 
             context.Report($"{app.Name}: instalando…", start + share * 0.75);
-            var exitCode = await RunSilentSetupAsync(file);
+            var exitCode = await RunSilentSetupAsync(file, "/S");
             if (exitCode != 0) return Fail(app, $"el instalador ha terminado con el código {exitCode}");
 
             // El instalador no informa de nada más: se comprueba que la app aparece entre los programas instalados.
@@ -311,17 +336,175 @@ public static partial class AppInstaller
     }
 
     /// <summary>
-    /// Ejecuta un instalador de electron-builder (NSIS) sin preguntas: con /S instala para el usuario actual, o para todos si
-    /// ya estaba instalada así, y no abre la app al terminar (eso solo lo hace si además se le pasa --force-run).
+    /// Ejecuta un instalador sin ventanas y con su opción para no hacer preguntas. Los de electron-builder (NSIS) usan /S:
+    /// instalan para el usuario actual, o para todos si ya estaba instalada así, y no abren la app al terminar (eso solo lo
+    /// hacen si además se les pasa --force-run). El de NVIDIA usa -s.
     /// </summary>
-    private static async Task<int> RunSilentSetupAsync(string file)
+    private static async Task<int> RunSilentSetupAsync(string file, string silentSwitch)
     {
         var startInfo = new ProcessStartInfo(file) { UseShellExecute = false, CreateNoWindow = true };
-        startInfo.ArgumentList.Add("/S");
+        startInfo.ArgumentList.Add(silentSwitch);
         using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("No se ha podido abrir el instalador.");
         // No se corta a medias: una instalación interrumpida puede dejar la app rota.
         await process.WaitForExitAsync();
         return process.ExitCode;
+    }
+
+    // ---- winget y Microsoft Store ----
+
+    private static async Task<InstallResult> InstallWithWingetAsync(CatalogApp app, TaskContext context, double start)
+    {
+        try
+        {
+            if (Winget.FindExecutable() is not { } winget)
+            {
+                return Fail(app, "falta winget: actualiza el «Instalador de aplicaciones» desde la Microsoft Store y vuelve a intentarlo");
+            }
+            var store = app.Source == AppSource.Store;
+            context.Report($"{app.Name}: instalando {(store ? "desde la Microsoft Store" : "con winget")}…", start);
+            Log.Info($"{app.Name}: se instala con winget ({app.Key}, {(store ? "de la Microsoft Store" : "de su catálogo")}).");
+            var (succeeded, reboot, message) = await Winget.InstallAsync(winget, app.Key, store ? "msstore" : "winget");
+            if (!succeeded) return Fail(app, message);
+            return await ConfirmAsync(app, reboot ? "Pide reiniciar el equipo." : "", context.Token);
+        }
+        catch (OperationCanceledException) when (context.Token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return Fail(app, ex.Message);
+        }
+    }
+
+    // ---- Web del fabricante (NVIDIA y AMD, que no están en winget) ----
+
+    private sealed record OfficialDownload(string Version, string FileName, string Url, string Signer, string? Referer);
+
+    private static async Task<InstallResult> InstallOfficialAsync(CatalogApp app, string folder, TaskContext context, double start, double share)
+    {
+        var token = context.Token;
+        string? file = null;
+        try
+        {
+            context.Report($"{app.Name}: buscando la última versión…", start);
+            var download = await ResolveOfficialAsync(app, token);
+            Log.Info($"{app.Name} {download.Version}: descargando {download.FileName}…");
+
+            file = Path.Combine(folder, download.FileName);
+            await Web.DownloadAsync(download.Url, file, DownloadProgress(app, context, start, share), token, download.Referer);
+
+            // No publican la huella de sus instaladores: se comprueba que llevan una firma digital válida a su nombre.
+            context.Report($"{app.Name}: comprobando la firma digital…", start + share * 0.7);
+            if (!Authenticode.IsSignedBy(file, download.Signer, out var problem))
+            {
+                return Fail(app, $"el instalador descargado no tiene una firma válida de {download.Signer} ({problem}) y se ha descartado");
+            }
+
+            if (IsInteractive(app)) return await RunInteractiveAsync(app, file, download.Version, context);
+
+            context.Report($"{app.Name}: instalando…", start + share * 0.75);
+            var exitCode = await RunSilentSetupAsync(file, "-s");
+            if (exitCode is not (0 or 3010 or 1641)) return Fail(app, $"el instalador ha terminado con el código {exitCode}");
+            return await ConfirmAsync(app, $"Versión {download.Version}.{(exitCode != 0 ? " Pide reiniciar el equipo." : "")}", token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return Fail(app, ex.Message);
+        }
+        finally
+        {
+            // Si su ventana sigue abierta (se ha cancelado la espera), no se puede borrar y se queda en la carpeta temporal.
+            if (file is not null) TryDelete(file);
+        }
+    }
+
+    /// <summary>Enlace al instalador oficial más reciente, sacado de la página de descargas de su fabricante.</summary>
+    private static async Task<OfficialDownload> ResolveOfficialAsync(CatalogApp app, CancellationToken token)
+    {
+        var arm = RuntimeInformation.OSArchitecture == Architecture.Arm64;
+        switch (app.Key)
+        {
+            case AppCatalog.NvidiaApp:
+            {
+                var html = await Web.GetPageAsync("https://www.nvidia.com/en-us/software/nvidia-app/", token);
+                var match = Newest(NvidiaInstaller().Matches(html).Where(m => m.Groups["arch"].Value.Equals(arm ? "arm64" : "x64",
+                                StringComparison.OrdinalIgnoreCase)))
+                            ?? throw new InvalidOperationException("no se encuentra el enlace de descarga en la web de NVIDIA");
+                return new OfficialDownload(match.Groups["version"].Value, Path.GetFileName(new Uri(match.Value).AbsolutePath),
+                    match.Value, "NVIDIA Corporation", null);
+            }
+            case AppCatalog.AmdSoftware:
+            {
+                if (arm) throw new InvalidOperationException("AMD no tiene instalador para equipos ARM");
+                // La descarga solo se permite si viene de su web (con su dirección como Referer).
+                var html = await Web.GetPageAsync("https://www.amd.com/en/support/download/drivers.html", token);
+                var match = Newest(AmdInstaller().Matches(html))
+                            ?? throw new InvalidOperationException("no se encuentra el enlace de descarga en la web de AMD");
+                return new OfficialDownload(match.Groups["version"].Value, Path.GetFileName(new Uri(match.Value).AbsolutePath),
+                    match.Value, "Advanced Micro Devices", "https://www.amd.com/");
+            }
+            default:
+                throw new InvalidOperationException("no se sabe de dónde descargarla");
+        }
+    }
+
+    /// <summary>De los enlaces encontrados, el de la versión más alta (grupo «version»), o null si no hay ninguno.</summary>
+    private static Match? Newest(IEnumerable<Match> matches) => matches
+        .OrderByDescending(m => Version.TryParse(m.Groups["version"].Value, out var v) ? v : new Version())
+        .FirstOrDefault();
+
+    /// <summary>
+    /// Abre un instalador con su ventana y espera a que se cierre. El de AMD puede cerrarse enseguida y dejar trabajando a
+    /// otro programa suyo: si al cerrarse la app aún no aparece, queda como abierta y el usuario termina en su ventana.
+    /// </summary>
+    private static async Task<InstallResult> RunInteractiveAsync(CatalogApp app, string file, string version, TaskContext context)
+    {
+        context.Report($"{app.Name}: sigue los pasos de su instalador", null);
+        Log.Info($"Se abre el instalador de {app.Name} {version}: detecta la gráfica y el procesador; sigue sus pasos en su ventana.");
+        using var process = Process.Start(new ProcessStartInfo(file) { UseShellExecute = true })
+                            ?? throw new InvalidOperationException("No se ha podido abrir el instalador.");
+        try
+        {
+            await process.WaitForExitAsync(context.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // No se cierra: cortar a medias la instalación de un driver puede dejar la gráfica sin él.
+            Log.Warning($"El instalador de {app.Name} sigue abierto: termina sus pasos o ciérralo.");
+            throw;
+        }
+
+        if (InstalledPrograms.IsInstalled(app, InstalledPrograms.Read()))
+        {
+            Log.Success($"{app.Name} {version} instalada.");
+            return new InstallResult(app, InstallOutcome.Installed, $"Versión {version}.");
+        }
+        Log.Info($"{app.Name} aún no aparece instalada: si su instalador sigue abierto, termina sus pasos y aparecerá al acabar.");
+        return new InstallResult(app, InstallOutcome.Opened, "Termina la instalación en la ventana de su instalador.");
+    }
+
+    /// <summary>
+    /// Comprueba que una app recién instalada aparece entre los programas instalados: su instalador no siempre lo dice, y
+    /// algunos terminan dejando a otro proceso suyo acabando el trabajo, así que se espera hasta un par de minutos.
+    /// </summary>
+    private static async Task<InstallResult> ConfirmAsync(CatalogApp app, string detail, CancellationToken token)
+    {
+        for (var attempt = 0; !InstalledPrograms.IsInstalled(app, InstalledPrograms.Read()); attempt++)
+        {
+            if (attempt == 24)
+            {
+                Log.Warning($"{app.Name}: el instalador ha terminado bien, pero no aparece entre los programas instalados.");
+                return new InstallResult(app, InstallOutcome.NotDetected, "No aparece entre los programas instalados.");
+            }
+            await Task.Delay(TimeSpan.FromSeconds(5), token);
+        }
+        Log.Success($"{app.Name} instalada.{(detail.Length > 0 ? " " + detail : "")}");
+        return new InstallResult(app, InstallOutcome.Installed, detail.Length > 0 ? detail : "Instalada.");
     }
 
     // ---- Ninite ----
@@ -506,4 +689,12 @@ public static partial class AppInstaller
     // Las claves de primer nivel de un latest.yml (sin sangría): version, path, sha512… La lista «files» va sangrada y no entra.
     [GeneratedRegex(@"^(?<key>[A-Za-z0-9]+):[ \t]*(?<value>[^\r\n]*)", RegexOptions.Multiline)]
     private static partial Regex YamlTopLevel();
+
+    // https://us.download.nvidia.com/nvapp/client/11.0.9.585/x64/NVIDIA_app_v11.0.9.585_x64.exe
+    [GeneratedRegex(@"https://[a-z0-9.-]+\.nvidia\.com/nvapp/client/(?<version>\d+(?:\.\d+)+)/(?<arch>x64|arm64)/[\w.-]+\.exe", RegexOptions.IgnoreCase)]
+    private static partial Regex NvidiaInstaller();
+
+    // https://drivers.amd.com/drivers/installer/26.20/whql/amd-software-adrenalin-edition-26.11.2-minimalsetup-261118_web.exe
+    [GeneratedRegex(@"https://drivers\.amd\.com/[\w./-]*?amd-software-adrenalin-edition-(?<version>\d+(?:\.\d+)+)-minimalsetup-[\w.-]+\.exe", RegexOptions.IgnoreCase)]
+    private static partial Regex AmdInstaller();
 }

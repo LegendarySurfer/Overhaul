@@ -1,13 +1,19 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Overhaul.Services.Drivers;
 
 namespace Overhaul.Services.Apps;
 
-public enum AppSource { Ninite, ArtCraft, GitHub }
+/// <summary>
+/// De dónde sale una app: Ninite, ArtCraft, GitHub, el catálogo de winget, la Microsoft Store (también con winget) o la
+/// web oficial de su fabricante (NVIDIA y AMD, que no están en winget).
+/// </summary>
+public enum AppSource { Ninite, ArtCraft, GitHub, Winget, Store, Official }
 
 /// <summary>Una app que se puede instalar.</summary>
-/// <param name="Key">Nombre de la app en Ninite (chrome, 7zip…), repositorio de ArtCraft (photocraft…) o repositorio
-/// de GitHub con su dueño (hydralauncher/hydra).</param>
+/// <param name="Key">Nombre de la app en Ninite (chrome, 7zip…), repositorio de ArtCraft (photocraft…), repositorio
+/// de GitHub con su dueño (hydralauncher/hydra), Id de winget (CPUID.CPU-Z), Id de la Store (9WZDNCRFJ4MV) o nombre
+/// interno de una app de la web de su fabricante (nvidia-app).</param>
 /// <param name="Detect">Cómo reconocerla en la lista de programas instalados de Windows.</param>
 /// <param name="Status">Estado de desarrollo ("Alfa", "En desarrollo"…); vacío si es una versión completa.</param>
 /// <param name="IconUrl">Logo oficial de la app (vacío si no se conoce).</param>
@@ -23,21 +29,31 @@ public sealed record CatalogApp(
     string Version,
     string IconUrl)
 {
-    /// <summary>De dónde sale: Ninite, ArtCraft o GitHub.</summary>
-    public string SourceName => Source.ToString();
+    /// <summary>De dónde sale, para mostrarlo.</summary>
+    public string SourceName => Source switch
+    {
+        AppSource.Winget => "winget",
+        AppSource.Store => "Microsoft Store",
+        AppSource.Official => "Web oficial",
+        _ => Source.ToString(),
+    };
+
+    /// <summary>Aviso sobre cómo se instala, si no es la instalación silenciosa de siempre (vacío si no hay nada que avisar).</summary>
+    public string InstallNote { get; init; } = "";
 }
 
 public sealed record CatalogCategory(string Id, string Name, IReadOnlyList<CatalogApp> Apps);
 
 /// <summary>
-/// Catálogo de la sección Apps: una selección de las apps más útiles de Ninite, todas las de ArtCraft y unas pocas que
-/// solo se publican en GitHub, por categorías.
+/// Catálogo de la sección Apps: una selección de las apps más útiles de Ninite, todas las de ArtCraft, unas pocas que
+/// solo se publican en GitHub y las herramientas de drivers y hardware que sirven para este equipo, por categorías.
 /// Al cargarse consulta ninite.com (para ocultar las que ya no ofrezca y saber su versión) y getartcraft.com/apps
 /// (para saber el estado de cada app: cuando una deja de estar en alfa o en desarrollo, deja de mostrarse).
 /// </summary>
 public static partial class AppCatalog
 {
     private const string Other = "otras";
+    private const string Drivers = "drivers";
 
     // Orden de las categorías: lo básico primero.
     private static readonly (string Id, string Name)[] Categories =
@@ -48,6 +64,7 @@ public static partial class AppCatalog
         ("imagen", "Imagen y diseño"),
         ("documentos", "Documentos y oficina"),
         ("utilidades", "Utilidades"),
+        (Drivers, "Drivers y hardware"),
         ("compresion", "Compresión"),
         ("seguridad", "Seguridad y contraseñas"),
         ("nube", "Nube y descargas"),
@@ -150,6 +167,103 @@ public static partial class AppCatalog
             @"^Hydra(?: \d[\d.]*)?$", "https://raw.githubusercontent.com/hydralauncher/hydra/main/build/icon.png"),
     ];
 
+    // ---- Drivers y hardware ----
+
+    /// <summary>Claves de las apps que se descargan de la web de su fabricante (NVIDIA y AMD no están en winget).</summary>
+    internal const string NvidiaApp = "nvidia-app";
+    internal const string AmdSoftware = "amd-adrenalin";
+
+    /// <summary>Lo que importa del equipo para elegir las herramientas de drivers: de quién son la gráfica y el procesador, y su marca y modelo.</summary>
+    private sealed record Hardware(bool Nvidia, bool Amd, bool Intel, string Brand, string Model);
+
+    private sealed record HardwareTool(AppSource Source, string Key, string Name, string Description, string Detect, string IconUrl,
+        Func<Hardware, bool> Applies, string Note = "");
+
+    private const string LenovoIcon = "https://avatars.githubusercontent.com/u/13356730?s=128";
+    private const string DellIcon = "https://www.dell.com/apple-touch-icon.png";
+
+    // Herramientas para tener al día los drivers y para ver el hardware. Las de un fabricante (de piezas o del equipo)
+    // solo se muestran si el equipo lleva sus piezas o es de su marca: en un HP no tiene sentido ofrecer la de Dell.
+    // Las apps de la Store que no son programas clásicos (Lenovo Vantage, MyASUS) se reconocen por su paquete
+    // («paquete:» + nombre de familia), porque no aparecen en la lista de programas del registro.
+    private static readonly HardwareTool[] HardwareApps =
+    [
+        new(AppSource.Official, NvidiaApp, "NVIDIA App",
+            "Drivers de las gráficas NVIDIA (GeForce, RTX y Quadro) y ajustes de los juegos. Sustituye a GeForce Experience.",
+            @"^NVIDIA app\b", "https://www.google.com/s2/favicons?domain=www.nvidia.com&sz=128", h => h.Nvidia,
+            "Se descarga de nvidia.com, se comprueba su firma digital y se instala sin preguntas."),
+        new(AppSource.Official, AmdSoftware, "AMD Software: Adrenalin Edition",
+            "Drivers de las gráficas Radeon y del chipset de los procesadores Ryzen.",
+            @"^AMD Software\b", "https://avatars.githubusercontent.com/u/430818?s=128", h => h.Amd,
+            "Se descarga de amd.com y se comprueba su firma digital. Después se abre su instalador, que detecta la gráfica " +
+            "y el procesador y te deja elegir qué instalar: sigue sus pasos."),
+        new(AppSource.Winget, "Intel.IntelDriverAndSupportAssistant", "Intel Driver & Support Assistant",
+            "Busca e instala los drivers de Intel: gráfica, Wi-Fi, Bluetooth y chipset.",
+            @"^Intel.{0,3} Driver & Support Assistant", "https://avatars.githubusercontent.com/u/17888862?s=128", h => h.Intel),
+
+        new(AppSource.Winget, "Dell.CommandUpdate.Universal", "Dell Command | Update",
+            "Drivers, BIOS y firmware de los Dell profesionales (Latitude, OptiPlex, Precision, Vostro, XPS y Pro).",
+            @"^Dell Command \| Update\b", DellIcon, h => h.Brand == "Dell" && DellBusiness().IsMatch(h.Model)),
+        new(AppSource.Store, "XPDCCXDN26VNBT", "Dell SupportAssist",
+            "Drivers, BIOS y diagnóstico de los Dell domésticos (Inspiron, Alienware, G…).",
+            @"^Dell SupportAssist$", DellIcon, h => h.Brand == "Dell" && !DellBusiness().IsMatch(h.Model)),
+        new(AppSource.Winget, "HP.SupportAssistant", "HP Support Assistant",
+            "Drivers, BIOS y diagnóstico de los equipos HP.",
+            @"^HP Support Assistant\b", "https://www.hp.com/apple-touch-icon.png", h => h.Brand == "HP"),
+        new(AppSource.Winget, "Lenovo.SystemUpdate", "Lenovo System Update",
+            "Drivers, BIOS y firmware de los ThinkPad, ThinkCentre y ThinkStation.",
+            @"^Lenovo System Update\b", LenovoIcon, h => h.Brand == "Lenovo" && LenovoThink().IsMatch(h.Model)),
+        new(AppSource.Store, "9WZDNCRFJ4MV", "Lenovo Vantage",
+            "Drivers, BIOS y ajustes de los Lenovo domésticos (IdeaPad, Yoga, Legion, LOQ, ThinkBook…).",
+            @"^paquete:E046963F\.LenovoCompanion_", LenovoIcon, h => h.Brand == "Lenovo" && !LenovoThink().IsMatch(h.Model)),
+        new(AppSource.Store, "9N7R5S6B0ZZH", "MyASUS",
+            "Drivers, BIOS y diagnóstico de los equipos ASUS.",
+            @"^paquete:B9ECED6F\.ASUSPCAssistant_", "https://www.google.com/s2/favicons?domain=www.asus.com&sz=128",
+            h => h.Brand == "ASUS"),
+
+        new(AppSource.Winget, "TechPowerUp.GPU-Z", "GPU-Z",
+            "Todo sobre la gráfica: modelo exacto, memoria, versión del driver, temperaturas y uso.",
+            @"^TechPowerUp GPU-Z\b", "https://www.techpowerup.com/apple-touch-icon.png", _ => true),
+        new(AppSource.Winget, "CPUID.CPU-Z", "CPU-Z",
+            "El procesador, la placa base y la memoria RAM con todo detalle.",
+            @"^CPUID CPU-Z\b", "https://www.google.com/s2/favicons?domain=www.cpuid.com&sz=128", _ => true),
+        new(AppSource.Winget, "REALiX.HWiNFO", "HWiNFO",
+            "Informe completo del hardware y sensores en tiempo real: temperaturas, voltajes, ventiladores…",
+            @"^HWiNFO", "https://www.google.com/s2/favicons?domain=www.hwinfo.com&sz=128", _ => true),
+        new(AppSource.Winget, "CrystalDewWorld.CrystalDiskInfo", "CrystalDiskInfo",
+            "Salud y temperatura de los discos y SSD (SMART).",
+            @"^CrystalDiskInfo\b", "https://www.google.com/s2/favicons?domain=crystalmark.info&sz=128", _ => true),
+        new(AppSource.Winget, "Wagnardsoft.DisplayDriverUninstaller", "Display Driver Uninstaller",
+            "DDU: borra a fondo el driver de la gráfica para instalarlo de cero, cuando da problemas o al cambiar de marca de gráfica.",
+            @"^Display Driver Uninstaller\b", "https://www.google.com/s2/favicons?domain=www.wagnardsoft.com&sz=128", _ => true),
+    ];
+
+    /// <summary>
+    /// De quién son la gráfica (por el fabricante de su chip, en su PNPDeviceID) y el procesador, y la marca y el modelo del
+    /// equipo. En los Lenovo el nombre comercial (ThinkPad X1…) no está en el modelo, que es un código, sino en la versión.
+    /// Si no se puede leer nada, se ofrecen todas las herramientas de gráfica y procesador.
+    /// </summary>
+    private static Hardware DetectHardware()
+    {
+        var gpus = Wmi.Query("SELECT PNPDeviceID FROM Win32_VideoController").Select(r => r.Text("PNPDeviceID")).ToList();
+        var cpus = Wmi.Query("SELECT Manufacturer FROM Win32_Processor").Select(r => r.Text("Manufacturer")).ToList();
+        var system = Wmi.First("SELECT Manufacturer, Model FROM Win32_ComputerSystem");
+        var product = Wmi.First("SELECT Version FROM Win32_ComputerSystemProduct");
+        var known = gpus.Count + cpus.Count > 0;
+
+        bool Gpu(string vendorId) => gpus.Any(id => id.Contains($"VEN_{vendorId}", StringComparison.OrdinalIgnoreCase));
+        bool Cpu(string vendor) => cpus.Any(m => m.Contains(vendor, StringComparison.OrdinalIgnoreCase));
+
+        var hardware = new Hardware(
+            Nvidia: !known || Gpu("10DE"),
+            Amd: !known || Gpu("1002") || Cpu("AMD"),
+            Intel: !known || Gpu("8086") || Cpu("Intel"),
+            Brand: DriverScanner.Brand(system.Text("Manufacturer")),
+            Model: $"{MachineInfo.Clean(system.Text("Model"))} {MachineInfo.Clean(product.Text("Version"))}".Trim());
+        Log.Debug($"Apps de drivers para: {hardware}.");
+        return hardware;
+    }
+
     // Apps de ArtCraft (repositorio en github.com/storytold), con el estado conocido por si su web no se puede leer.
     private static readonly (string Repo, string Name, string Category, string Description, string KnownStatus)[] ArtCraftApps =
     [
@@ -177,8 +291,10 @@ public static partial class AppCatalog
     {
         var niniteTask = LoadNiniteVersionsAsync(token);
         var artcraftTask = LoadArtCraftPageAsync(token);
+        var hardwareTask = Task.Run(DetectHardware, token);
         var ninite = await niniteTask;
         var artcraft = await artcraftTask;
+        var hardware = await hardwareTask;
 
         var apps = new List<CatalogApp>();
         foreach (var app in NiniteApps)
@@ -198,6 +314,13 @@ public static partial class AppCatalog
         {
             apps.Add(new CatalogApp($"github:{app.Repo}", AppSource.GitHub, app.Repo, app.Name, app.Category, app.Description,
                 Pattern(app.Detect), "", "", app.IconUrl));
+        }
+
+        foreach (var tool in HardwareApps.Where(t => t.Applies(hardware)))
+        {
+            var prefix = tool.Source switch { AppSource.Winget => "winget", AppSource.Store => "store", _ => "web" };
+            apps.Add(new CatalogApp($"{prefix}:{tool.Key}", tool.Source, tool.Key, tool.Name, Drivers, tool.Description,
+                Pattern(tool.Detect), "", "", tool.IconUrl) { InstallNote = tool.Note });
         }
 
         foreach (var app in ArtCraftApps)
@@ -326,4 +449,12 @@ public static partial class AppCatalog
 
     [GeneratedRegex(@"<span[^>]*>([^<]+)</span>\s*</a>")]
     private static partial Regex CardName();
+
+    // Gamas profesionales de Dell, las que admite Dell Command | Update. Desde 2025 se llaman «Dell Pro» y «Dell Pro Max».
+    [GeneratedRegex(@"\b(?:Latitude|OptiPlex|Precision|Vostro|XPS|Rugged)\b|^(?:Dell )?Pro\b", RegexOptions.IgnoreCase)]
+    private static partial Regex DellBusiness();
+
+    // Gamas Think que admite Lenovo System Update (los ThinkBook usan Lenovo Vantage).
+    [GeneratedRegex(@"\bThink(?:Pad|Centre|Station)", RegexOptions.IgnoreCase)]
+    private static partial Regex LenovoThink();
 }

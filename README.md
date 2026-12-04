@@ -45,8 +45,8 @@ Ese mismo USB sirve también para **instalar Windows o Linux**: Overhaul lo prep
 |:-:|---|---|
 | 🩺 | **Estado del equipo** | Revisa en un minuto los discos, la memoria, el procesador, la gráfica, la batería y la red, y te dice con un semáforo 🟢🟡🔴 si algo va mal. Guarda cada revisión en el USB para que veas **cómo evoluciona tu equipo entre formateos**. |
 | 📋 | **Ficha y licencia** | Todo el hardware del equipo (placa, memoria ranura por ranura, pantallas, discos, red…), **si Windows está activado y la clave que trae la placa**. La guarda como una página web **sin datos personales** (ni claves, ni números de serie, ni datos de red), lista para enseñarla si vendes el equipo, imprimirla o pasarla a PDF. |
-| 📦 | **Apps** | Marca las aplicaciones que quieres (Chrome, Discord, VLC, 7-Zip, LibreOffice, las de ArtCraft…) y se instalan solas. Recuerda tu selección para la próxima vez y no te deja reinstalar lo que ya tienes. |
-| 🔄 | **Actualizar** | Busca e instala las actualizaciones de **Windows Update**, también drivers y el antivirus, y te avisa cuando hay que reiniciar. Pone al día **todas tus aplicaciones** de una vez, sin ventanas, y las de la **Microsoft Store**, viendo el progreso de cada una. |
+| 📦 | **Apps** | Marca las aplicaciones que quieres (Chrome, Discord, VLC, 7-Zip, LibreOffice, las de ArtCraft, la de los drivers de tu gráfica…) y se instalan solas. Recuerda tu selección para la próxima vez y no te deja reinstalar lo que ya tienes. |
+| 🔄 | **Actualizar** | Busca e instala las actualizaciones de **Windows Update**, también drivers y el antivirus, y te avisa cuando hay que reiniciar. Pone al día **todas tus aplicaciones** de una vez, sin ventanas, y las de la **Microsoft Store**, viendo el progreso de cada una. En **Drivers** ves el de cada pieza del equipo, las que no tienen driver y los nuevos que hay. |
 | 📡 | **Red e IoT** | Encuentra en unos segundos **todos los aparatos de tu red** con su nombre, su fabricante y sus servicios (web, MQTT, escritorio remoto, cámaras…), con un botón para abrir su web. Te avisa de los **aparatos nuevos**, **enciende tus PC a distancia** y tiene un **monitor serie** para tus placas ESP32 y Arduino. |
 | 💾 | **Preparar USB** *(a medias)* | Muestra los USB conectados, si tienen Ventoy y qué versión, y descarga la última versión de Ventoy. |
 | 🖥️ | **Inicio** | Ficha rápida de tu ordenador: modelo, número de serie, Windows, procesador, memoria, gráfica y discos. |
@@ -73,7 +73,7 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 | 🧱 | Base del programa | Se abre como administrador, barra de progreso, registro, tareas sin que se congele la ventana | 0.1 | ✅ |
 | 🩺 | Estado del equipo | Revisión completa con semáforo e historial entre formateos | 0.1 | ✅ |
 | 📦 | Apps | Instalar tus aplicaciones favoritas marcando casillas | 0.3 | ✅ |
-| 🔌 | Electrónica e IoT | Apps para programar placas y encontrar y vigilar los aparatos de tu red | 0.3 | 🧪 |
+| 🔌 | Electrónica e IoT | Apps para programar placas y encontrar y vigilar los aparatos de tu red | 0.3 | ✅ |
 | 💾 | Preparar USB | Dejar el USB listo para instalar Windows o Linux | 0.2 | 🔨 |
 | 🖥️ | Ficha del equipo | Informe completo del ordenador, listo para guardar o imprimir | 0.3 | ✅ |
 | 🔄 | Actualizar | Poner al día Windows y todas las aplicaciones | 0.4 | 🧪 |
@@ -110,6 +110,9 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 - [x] Las apps ya instaladas aparecen marcadas y no se pueden reinstalar
 - [x] Tu selección se recuerda para el próximo formateo
 - [x] **Hydra Launcher**, el lanzador de videojuegos, con su instalador oficial de GitHub
+- [x] **Drivers y hardware**: solo salen las que sirven para tu equipo. La de la gráfica y el procesador (NVIDIA App,
+  AMD Software o Intel Driver & Support Assistant), la de la marca del equipo (Dell, HP, Lenovo o ASUS) y utilidades
+  para ver el hardware (GPU-Z, CPU-Z, HWiNFO, CrystalDiskInfo y Display Driver Uninstaller)
 
 ### 🔌 Electrónica e IoT · versión 0.3
 
@@ -129,6 +132,13 @@ Una categoría nueva dentro de *Apps* para trabajar con placas y aparatos conect
 - [x] Avisar si el equipo tiene Windows 10, que ya no recibe actualizaciones
 - [x] Actualizar las aplicaciones instaladas: con winget casi todas, las de ArtCraft y Hydra Launcher con su instalador oficial y, si winget aún no está disponible, las del catálogo con Ninite
 - [x] Actualizar las aplicaciones de la Microsoft Store con la propia Store, viendo el progreso de cada app
+- [x] Drivers: los de cada pieza del equipo (gráfica, chipset, red, sonido, discos, BIOS…), las piezas sin driver y los drivers nuevos de Windows Update, también los opcionales
+- [ ] Drivers de la gráfica: el último de NVIDIA, AMD o Intel
+- [ ] Drivers de los equipos de marca (Dell, HP y Lenovo) con la herramienta oficial del fabricante, también la BIOS
+- [ ] Drivers del chipset en los equipos montados por piezas
+
+> 💡 La BIOS nunca se marca sola: si se va la luz mientras se actualiza, la placa puede quedar inservible. En los portátiles
+> se prefiere el driver de gráfica del fabricante del equipo, y en los sobremesa, el último de NVIDIA, AMD o Intel.
 
 ### 📡 Red e IoT · versión 0.4
 
@@ -211,8 +221,11 @@ Para descargar aplicaciones, Ventoy o actualizaciones, sí. La revisión del est
 
 De sus fuentes oficiales: las de [Ninite](https://ninite.com/) (Chrome, VLC, 7-Zip…), las de
 [ArtCraft](https://getartcraft.com/) (alternativas gratuitas a Photoshop, Premiere y compañía) y Hydra Launcher, de su
-página de [GitHub](https://github.com/hydralauncher/hydra). Las de ArtCraft y Hydra Launcher se comprueban con su huella
-digital antes de instalarse. Ten en cuenta que la versión gratuita de Ninite es para uso personal.
+página de [GitHub](https://github.com/hydralauncher/hydra). Las de drivers y hardware salen de winget y de la Microsoft
+Store (las dos de Microsoft) y, la NVIDIA App y AMD Software, de la web de NVIDIA y de AMD. Las de ArtCraft y Hydra
+Launcher se comprueban con su huella digital antes de instalarse; las de winget, también (lo hace winget), y las de
+NVIDIA y AMD, con su firma digital: si no está firmada por NVIDIA o por AMD, no se instala. Ten en cuenta que la versión
+gratuita de Ninite es para uso personal.
 </details>
 
 <details>
@@ -264,6 +277,7 @@ $env:OVERHAUL_SIN_ADMIN = '1'; dotnet run --project src\Overhaul
 | `Services\Sheet` | La ficha del equipo, la licencia de Windows y el informe en HTML |
 | `Services\Apps` | Catálogo, logos e instalación de apps |
 | `Services\Usb` | Discos USB y descarga de Ventoy |
+| `Services\Drivers` | Los drivers del equipo por pieza y los nuevos que hay para ellos |
 | `Services\Network` | Escáner de red: ping y ARP, nombres (NetBIOS, DNS y mDNS), fabricantes, servicios, aparatos recordados y Wake-on-LAN |
 | `Services\Serial` | Placas USB y monitor serie |
 | `Themes` | Estilos y logo |

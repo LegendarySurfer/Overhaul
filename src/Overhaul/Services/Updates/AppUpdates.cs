@@ -44,7 +44,9 @@ internal static partial class AppUpdates
         var catalog = (await AppCatalog.LoadAsync(token)).SelectMany(c => c.Apps).ToList();
         var installed = InstalledPrograms.ReadWithVersions();
 
-        foreach (var app in catalog.Where(a => a.Source != AppSource.Ninite))
+        // Solo las de ArtCraft y GitHub: las de winget y la Store ya salen en la lista de winget, y las apps de NVIDIA y
+        // AMD se actualizan solas (y, con ellas, los drivers).
+        foreach (var app in catalog.Where(a => a.Source is AppSource.ArtCraft or AppSource.GitHub))
         {
             if (installed.FirstOrDefault(p => app.Detect.IsMatch(p.Name)) is not { } program) continue;
             try

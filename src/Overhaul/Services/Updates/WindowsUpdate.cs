@@ -20,6 +20,21 @@ public sealed record WindowsUpdateInfo(
     bool MayRequireReboot,
     object Com);
 
+/// <summary>
+/// Un driver que ofrece Windows Update, con lo necesario para saber a qué dispositivo va.
+/// HardwareId es el identificador de hardware (o compatible) del dispositivo para el que es.
+/// </summary>
+public sealed record WindowsDriverOffer(
+    WindowsUpdateInfo Update,
+    string HardwareId,
+    string Model,
+    string DriverClass,
+    string Manufacturer,
+    string Version,
+    DateTime? Date,
+    bool IsOptional,
+    string SizeText);
+
 /// <summary>Resultado de instalar una actualización.</summary>
 public sealed record UpdateInstallResult(WindowsUpdateInfo Update, bool Succeeded, bool RebootRequired, string Message);
 
@@ -109,23 +124,7 @@ internal static partial class WindowsUpdate
     public static IReadOnlyList<WindowsUpdateInfo> Search(TaskContext context)
     {
         context.Report("Buscando actualizaciones (puede tardar unos minutos)…");
-        dynamic result;
-        try
-        {
-            dynamic searcher = Session.CreateUpdateSearcher();
-            searcher.Online = true;
-            result = searcher.Search("IsInstalled=0 and IsHidden=0");
-        }
-        catch (COMException ex)
-        {
-            throw new InvalidOperationException($"Windows Update no ha podido buscar: {ErrorText(ex.HResult)}.", ex);
-        }
-
-        int code = result.ResultCode;
-        if (code is not (Succeeded or SucceededWithErrors))
-        {
-            throw new InvalidOperationException($"Windows Update no ha podido buscar (resultado {code}).");
-        }
+        var result = RunSearch("IsInstalled=0 and IsHidden=0");
 
         var updates = new List<WindowsUpdateInfo>();
         int count = result.Updates.Count;
@@ -142,6 +141,70 @@ internal static partial class WindowsUpdate
             }
         }
         return updates.OrderBy(u => u.Kind).ThenBy(u => u.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    /// <summary>Solo los drivers, con el dispositivo al que va cada uno (también los opcionales).</summary>
+    public static IReadOnlyList<WindowsDriverOffer> SearchDrivers(TaskContext context)
+    {
+        context.Report("Buscando drivers en Windows Update…");
+        var result = RunSearch("IsInstalled=0 and IsHidden=0 and Type='Driver'");
+
+        var offers = new List<WindowsDriverOffer>();
+        int count = result.Updates.Count;
+        for (var i = 0; i < count; i++)
+        {
+            try
+            {
+                object com = result.Updates.Item(i);
+                dynamic update = com;
+                string title = update.Title;
+                string hardwareId = (string?)update.DriverHardwareID ?? "";
+                string model = Clean(update.DriverModel);
+                string driverClass = (string?)update.DriverClass ?? "";
+                string manufacturer = Clean(update.DriverManufacturer);
+                object? verDate = update.DriverVerDate;
+                bool optional = update.BrowseOnly;
+                decimal size = update.MaxDownloadSize;
+                bool downloaded = update.IsDownloaded;
+                offers.Add(new WindowsDriverOffer(
+                    Describe(com),
+                    hardwareId,
+                    model,
+                    driverClass,
+                    manufacturer,
+                    AnyVersion().Matches(title) is { Count: > 0 } versions ? versions[^1].Value : "",
+                    verDate is DateTime date && date.Year > 2000 ? date : null,
+                    optional,
+                    downloaded ? "ya descargado" : FormatSize(size)));
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"Windows Update: no se ha podido leer un driver: {ex.Message}");
+            }
+        }
+        return offers;
+    }
+
+    private static dynamic RunSearch(string criteria)
+    {
+        dynamic result;
+        try
+        {
+            dynamic searcher = Session.CreateUpdateSearcher();
+            searcher.Online = true;
+            result = searcher.Search(criteria);
+        }
+        catch (COMException ex)
+        {
+            throw new InvalidOperationException($"Windows Update no ha podido buscar: {ErrorText(ex.HResult)}.", ex);
+        }
+
+        int code = result.ResultCode;
+        if (code is not (Succeeded or SucceededWithErrors))
+        {
+            throw new InvalidOperationException($"Windows Update no ha podido buscar (resultado {code}).");
+        }
+        return result;
     }
 
     private static WindowsUpdateInfo Describe(object com)
@@ -321,4 +384,8 @@ internal static partial class WindowsUpdate
 
     [GeneratedRegex(@"\((\d+(?:\.\d+){2,})\)")]
     private static partial Regex DriverVersion();
+
+    // Una versión de driver suelta en el título («NVIDIA - Display - 32.0.15.8299»): se toma la última.
+    [GeneratedRegex(@"\d+(?:\.\d+){2,}")]
+    private static partial Regex AnyVersion();
 }

@@ -65,6 +65,26 @@ internal static partial class Winget
         };
     }
 
+    /// <summary>
+    /// Instala una app del catálogo de winget (source «winget») o de la Microsoft Store («msstore»), sin ventanas.
+    /// Lo que esté instalando no se puede interrumpir a medias.
+    /// </summary>
+    public static async Task<(bool Succeeded, bool RebootRequired, string Message)> InstallAsync(string winget, string id, string source)
+    {
+        var (code, _) = await RunAsync(winget,
+            $"install --id \"{id}\" --exact --source {source} --silent --accept-package-agreements --accept-source-agreements --disable-interactivity",
+            CancellationToken.None, TimeSpan.FromMinutes(30));
+        return unchecked((uint)code) switch
+        {
+            0 => (true, false, "Instalada"),
+            RebootRequiredToFinish or RebootInitiated => (true, true, "Instalada: falta reiniciar el equipo"),
+            // Si ya está, winget intenta actualizarla; si no hay versión nueva, devuelve «no hay actualización aplicable».
+            AlreadyInstalled or UpdateNotApplicable => (true, false, "Ya estaba instalada y al día"),
+            NoApplicationsFound => (false, false, "winget ya no la tiene en su catálogo"),
+            _ => (false, false, ErrorText(code)),
+        };
+    }
+
     // ---- Leer la tabla ----
 
     internal static List<WingetUpgrade> Parse(string output)
@@ -152,6 +172,8 @@ internal static partial class Winget
     private const uint NoApplicationsFound = 0x8A150014;
     private const uint RebootRequiredToFinish = 0x8A150109;
     private const uint RebootInitiated = 0x8A15010B;
+    private const uint AlreadyInstalled = 0x8A150061;
+    private const uint UpdateNotApplicable = 0x8A15002B;
 
     public static string ErrorText(int exitCode) => unchecked((uint)exitCode) switch
     {
