@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using Overhaul.Services;
 using Overhaul.Services.Usb;
 
 namespace Overhaul.Views;
@@ -101,6 +102,18 @@ public partial class PrepareUsbView : UserControl
     private async void Prepare_Click(object sender, RoutedEventArgs e)
     {
         await UsbState.Current.PrepareAsync();
+
+        // Los archivos que se guardaron del USB y no han vuelto todos siguen en el equipo.
+        if (UsbState.Current.TakeKeptBackup() is var (diskName, folder))
+        {
+            var open = MessageBox.Show(Window.GetWindow(this)!,
+                $"La preparación de {diskName} no ha terminado bien, o no todo lo que tenía ha vuelto a él (el registro lo explica). " +
+                $"Lo que tenía sigue guardado en este equipo, en:\n\n{folder}\n\nSi falta algo en el USB, cópialo desde ahí y después " +
+                "borra la carpeta. ¿Abrirla ahora?",
+                "Archivos guardados", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.Yes);
+            if (open == MessageBoxResult.Yes) Explorer.OpenFolder(folder);
+        }
+
         if (!UsbState.Current.CanReturnToUsb) return;
 
         // Desde la copia temporal: Overhaul ya ha vuelto al USB.

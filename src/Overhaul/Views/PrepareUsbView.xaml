@@ -276,6 +276,15 @@
                                                                Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
                                                     <StackPanel>
                                                         <TextBlock Text="{Binding LossText}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                                                        <!-- Guardar lo que hay en el USB en el equipo y devolverlo después -->
+                                                        <StackPanel Margin="0,8,0,0" Visibility="{Binding ShowKeepFiles, Converter={StaticResource BoolToVisibility}}">
+                                                            <CheckBox IsChecked="{Binding KeepFiles}" IsEnabled="{Binding CanKeepFiles}">
+                                                                <TextBlock Text="{Binding KeepFilesText}" TextWrapping="Wrap" />
+                                                            </CheckBox>
+                                                            <TextBlock Text="{Binding KeepFilesProblem}" Margin="28,4,0,0" TextWrapping="Wrap"
+                                                                       Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                                                       Visibility="{Binding HasKeepFilesProblem, Converter={StaticResource BoolToVisibility}}" />
+                                                        </StackPanel>
                                                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                                             <TextBlock Text="{Binding ConfirmationHint}" VerticalAlignment="Center" />
                                                             <TextBox Width="160" Margin="12,0,0,0"
@@ -307,15 +316,15 @@
 
         <!-- Lo que llega en el siguiente paso -->
         <Border Style="{StaticResource Card}" Margin="0,12,0,0">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Style="{StaticResource IconText}" Text="&#xE823;" FontSize="20"
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE823;" FontSize="20" VerticalAlignment="Top"
                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                 <StackPanel Margin="12,0,0,0">
                     <TextBlock Text="Próximamente" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                               Text="Al preparar el USB desde el que se ejecuta Overhaul, guardar también las ISOs y el resto de archivos (de momento solo vuelve Overhaul con sus datos)." />
+                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0" TextWrapping="Wrap"
+                               Text="Instalar Ventoy sin borrar nada en los USB que lo permiten (NTFS, o con espacio libre al final), sin tener que guardar y devolver los archivos." />
                 </StackPanel>
-            </StackPanel>
+            </DockPanel>
         </Border>
     </StackPanel>
 </UserControl>

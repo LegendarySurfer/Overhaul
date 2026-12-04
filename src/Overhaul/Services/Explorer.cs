@@ -26,6 +26,19 @@ public static class Explorer
         }
     }
 
+    /// <summary>Abre una carpeta en el Explorador.</summary>
+    public static void OpenFolder(string folder)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = false })?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Log.Warning($"No se ha podido abrir {folder}: {ex.Message}");
+        }
+    }
+
     /// <summary>Abre la carpeta de logs con el log de esta sesión seleccionado.</summary>
     public static void ShowLogs()
     {

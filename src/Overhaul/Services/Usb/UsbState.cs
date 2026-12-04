@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO;
 
 namespace Overhaul.Services.Usb;
 
@@ -238,6 +239,19 @@ public sealed class UsbState : INotifyPropertyChanged
         return outcome == TaskOutcome.Completed && TemporaryCopy.OpenCopy(disk);
     }
 
+    /// <summary>
+    /// Los archivos de un USB que se guardaron en el equipo y no han vuelto todos a él (o la preparación falló): de qué USB
+    /// son y dónde están. Se avisa una vez y se vacía.
+    /// </summary>
+    public (string Disk, string Folder)? KeptBackup { get; private set; }
+
+    public (string Disk, string Folder)? TakeKeptBackup()
+    {
+        var kept = KeptBackup;
+        KeptBackup = null;
+        return kept;
+    }
+
     /// <summary>Abre el Overhaul que ha vuelto al USB. Devuelve true si se ha abierto: entonces hay que cerrar esta copia.</summary>
     public bool ReturnToUsb() => ReturnExe is { } exe && !TaskManager.Current.IsBusy && TemporaryCopy.ReturnTo(exe);
 
@@ -259,6 +273,20 @@ public sealed class UsbState : INotifyPropertyChanged
         _form = null;
         Refresh();
 
+        // Guardar antes lo que tiene el USB: es una tarea aparte que sí se puede cancelar, porque el USB aún no se ha tocado.
+        string? backup = null;
+        if (form.KeepsFiles)
+        {
+            var saved = await TaskManager.Current.RunAsync($"Guardar los archivos de {form.Disk.Name}",
+                async context => backup = await UsbBackup.SaveAsync(form.Disk, form.Returning ? form.OverhaulFolder : null, context));
+            if (saved != TaskOutcome.Completed)
+            {
+                await RefreshDisksAsync();
+                return;
+            }
+            options = options with { Backup = backup };
+        }
+
         var outcome = TaskOutcome.Completed;
         if (options.HasWork)
         {
@@ -268,6 +296,12 @@ public sealed class UsbState : INotifyPropertyChanged
             outcome = await TaskManager.Current.RunAsync($"Preparar {form.Disk.Name}",
                 async context => copied = await UsbPreparer.PrepareAsync(form.Disk, options, latest, context), cancellable: false);
             Local = await Task.Run(VentoyDownloads.FindLocal);
+
+            // Si los archivos guardados no han vuelto todos (o la preparación ha fallado), siguen en el equipo: se avisa.
+            if (backup is not null && Directory.Exists(backup))
+            {
+                KeptBackup = (form.Disk.Name, backup);
+            }
 
             // Desde la copia temporal: si Overhaul ha vuelto entero a un USB, ya se puede abrir desde ahí.
             if (IsTemporaryCopy && outcome == TaskOutcome.Completed && copied is not null && TemporaryCopy.ExeIn(copied) is { } exe)

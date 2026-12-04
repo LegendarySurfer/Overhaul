@@ -20,6 +20,9 @@ public sealed record UsbPrepareOptions(
     bool CopyOverhaul,
     string OverhaulFolder = "Overhaul")
 {
+    /// <summary>La carpeta del equipo con los archivos que tenía el USB (ver UsbBackup), para devolverlos; null si no se guardaron.</summary>
+    public string? Backup { get; init; }
+
     /// <summary>Si hay algo que hacer antes de las descargas (con las descargas solas, no).</summary>
     public bool HasWork => Ventoy != VentoyAction.None || Label is not null || CreateFolders || CopyOverhaul;
 }
@@ -50,8 +53,11 @@ public static class UsbPreparer
                  $"{(options.Label is { } label ? $", nombre «{label}»" : "")}" +
                  $"{(options.CreateFolders ? ", carpetas ISOs" : "")}{(options.CopyOverhaul ? ", copiar Overhaul" : "")}.");
 
-        // Reparto de la barra: Ventoy (con su descarga si hace falta) hasta el 60 %, y la copia de Overhaul el resto.
-        var ventoyShare = options.Ventoy == VentoyAction.None ? 0.0 : options.CopyOverhaul ? 60.0 : 95.0;
+        // Reparto de la barra: Ventoy (con su descarga si hace falta) hasta el 60 %, y la copia de Overhaul el resto. Si hay
+        // que devolver los archivos que tenía el USB, eso es lo que más tarda: Ventoy hasta el 15 %.
+        var restoring = options.Backup is not null;
+        var ventoyShare = options.Ventoy == VentoyAction.None ? 0.0 : restoring ? 15.0 : options.CopyOverhaul ? 60.0 : 95.0;
+        var restoreEnd = !restoring ? ventoyShare : options.CopyOverhaul ? 90.0 : 100.0;
         if (options.Ventoy != VentoyAction.None)
         {
             var ventoy = await EnsureVentoyAsync(latest, context, 0, ventoyShare * 0.2);
@@ -64,7 +70,7 @@ public static class UsbPreparer
             disk = await WaitForVentoyAsync(disk, ventoy.Version, context);
         }
 
-        if (options.Label is null && !options.CreateFolders && !options.CopyOverhaul) return null;
+        if (options.Label is null && !options.CreateFolders && !options.CopyOverhaul && !restoring) return null;
         var root = DataRoot(disk)
                    ?? throw new InvalidOperationException("El USB no tiene ninguna unidad con letra donde escribir. Desenchúfalo, vuelve a enchufarlo y prueba otra vez sin instalar Ventoy.");
 
@@ -78,11 +84,17 @@ public static class UsbPreparer
             Log.Info($"Carpetas {root}ISOs\\Windows e {root}ISOs\\Linux listas.");
         }
 
+        // Lo que tenía el USB vuelve antes que Overhaul: si había una carpeta Overhaul antigua, la nueva queda por encima.
+        if (options.Backup is { } backup)
+        {
+            await Task.Run(() => UsbBackup.Restore(backup, root, disk.Name, context, ventoyShare, restoreEnd - ventoyShare));
+        }
+
         string? copied = null;
         if (options.CopyOverhaul)
         {
             var target = Path.Combine(root, options.OverhaulFolder);
-            if (await Task.Run(() => CopyOverhaul(target, context, ventoyShare, 100 - ventoyShare))) copied = target;
+            if (await Task.Run(() => CopyOverhaul(target, context, restoreEnd, 100 - restoreEnd))) copied = target;
         }
 
         Log.Success($"{disk.Name} listo en {root.TrimEnd('\\')}.");
@@ -162,7 +174,7 @@ public static class UsbPreparer
     /// Vuelve a buscar el USB justo antes de tocarlo: debe seguir siendo el mismo (número, nombre, tamaño y número de serie),
     /// USB, no ser de solo lectura y (salvo allowHost, para lo que no borra nada) no ser el USB desde el que se ejecuta Overhaul.
     /// </summary>
-    private static UsbDisk Recheck(UsbDisk chosen, bool allowHost = false)
+    internal static UsbDisk Recheck(UsbDisk chosen, bool allowHost = false)
     {
         var disk = UsbDisks.Detect().FirstOrDefault(d => d.Number == chosen.Number && d.Name == chosen.Name &&
                                                          d.Size == chosen.Size && d.SerialNumber == chosen.SerialNumber)

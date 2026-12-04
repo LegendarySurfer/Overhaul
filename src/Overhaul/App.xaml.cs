@@ -57,6 +57,7 @@ public partial class App : Application
         if (!Elevation.IsAdministrator()) Log.Warning("Ejecutando sin permisos de administrador (modo de desarrollo).");
         // Antes de nada más: si Overhaul acaba de volver al USB, trae lo último de la copia temporal y la borra.
         TemporaryCopy.CleanUpIfAsked();
+        UsbBackup.WarnLeftovers();
         _ = StartSessionLogAsync();
 
         var window = new global::Overhaul.MainWindow();
