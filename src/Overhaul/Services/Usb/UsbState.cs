@@ -14,6 +14,7 @@ public sealed record UsbDiskView(
     bool HostsOverhaul,
     IReadOnlyList<string> PartitionLines,
     bool CanPrepare,
+    bool CanDownloadIsos,
     string PrepareNote,
     UsbPrepareForm? Form)
 {
@@ -92,7 +93,12 @@ public sealed class UsbState : INotifyPropertyChanged
         Refresh();
         try
         {
-            var disks = await Task.Run(UsbDisks.Detect);
+            // Si alguno enseña su VTOYEFI, se oculta y se vuelve a mirar para que la lista salga sin esa letra.
+            var disks = await Task.Run(() =>
+            {
+                var found = UsbDisks.Detect();
+                return VentoyEfi.Hide(found) > 0 ? UsbDisks.Detect() : found;
+            });
             if (scan != _scan) return; // Ya hay una búsqueda más reciente.
             LogChanges(disks);
             _disks = disks;
@@ -129,11 +135,15 @@ public sealed class UsbState : INotifyPropertyChanged
     private string? NewestVentoy =>
         Latest is { } latest && (Local is null || !VentoyDownloads.IsNewer(Local.Version, latest.Version)) ? latest.Version : Local?.Version;
 
-    /// <summary>Abre el formulario «Preparar este USB» de un disco (y cierra el de otro, si lo había).</summary>
-    public void OpenForm(UsbDisk disk)
+    /// <summary>
+    /// Abre el formulario «Preparar este USB» de un disco, o el de «Descargar ISOs» (y cierra el de otro, si lo había).
+    /// El USB desde el que se ejecuta Overhaul solo admite descargar ISOs, que no borra nada.
+    /// </summary>
+    public void OpenForm(UsbDisk disk, bool downloadOnly = false)
     {
-        if (disk.HostsOverhaul || disk.IsReadOnly) return;
-        _form = new UsbPrepareForm(disk, NewestVentoy);
+        if (disk.IsReadOnly || (disk.HostsOverhaul && !downloadOnly)) return;
+        if (downloadOnly && UsbPreparer.DataPartition(disk) is null) return;
+        _form = new UsbPrepareForm(disk, NewestVentoy, downloadOnly);
         Refresh();
     }
 
@@ -231,12 +241,15 @@ public sealed class UsbState : INotifyPropertyChanged
         }).ToList();
         if (lines.Count == 0) lines.Add("Sin particiones.");
 
-        var prepareNote = disk.HostsOverhaul
-            ? "Es el USB desde el que se ejecuta Overhaul: para prepararlo, abre Overhaul desde otro sitio (prepararlo desde aquí mismo llegará más adelante)."
-            : disk.IsReadOnly ? "Está protegido contra escritura: no se puede preparar." : "";
+        var canDownload = !disk.IsReadOnly && UsbPreparer.DataPartition(disk) is not null;
+        var prepareNote = disk.IsReadOnly ? "Está protegido contra escritura: no se puede preparar."
+            : disk.HostsOverhaul
+                ? "Es el USB desde el que se ejecuta Overhaul: puedes descargar ISOs en él sin borrar nada. Para instalar o actualizar " +
+                  "Ventoy, abre Overhaul desde otro sitio (hacerlo desde aquí mismo llegará más adelante)."
+                : "";
         var form = _form is { } open && SameDisk(open.Disk, disk) ? open : null;
 
         return new UsbDiskView(disk, disk.Name, details, ventoyText, ventoy.Note, ventoy.Installed, update, disk.HostsOverhaul, lines,
-            CanPrepare: prepareNote.Length == 0, prepareNote, form);
+            CanPrepare: !disk.IsReadOnly && !disk.HostsOverhaul, canDownload, prepareNote, form);
     }
 }

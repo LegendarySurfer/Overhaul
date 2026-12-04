@@ -12,7 +12,7 @@ public sealed record VentoyChoice(VentoyAction Action, string Text)
 /// <summary>
 /// El formulario «Preparar este USB» de un disco: qué hacer con Ventoy (con sus opciones de instalación), el nombre del
 /// USB, las carpetas, la copia de Overhaul y las ISO que se descargan. Si se va a borrar el USB, hay que escribir BORRAR
-/// para poder continuar.
+/// para poder continuar. En modo «solo descargar» (DownloadOnly) solo están las ISO: no se toca nada de lo que hay.
 /// </summary>
 public sealed class UsbPrepareForm : INotifyPropertyChanged
 {
@@ -38,13 +38,24 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
     private LinuxDistro _linuxDistro = IsoDownloads.LinuxDistros[0];
 
     /// <param name="newest">La versión de Ventoy más reciente que se puede instalar (publicada o ya descargada), o null si no se sabe.</param>
-    public UsbPrepareForm(UsbDisk disk, string? newest)
+    /// <param name="downloadOnly">Solo descargar ISOs en la unidad que ya tiene, sin tocar nada más.</param>
+    public UsbPrepareForm(UsbDisk disk, string? newest, bool downloadOnly = false)
     {
         Disk = disk;
+        DownloadOnly = downloadOnly;
         _data = UsbPreparer.DataPartition(disk);
         var install = new VentoyChoice(VentoyAction.Install,
             $"{(disk.Ventoy.Installed ? "Instalar de cero" : "Instalar")} Ventoy{(newest is null ? "" : $" {newest}")} (borra todo el USB)");
-        if (disk.Ventoy.Installed)
+        if (downloadOnly)
+        {
+            VentoyChoices = [new VentoyChoice(VentoyAction.None, "No tocar Ventoy")];
+            _createFolders = false;
+            _copyOverhaul = false;
+            // Lo normal es venir a por la de Windows, salvo que no quepa (FAT32).
+            _downloadWindows = !(_data?.FileSystem ?? "").StartsWith("FAT", StringComparison.OrdinalIgnoreCase);
+            _downloadLinux = !_downloadWindows;
+        }
+        else if (disk.Ventoy.Installed)
         {
             var choices = new List<VentoyChoice> { new(VentoyAction.None, $"Dejar Ventoy {disk.Ventoy.Version} como está".Replace("  ", " ")) };
             // Actualizar solo si hay una versión más nueva (o si no se sabe cuál tiene: así queda al día seguro).
@@ -71,8 +82,23 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public UsbDisk Disk { get; }
+
+    /// <summary>Solo descargar ISOs: se ocultan Ventoy, el nombre, las carpetas y la copia de Overhaul.</summary>
+    public bool DownloadOnly { get; }
+
+    public bool IsFullPrepare => !DownloadOnly;
+    public string FormTitle => DownloadOnly ? "Descargar ISOs en este USB" : "Preparar este USB";
+
+    public string DownloadsHint => DownloadOnly
+        ? "La última versión, de la web oficial y comprobada con su huella SHA-256. Se guardan en las carpetas ISOs\\Windows e " +
+          $"ISOs\\Linux de {_data?.Letter}: sin borrar nada de lo que ya hay (quedan {UsbDisks.FormatSize(_data?.FreeBytes ?? 0)} libres). " +
+          "Si cancelas o se corta, la próxima vez continúa donde se quedó."
+        : "La última versión, de la web oficial y comprobada con su huella SHA-256. Se guardan en ISOs\\Windows e ISOs\\Linux " +
+          "cuando el USB ya está preparado. Esa descarga se puede cancelar y la próxima vez continúa donde se quedó.";
+
     public IReadOnlyList<VentoyChoice> VentoyChoices { get; }
-    public IReadOnlyList<string> PartitionStyles { get; } = ["MBR (recomendado: arranca en casi todos los equipos)", "GPT"];
+    public IReadOnlyList<string> PartitionStyles { get; } =
+        ["MBR (recomendado: arranca en casi todos los equipos)", "GPT (VTOYEFI no sale en ningún Windows)"];
     public IReadOnlyList<string> FileSystems { get; } = ["exFAT", "NTFS", "FAT32"];
     public IReadOnlyList<WindowsVersion> WindowsVersions => IsoDownloads.WindowsVersions;
     public IReadOnlyList<WindowsLanguage> WindowsLanguages => IsoDownloads.LanguagesFor(WindowsVersion);
@@ -248,9 +274,9 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
 
     public bool CanPrepare =>
         (SelectedChoice.Action != VentoyAction.None || WantedLabel is not null || CreateFolders || CopyOverhaul || DownloadWindows || DownloadLinux) &&
-        !HasLabelError && (!IsDestructive || IsConfirmed);
+        !HasLabelError && !ShowFat32Warning && (!IsDestructive || IsConfirmed);
 
-    public string PrepareText => IsDestructive ? "Borrar y preparar" : "Preparar";
+    public string PrepareText => DownloadOnly ? "Descargar" : IsDestructive ? "Borrar y preparar" : "Preparar";
 
     public UsbPrepareOptions ToOptions() =>
         new(SelectedChoice.Action, PartitionStyle == 1, SecureBoot, FileSystem, WantedLabel, CreateFolders, CopyOverhaul);

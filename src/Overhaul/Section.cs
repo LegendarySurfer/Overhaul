@@ -42,9 +42,10 @@ public static class Sections
     public static IReadOnlyList<Section> Tools { get; } =
     [
         new PrepareUsbSection("Preparar USB",
-            "Instala o actualiza Ventoy y prepara las carpetas del USB.",
+            "Instala o actualiza Ventoy, prepara las carpetas del USB y descarga las ISO de Windows y Linux.",
             "",
-            ["Instalar o actualizar Ventoy", "Crear las carpetas para las ISOs de Windows y Linux", "Copiar Overhaul al USB"]),
+            ["Instalar o actualizar Ventoy", "Crear las carpetas para las ISOs de Windows y Linux", "Copiar Overhaul al USB",
+             "Descargar ISOs sin formatear el USB"]),
         new EquipmentSection("Equipo",
             "Estado del equipo, su evolución entre chequeos, la ficha completa del hardware y la licencia de Windows.",
             "",

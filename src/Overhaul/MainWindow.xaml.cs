@@ -3,7 +3,10 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Threading;
 using Overhaul.Services;
+using Overhaul.Services.Usb;
 
 namespace Overhaul;
 
@@ -21,6 +24,40 @@ public partial class MainWindow : Window
     }
 
     public void Navigate(Section section) => NavList.SelectedItem = section;
+
+    // ---- USB con Ventoy ----
+
+    private const int WmDeviceChange = 0x0219;
+    private const int DbtDeviceArrival = 0x8000;
+
+    // Al conectar un USB llegan varios avisos seguidos y Windows tarda un poco en montarlo: se espera y se mira una vez.
+    private readonly DispatcherTimer _usbArrived = new() { Interval = TimeSpan.FromSeconds(2) };
+
+    /// <summary>
+    /// Al abrir Overhaul y cada vez que se conecta un USB, se oculta la partición VTOYEFI de los USB con Ventoy para que
+    /// cada uno salga como una sola unidad en este equipo.
+    /// </summary>
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WindowMessage);
+        _usbArrived.Tick += async (_, _) =>
+        {
+            _usbArrived.Stop();
+            await VentoyEfi.HideAsync();
+        };
+        _ = VentoyEfi.HideAsync();
+    }
+
+    private IntPtr WindowMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (message == WmDeviceChange && wParam == DbtDeviceArrival)
+        {
+            _usbArrived.Stop();
+            _usbArrived.Start();
+        }
+        return IntPtr.Zero;
+    }
 
     private void NavList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {

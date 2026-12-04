@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -45,7 +46,8 @@ public sealed record IsoFile(string Title, string FileName, string Url, string? 
 /// <summary>
 /// Descarga la última ISO de Windows 10 u 11 (en el idioma elegido, del servicio de descargas de Microsoft) y de una
 /// distribución de Linux (de su web oficial) a las carpetas ISOs\Windows e ISOs\Linux del USB, y comprueba su huella
-/// SHA-256 oficial: si no coincide, el archivo se borra. Se descargan como .part y solo se renombran al acabar bien.
+/// SHA-256 oficial: si no coincide, el archivo se borra. Se descargan como .part y solo se renombran al acabar bien; si
+/// se cortan o se cancelan, continúan donde se quedaron (en el momento o la próxima vez).
 /// </summary>
 public static partial class IsoDownloads
 {
@@ -140,9 +142,17 @@ public static partial class IsoDownloads
             }
         }
 
-        // Los tamaños, para repartir la barra según lo que pesa cada una (si no se sabe, cuenta como 4 GB).
+        // Los tamaños, para comprobar antes de empezar que caben todas y repartir la barra según lo que pesa cada una (si
+        // no se sabe, cuenta como 4 GB).
         var sizes = new List<long?>();
         foreach (var iso in isos) sizes.Add(await GetSizeAsync(iso, token));
+        var missing = isos.Select((iso, i) => Remaining(iso, sizes[i], root)).Sum();
+        var free = new DriveInfo(Path.GetPathRoot(root)!).AvailableFreeSpace;
+        if (missing > free)
+        {
+            throw new InvalidOperationException($"Las ISO elegidas necesitan {UsbDisks.FormatSize(missing)} y en el USB solo quedan " +
+                                                $"{UsbDisks.FormatSize(free)} libres. Libera espacio o elige menos.");
+        }
         var weights = sizes.Select(s => (double)(s ?? 4L << 30)).ToList();
         var total = weights.Sum();
         var start = 0.0;
@@ -156,7 +166,9 @@ public static partial class IsoDownloads
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
             {
-                Log.Error($"No se ha podido descargar {isos[i].Title}: {Reason(ex)}.");
+                var kept = File.Exists(Path.Combine(root, "ISOs", isos[i].Folder, isos[i].FileName + ".part"));
+                Log.Error($"No se ha podido descargar {isos[i].Title}: {Reason(ex)}." +
+                          (kept ? " Lo descargado se queda en el USB: si la vuelves a pedir, continúa donde se quedó." : ""));
                 failed.Add(isos[i].Title);
             }
             start += share;
@@ -170,20 +182,27 @@ public static partial class IsoDownloads
 
     // ---- Descarga ----
 
+    /// <summary>Cuántos intentos se hacen de cada descarga: si se corta, se espera un poco y se continúa donde se quedó.</summary>
+    private const int Attempts = 4;
+
     /// <summary>
     /// Descarga una ISO a su carpeta del USB como .part, comprueba la huella y la renombra. Si ya está (mismo nombre y
-    /// tamaño), no se descarga otra vez.
+    /// tamaño), no se descarga otra vez. Si se corta, se reintenta; y si se cancela o falla, lo descargado se queda en el
+    /// .part para continuar la próxima vez (solo se borra si la huella no coincide).
     /// </summary>
     private static async Task DownloadOneAsync(IsoFile iso, long? size, string root, TaskContext context, double start, double share)
     {
         var folder = Directory.CreateDirectory(Path.Combine(root, "ISOs", iso.Folder)).FullName;
         var target = Path.Combine(folder, iso.FileName);
+        var part = target + ".part";
         if (File.Exists(target) && size is { } known && new FileInfo(target).Length == known)
         {
             Log.Info($"{iso.Title}: {target} ya está descargada.");
             context.Report($"{iso.FileName} ya estaba en el USB", start + share);
             return;
         }
+        // Un .part más grande que la ISO no es de esta versión.
+        if (size is { } expectedSize && File.Exists(part) && new FileInfo(part).Length > expectedSize) TryDelete(part);
 
         var drive = new DriveInfo(Path.GetPathRoot(root)!);
         if (size is { } needed)
@@ -192,32 +211,53 @@ public static partial class IsoDownloads
             {
                 throw new InvalidOperationException($"{iso.FileName} ocupa {UsbDisks.FormatSize(needed)} y en FAT32 no caben archivos de más de 4 GB. Prepara el USB con exFAT");
             }
-            var partial = File.Exists(target + ".part") ? new FileInfo(target + ".part").Length : 0;
+            var partial = File.Exists(part) ? new FileInfo(part).Length : 0;
             if (needed > drive.AvailableFreeSpace + partial)
             {
                 throw new InvalidOperationException($"{iso.FileName} ocupa {UsbDisks.FormatSize(needed)} y en el USB solo quedan {UsbDisks.FormatSize(drive.AvailableFreeSpace)} libres");
             }
         }
 
-        Log.Info($"Descargando {iso.Title}: {iso.Url} → {target}{(size is { } s ? $" ({UsbDisks.FormatSize(s)})" : "")}.");
-        var part = target + ".part";
+        var already = File.Exists(part) ? new FileInfo(part).Length : 0;
+        Log.Info((already > 0 ? $"Continuando la descarga de {iso.Title} ({Gigabytes(already)} ya descargados)" : $"Descargando {iso.Title}") +
+                 $": {iso.Url} → {target}{(size is { } s ? $" ({UsbDisks.FormatSize(s)})" : "")}.");
         context.Report($"Descargando {iso.FileName}…", start);
-        string hash;
-        try
+
+        void Downloading(long done, long? length)
         {
-            hash = await Web.DownloadAsync(iso.Url, part, (done, length) =>
-            {
-                var all = length ?? size;
-                context.Report(all is { } t && t > 0
-                        ? $"Descargando {iso.FileName}: {Gigabytes(done)} de {Gigabytes(t)}"
-                        : $"Descargando {iso.FileName}: {Gigabytes(done)}",
-                    all is { } t2 && t2 > 0 ? start + share * Math.Min(1, (double)done / t2) : null);
-            }, context.Token, iso.Referer);
+            var all = length ?? size;
+            context.Report(all is { } t && t > 0
+                    ? $"Descargando {iso.FileName}: {Gigabytes(done)} de {Gigabytes(t)}"
+                    : $"Descargando {iso.FileName}: {Gigabytes(done)}",
+                all is { } t2 && t2 > 0 ? start + share * Math.Min(1, (double)done / t2) : null);
         }
-        catch
+
+        void Verifying(long done, long length) =>
+            context.Report($"Comprobando lo ya descargado de {iso.FileName}: {Gigabytes(done)} de {Gigabytes(length)}",
+                size is { } t && t > 0 ? start + share * Math.Min(1, (double)done / t) : null);
+
+        string hash;
+        for (var attempt = 1; ; attempt++)
         {
-            TryDelete(part);
-            throw;
+            try
+            {
+                hash = await Web.DownloadResumableAsync(iso.Url, part, Downloading, Verifying, context.Token, iso.Referer);
+                break;
+            }
+            catch (Exception ex) when (attempt < Attempts && IsTransient(ex) && !context.Token.IsCancellationRequested)
+            {
+                Log.Warning($"{iso.FileName}: se ha cortado la descarga ({Reason(ex)}); se continúa en 10 segundos (reintento {attempt} de {Attempts - 1}).");
+                context.Report($"Se ha cortado la descarga de {iso.FileName}: se reintenta en unos segundos…", null);
+                await Task.Delay(TimeSpan.FromSeconds(10), context.Token);
+            }
+            catch (OperationCanceledException) when (context.Token.IsCancellationRequested)
+            {
+                if (File.Exists(part))
+                {
+                    Log.Info($"{iso.FileName}: descarga cancelada. Lo descargado se queda en el USB ({part}) y la próxima vez continúa donde se quedó.");
+                }
+                throw;
+            }
         }
 
         if (iso.Sha256 is { } expected)
@@ -237,6 +277,26 @@ public static partial class IsoDownloads
         File.Move(part, target, overwrite: true);
         Log.Success($"{iso.Title} descargada en {target}.");
     }
+
+    /// <summary>Lo que falta por descargar de una ISO: nada si ya está, y si hay un .part, lo que le falta (0 si no se sabe).</summary>
+    private static long Remaining(IsoFile iso, long? size, string root)
+    {
+        if (size is not { } total) return 0;
+        var target = Path.Combine(root, "ISOs", iso.Folder, iso.FileName);
+        if (File.Exists(target) && new FileInfo(target).Length == total) return 0;
+        var part = new FileInfo(target + ".part");
+        return part.Exists && part.Length <= total ? total - part.Length : total;
+    }
+
+    /// <summary>Si es un corte de la conexión (o un fallo del servidor) que merece reintentar.</summary>
+    private static bool IsTransient(Exception ex) => ex switch
+    {
+        TimeoutException or HttpIOException => true,
+        HttpRequestException { StatusCode: null } => true,
+        HttpRequestException { StatusCode: { } code } => (int)code >= 500 || code is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests,
+        IOException { InnerException: SocketException } => true,
+        _ => false,
+    };
 
     /// <summary>El tamaño de la ISO (con una petición HEAD), o null si el servidor no lo dice.</summary>
     private static async Task<long?> GetSizeAsync(IsoFile iso, CancellationToken token)
@@ -482,6 +542,7 @@ public static partial class IsoDownloads
         TaskCanceledException => "el servidor no ha respondido a tiempo",
         HttpRequestException { StatusCode: { } code } => $"el servidor ha respondido {(int)code}",
         HttpRequestException => "no se ha podido conectar",
+        HttpIOException or IOException { InnerException: SocketException } => "se ha cortado la conexión",
         _ => ex.Message,
     };
 

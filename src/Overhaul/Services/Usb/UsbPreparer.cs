@@ -75,11 +75,12 @@ public static class UsbPreparer
 
     /// <summary>
     /// Descarga las ISO pedidas en ISOs\Windows e ISOs\Linux del USB. Va aparte de PrepareAsync para que se pueda cancelar:
-    /// el USB se vuelve a buscar porque, después de Ventoy, Windows lo monta de nuevo.
+    /// el USB se vuelve a buscar porque, después de Ventoy, Windows lo monta de nuevo. Como no borra nada, también vale
+    /// para el USB desde el que se ejecuta Overhaul.
     /// </summary>
     public static Task DownloadIsosAsync(UsbDisk chosen, IsoRequest request, TaskContext context)
     {
-        var disk = Recheck(chosen);
+        var disk = Recheck(chosen, allowHost: true);
         var root = DataRoot(disk) ?? throw new InvalidOperationException($"{disk.Name} no tiene ninguna unidad con letra donde guardar las ISO.");
         return IsoDownloads.DownloadAsync(request, root, context);
     }
@@ -143,15 +144,15 @@ public static class UsbPreparer
 
     /// <summary>
     /// Vuelve a buscar el USB justo antes de tocarlo: debe seguir siendo el mismo (número, nombre, tamaño y número de serie),
-    /// USB, no ser de solo lectura y no ser el USB desde el que se ejecuta Overhaul.
+    /// USB, no ser de solo lectura y (salvo allowHost, para lo que no borra nada) no ser el USB desde el que se ejecuta Overhaul.
     /// </summary>
-    private static UsbDisk Recheck(UsbDisk chosen)
+    private static UsbDisk Recheck(UsbDisk chosen, bool allowHost = false)
     {
         var disk = UsbDisks.Detect().FirstOrDefault(d => d.Number == chosen.Number && d.Name == chosen.Name &&
                                                          d.Size == chosen.Size && d.SerialNumber == chosen.SerialNumber)
                    ?? throw new InvalidOperationException($"{chosen.Name} ya no está conectado o ha cambiado. Actualiza la lista y vuelve a elegirlo.");
         if (disk.IsReadOnly) throw new InvalidOperationException($"{disk.Name} está protegido contra escritura.");
-        if (disk.HostsOverhaul) throw new InvalidOperationException($"Overhaul se está ejecutando desde {disk.Name}: ese USB no se puede preparar desde aquí.");
+        if (disk.HostsOverhaul && !allowHost) throw new InvalidOperationException($"Overhaul se está ejecutando desde {disk.Name}: ese USB no se puede preparar desde aquí.");
         return disk;
     }
 

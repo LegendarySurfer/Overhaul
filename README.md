@@ -48,7 +48,7 @@ Ese mismo USB sirve también para **instalar Windows o Linux**: Overhaul lo prep
 | 📦 | **Apps** | Marca las aplicaciones que quieres (Chrome, Discord, VLC, 7-Zip, LibreOffice, las de ArtCraft, la de los drivers de tu gráfica…) y se instalan solas. Recuerda tu selección para la próxima vez y no te deja reinstalar lo que ya tienes. |
 | 🔄 | **Actualizar** | Busca e instala las actualizaciones de **Windows Update**, también drivers y el antivirus, y te avisa cuando hay que reiniciar. Pone al día **todas tus aplicaciones** de una vez, sin ventanas, y las de la **Microsoft Store**, viendo el progreso de cada una. En **Drivers** ves el de cada pieza del equipo, las que no tienen driver y los nuevos que hay. |
 | 📡 | **Red e IoT** | Encuentra en unos segundos **todos los aparatos de tu red** con su nombre, su fabricante y sus servicios (web, MQTT, escritorio remoto, cámaras…), con un botón para abrir su web. Te avisa de los **aparatos nuevos**, **enciende tus PC a distancia** y tiene un **monitor serie** para tus placas ESP32 y Arduino. |
-| 💾 | **Preparar USB** *(a medias)* | Muestra los USB conectados y si tienen Ventoy y qué versión. Con un botón prepara otro USB: instala o actualiza Ventoy, crea las carpetas para las ISOs y copia Overhaul. |
+| 💾 | **Preparar USB** *(a medias)* | Muestra los USB conectados y si tienen Ventoy y qué versión. Con un botón prepara otro USB: instala o actualiza Ventoy, crea las carpetas para las ISOs y copia Overhaul. Descarga las ISO de Windows y Linux en cualquier USB sin formatearlo. |
 | 🖥️ | **Inicio** | Ficha rápida de tu ordenador: modelo, número de serie, Windows, procesador, memoria, gráfica y discos. |
 
 ## 🚀 Cómo se usa
@@ -93,6 +93,11 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 - [ ] Preparar el mismo USB desde el que se ejecuta Overhaul, sin perder Overhaul ni sus datos
 - [x] Crear las carpetas `ISOs\Windows` e `ISOs\Linux` para ordenar los instaladores
 - [x] Copiar Overhaul a un USB nuevo (de momento, la carpeta entera: programa, ajustes, herramientas, registros e informes)
+- [x] Poner nombre al USB
+- [x] Descargar la última ISO de Windows 10/11 (en el idioma que elijas, de Microsoft) y de Ubuntu, Linux Mint, Fedora o Debian, comprobada con su huella SHA-256 oficial
+- [x] Descargar ISOs sin formatear el USB, también en el USB desde el que se ejecuta Overhaul
+- [x] Si una descarga se corta, se reintenta sola; si se cancela, la próxima vez continúa donde se quedó
+- [x] Que el USB con Ventoy se vea como una sola unidad: Overhaul oculta la partición de arranque `VTOYEFI` en cada equipo donde se abre (con Ventoy en GPT no sale en ninguno)
 
 ### 🖥️ Ficha del equipo · versión 0.3
 

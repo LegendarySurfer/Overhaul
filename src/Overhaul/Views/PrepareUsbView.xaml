@@ -111,87 +111,105 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
 
-                                    <!-- Preparar este USB: botón o, si no se puede, el motivo -->
+                                    <!-- Preparar este USB o solo descargar ISOs en él (y, si algo no se puede, el motivo) -->
                                     <StackPanel Margin="32,12,0,0" Visibility="{Binding ShowPrepareButton, Converter={StaticResource BoolToVisibility}}">
-                                        <Button HorizontalAlignment="Left" Click="OpenForm_Click"
-                                                Visibility="{Binding CanPrepare, Converter={StaticResource BoolToVisibility}}"
-                                                IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Style="{StaticResource IconText}" Text="&#xE88E;" FontSize="14" />
-                                                <TextBlock Text="Preparar este USB" Margin="8,0,0,0" />
-                                            </StackPanel>
-                                        </Button>
-                                        <TextBlock Text="{Binding PrepareNote}" Style="{StaticResource SecondaryText}" TextWrapping="Wrap"
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Click="OpenForm_Click" Margin="0,0,8,0"
+                                                    Visibility="{Binding CanPrepare, Converter={StaticResource BoolToVisibility}}"
+                                                    IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Style="{StaticResource IconText}" Text="&#xE88E;" FontSize="14" />
+                                                    <TextBlock Text="Preparar este USB" Margin="8,0,0,0" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Click="OpenDownloads_Click"
+                                                    ToolTip="Descarga las ISO de Windows o Linux en este USB sin formatearlo ni tocar nada de lo que tiene"
+                                                    Visibility="{Binding CanDownloadIsos, Converter={StaticResource BoolToVisibility}}"
+                                                    IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Style="{StaticResource IconText}" Text="&#xE896;" FontSize="14" />
+                                                    <TextBlock Text="Descargar ISOs" Margin="8,0,0,0" />
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding PrepareNote}" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,8,0,0"
                                                    Visibility="{Binding HasPrepareNote, Converter={StaticResource BoolToVisibility}}" />
                                     </StackPanel>
 
-                                    <!-- Formulario «Preparar este USB» -->
+                                    <!-- Formulario «Preparar este USB» (o «Descargar ISOs en este USB») -->
                                     <Border Margin="32,12,0,0" Padding="16" CornerRadius="6" BorderThickness="1"
                                             Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                                             BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                                             Visibility="{Binding HasForm, Converter={StaticResource BoolToVisibility}}">
                                         <StackPanel DataContext="{Binding Form}">
-                                            <TextBlock Text="Preparar este USB" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                            <TextBlock Text="{Binding FormTitle}" Style="{StaticResource BodyStrongTextBlockStyle}" />
 
-                                            <Grid Margin="0,12,0,0">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="150" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                </Grid.RowDefinitions>
-                                                <TextBlock Text="Ventoy" VerticalAlignment="Center" />
-                                                <ComboBox Grid.Column="1" Width="460" HorizontalAlignment="Left"
-                                                          ItemsSource="{Binding VentoyChoices}" SelectedItem="{Binding SelectedChoice}" />
+                                            <StackPanel Visibility="{Binding IsFullPrepare, Converter={StaticResource BoolToVisibility}}">
+                                                <Grid Margin="0,12,0,0">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="150" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+                                                    <TextBlock Text="Ventoy" VerticalAlignment="Center" />
+                                                    <ComboBox Grid.Column="1" Width="460" HorizontalAlignment="Left"
+                                                              ItemsSource="{Binding VentoyChoices}" SelectedItem="{Binding SelectedChoice}" />
 
-                                                <TextBlock Grid.Row="1" Text="Nombre del USB" VerticalAlignment="Top" Margin="0,14,0,0" />
-                                                <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,8,0,0">
-                                                    <DockPanel>
-                                                        <TextBox DockPanel.Dock="Left" Width="220" IsEnabled="{Binding CanEditLabel}"
-                                                                 Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}" />
-                                                        <TextBlock Text="{Binding LabelHint}" Style="{StaticResource SecondaryText}" VerticalAlignment="Center"
-                                                                   Margin="12,0,0,0" TextWrapping="Wrap" />
+                                                    <TextBlock Grid.Row="1" Text="Nombre del USB" VerticalAlignment="Top" Margin="0,14,0,0" />
+                                                    <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,8,0,0">
+                                                        <DockPanel>
+                                                            <TextBox DockPanel.Dock="Left" Width="220" IsEnabled="{Binding CanEditLabel}"
+                                                                     Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}" />
+                                                            <TextBlock Text="{Binding LabelHint}" Style="{StaticResource SecondaryText}" VerticalAlignment="Center"
+                                                                       Margin="12,0,0,0" TextWrapping="Wrap" />
+                                                        </DockPanel>
+                                                        <TextBlock Text="{Binding LabelError}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                                                   Visibility="{Binding HasLabelError, Converter={StaticResource BoolToVisibility}}" />
+                                                    </StackPanel>
+
+                                                    <TextBlock Grid.Row="2" Text="Tipo de partición" VerticalAlignment="Top" Margin="0,14,0,0"
+                                                               Visibility="{Binding IsDestructive, Converter={StaticResource BoolToVisibility}}" />
+                                                    <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,8,0,0"
+                                                                Visibility="{Binding IsDestructive, Converter={StaticResource BoolToVisibility}}">
+                                                        <ComboBox Width="460" HorizontalAlignment="Left"
+                                                                  ItemsSource="{Binding PartitionStyles}" SelectedIndex="{Binding PartitionStyle}" />
+                                                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                                   Text="Ventoy crea una partición pequeña de arranque (VTOYEFI). En MBR, algunos Windows la muestran como una segunda unidad: Overhaul la oculta en cada equipo donde se abre. En GPT no aparece en ninguno, pero los equipos muy antiguos sin UEFI pueden no arrancar." />
+                                                    </StackPanel>
+
+                                                    <TextBlock Grid.Row="3" Text="Sistema de archivos" VerticalAlignment="Center" Margin="0,8,0,0"
+                                                               Visibility="{Binding IsDestructive, Converter={StaticResource BoolToVisibility}}" />
+                                                    <DockPanel Grid.Row="3" Grid.Column="1" Margin="0,8,0,0"
+                                                               Visibility="{Binding IsDestructive, Converter={StaticResource BoolToVisibility}}">
+                                                        <ComboBox DockPanel.Dock="Left" Width="140" ItemsSource="{Binding FileSystems}" SelectedItem="{Binding FileSystem}" />
+                                                        <TextBlock Style="{StaticResource SecondaryText}" VerticalAlignment="Center" Margin="12,0,0,0" TextWrapping="Wrap"
+                                                                   Text="exFAT es lo recomendado: FAT32 no admite archivos de más de 4 GB, como la ISO de Windows." />
                                                     </DockPanel>
-                                                    <TextBlock Text="{Binding LabelError}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                                               Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                                                               Visibility="{Binding HasLabelError, Converter={StaticResource BoolToVisibility}}" />
-                                                </StackPanel>
 
-                                                <TextBlock Grid.Row="2" Text="Tipo de partición" VerticalAlignment="Center" Margin="0,8,0,0"
-                                                           Visibility="{Binding IsDestructive, Converter={StaticResource BoolToVisibility}}" />
-                                                <ComboBox Grid.Row="2" Grid.Column="1" Width="460" HorizontalAlignment="Left" Margin="0,8,0,0"
-                                                          ItemsSource="{Binding PartitionStyles}" SelectedIndex="{Binding PartitionStyle}"
-                                                          Visibility="{Binding IsDestructive, Converter={StaticResource BoolToVisibility}}" />
+                                                    <CheckBox Grid.Row="4" Grid.Column="1" Margin="0,8,0,0" IsChecked="{Binding SecureBoot}"
+                                                              Content="Compatible con el arranque seguro (Secure Boot), para no tener que desactivarlo en la BIOS"
+                                                              Visibility="{Binding IsDestructive, Converter={StaticResource BoolToVisibility}}" />
+                                                </Grid>
 
-                                                <TextBlock Grid.Row="3" Text="Sistema de archivos" VerticalAlignment="Center" Margin="0,8,0,0"
-                                                           Visibility="{Binding IsDestructive, Converter={StaticResource BoolToVisibility}}" />
-                                                <DockPanel Grid.Row="3" Grid.Column="1" Margin="0,8,0,0"
-                                                           Visibility="{Binding IsDestructive, Converter={StaticResource BoolToVisibility}}">
-                                                    <ComboBox DockPanel.Dock="Left" Width="140" ItemsSource="{Binding FileSystems}" SelectedItem="{Binding FileSystem}" />
-                                                    <TextBlock Style="{StaticResource SecondaryText}" VerticalAlignment="Center" Margin="12,0,0,0" TextWrapping="Wrap"
-                                                               Text="exFAT es lo recomendado: FAT32 no admite archivos de más de 4 GB, como la ISO de Windows." />
-                                                </DockPanel>
+                                                <CheckBox Margin="0,12,0,0" IsChecked="{Binding CreateFolders}"
+                                                          Content="Crear las carpetas ISOs\Windows e ISOs\Linux para ordenar los instaladores" />
+                                                <CheckBox Margin="0,4,0,0" IsChecked="{Binding CopyOverhaul}"
+                                                          Content="Copiar Overhaul entero (programa, ajustes, herramientas, registros e informes) a la carpeta Overhaul del USB" />
+                                            </StackPanel>
 
-                                                <CheckBox Grid.Row="4" Grid.Column="1" Margin="0,8,0,0" IsChecked="{Binding SecureBoot}"
-                                                          Content="Compatible con el arranque seguro (Secure Boot), para no tener que desactivarlo en la BIOS"
-                                                          Visibility="{Binding IsDestructive, Converter={StaticResource BoolToVisibility}}" />
-                                            </Grid>
-
-                                            <CheckBox Margin="0,12,0,0" IsChecked="{Binding CreateFolders}"
-                                                      Content="Crear las carpetas ISOs\Windows e ISOs\Linux para ordenar los instaladores" />
-                                            <CheckBox Margin="0,4,0,0" IsChecked="{Binding CopyOverhaul}"
-                                                      Content="Copiar Overhaul entero (programa, ajustes, herramientas, registros e informes) a la carpeta Overhaul del USB" />
-
-                                            <!-- Descargar las ISO de Windows y Linux (después de preparar el USB) -->
-                                            <TextBlock Text="Descargar instaladores (opcional)" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,16,0,0" />
-                                            <TextBlock Style="{StaticResource SecondaryText}" Margin="0,2,0,0" TextWrapping="Wrap"
-                                                       Text="La última versión, de la web oficial y comprobada con su huella SHA-256. Se guardan en ISOs\Windows e ISOs\Linux cuando el USB ya está preparado; esa descarga se puede cancelar." />
-                                            <Grid Margin="0,8,0,0">
+                                            <!-- Descargar las ISO de Windows y Linux (después de preparar el USB, o solo eso) -->
+                                            <TextBlock Text="Descargar instaladores (opcional)" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,16,0,0"
+                                                       Visibility="{Binding IsFullPrepare, Converter={StaticResource BoolToVisibility}}" />
+                                            <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                       Text="{Binding DownloadsHint}" />
+                                            <Grid Margin="0,12,0,0">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="150" />
                                                     <ColumnDefinition Width="*" />
