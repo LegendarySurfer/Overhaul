@@ -153,7 +153,7 @@ public sealed class AppsState : INotifyPropertyChanged
     {
         TaskManager.Current.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(TaskManager.IsBusy)) Notify(nameof(CanInstall));
+            if (e.PropertyName is nameof(TaskManager.IsBusy) or nameof(TaskManager.IsIdleAndOnline)) Notify(nameof(CanInstall));
         };
     }
 
@@ -166,7 +166,7 @@ public sealed class AppsState : INotifyPropertyChanged
     public bool HasError => Error.Length > 0;
     /// <summary>Apps marcadas que se van a instalar (las ya instaladas no cuentan).</summary>
     public int SelectedCount => _items.Count(i => i.IsChecked);
-    public bool CanInstall => SelectedCount > 0 && TaskManager.Current.IsIdle && !IsLoading;
+    public bool CanInstall => SelectedCount > 0 && TaskManager.Current.IsIdleAndOnline && !IsLoading;
 
     public string SelectionText => SelectedCount switch
     {
@@ -245,7 +245,7 @@ public sealed class AppsState : INotifyPropertyChanged
         var apps = _items.Where(i => i.IsChecked).Select(i => i.App).ToList();
         if (apps.Count == 0) return;
 
-        await TaskManager.Current.RunAsync($"Instalar {(apps.Count == 1 ? apps[0].Name : $"{apps.Count} apps")}",
+        await TaskManager.Current.RunOnlineAsync($"Instalar {(apps.Count == 1 ? apps[0].Name : $"{apps.Count} apps")}",
             async context => await AppInstaller.InstallAsync(apps, context));
 
         // Volver a mirar qué hay instalado, haya terminado bien o no: lo instalado queda bloqueado.

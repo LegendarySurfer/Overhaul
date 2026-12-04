@@ -121,6 +121,22 @@
                 <StackPanel Margin="36,28,36,20" DataContext="{Binding SelectedItem, ElementName=NavList}">
                     <TextBlock Text="{Binding Title}" Style="{StaticResource TitleTextBlockStyle}" />
                     <TextBlock Text="{Binding Description}" Style="{StaticResource SecondaryText}" Margin="0,4,0,0" />
+
+                    <!-- Aviso de las secciones que necesitan internet, cuando no lo hay -->
+                    <Border x:Name="OfflineBanner" Margin="0,16,0,0" Padding="16,12" CornerRadius="6" Visibility="Collapsed"
+                            Background="{DynamicResource SystemFillColorCautionBackgroundBrush}">
+                        <DockPanel>
+                            <Button x:Name="OfflineButton" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0"
+                                    Click="NetworkIndicator_Click" />
+                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE7BA;" FontSize="18"
+                                       Margin="0,0,12,0" VerticalAlignment="Top"
+                                       Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                            <StackPanel>
+                                <TextBlock x:Name="OfflineTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock x:Name="OfflineText" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
                 </StackPanel>
 
                 <!-- Página de la sección -->
@@ -194,6 +210,62 @@
                                 <TextBlock Text="Registro" Margin="8,0,0,0" />
                             </StackPanel>
                         </ToggleButton>
+
+                        <!-- Indicador de red: verde = internet, amarillo = red sin internet, rojo = sin red -->
+                        <Button DockPanel.Dock="Right" Margin="0,0,8,0" Click="NetworkIndicator_Click"
+                                AutomationProperties.AutomationId="NetworkIndicator"
+                                DataContext="{x:Static services:NetworkStatus.Current}" ToolTip="{Binding ToolTip}">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="10" Height="10" VerticalAlignment="Center">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter Property="Fill" Value="#8A8A8A" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding State}" Value="Online">
+                                                    <Setter Property="Fill" Value="#3FB950" />
+                                                    <Setter Property="Effect">
+                                                        <Setter.Value>
+                                                            <DropShadowEffect Color="#3FB950" BlurRadius="8" ShadowDepth="0" Opacity="0.9" />
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding State}" Value="NoInternet">
+                                                    <Setter Property="Fill" Value="#F2B200" />
+                                                    <Setter Property="Effect">
+                                                        <Setter.Value>
+                                                            <DropShadowEffect Color="#F2B200" BlurRadius="8" ShadowDepth="0" Opacity="0.9" />
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding State}" Value="Offline">
+                                                    <Setter Property="Fill" Value="#F0544F" />
+                                                    <Setter Property="Effect">
+                                                        <Setter.Value>
+                                                            <DropShadowEffect Color="#F0544F" BlurRadius="8" ShadowDepth="0" Opacity="0.9" />
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </DataTrigger>
+                                                <!-- Mientras se hace la primera comprobación, parpadea en gris -->
+                                                <DataTrigger Binding="{Binding State}" Value="Checking">
+                                                    <DataTrigger.EnterActions>
+                                                        <BeginStoryboard x:Name="CheckingPulse">
+                                                            <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0.3" Duration="0:0:0.6" />
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </DataTrigger.EnterActions>
+                                                    <DataTrigger.ExitActions>
+                                                        <StopStoryboard BeginStoryboardName="CheckingPulse" />
+                                                    </DataTrigger.ExitActions>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+                                <TextBlock Style="{StaticResource IconText}" Text="{Binding Glyph}" FontSize="14" Margin="10,0,0,0" />
+                                <TextBlock Text="{Binding Text}" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </Button>
                         <Button DockPanel.Dock="Right" Content="Cancelar" Margin="0,0,8,0" Click="CancelTask_Click"
                                 IsEnabled="{Binding CanCancel}"
                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />

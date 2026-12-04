@@ -195,7 +195,7 @@ public sealed class StoreUpdatesState : INotifyPropertyChanged
     {
         TaskManager.Current.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(TaskManager.IsBusy)) Notify(nameof(CanRequest));
+            if (e.PropertyName is nameof(TaskManager.IsBusy) or nameof(TaskManager.IsIdleAndOnline)) Notify(nameof(CanRequest));
         };
     }
 
@@ -204,7 +204,7 @@ public sealed class StoreUpdatesState : INotifyPropertyChanged
     /// <summary>Las apps que está actualizando la Store; pueden entrar más mientras se sigue el progreso.</summary>
     public ObservableCollection<StoreAppItem> Items { get; } = [];
     public bool HasItems => Items.Count > 0;
-    public bool CanRequest => TaskManager.Current.IsIdle;
+    public bool CanRequest => TaskManager.Current.IsIdleAndOnline;
     public string Result { get; private set; } = "";
     public bool HasResult => Result.Length > 0;
     public bool Succeeded { get; private set; }
@@ -220,7 +220,7 @@ public sealed class StoreUpdatesState : INotifyPropertyChanged
         Notify(nameof(HasItems));
         SetResult("Buscando actualizaciones en la Microsoft Store…", true);
 
-        var outcome = await TaskManager.Current.RunAsync("Actualizar las apps de la Microsoft Store", async context =>
+        var outcome = await TaskManager.Current.RunOnlineAsync("Actualizar las apps de la Microsoft Store", async context =>
         {
             try
             {

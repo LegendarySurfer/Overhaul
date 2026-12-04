@@ -40,6 +40,12 @@ public partial class MainWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
+        NetworkStatus.Current.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is nameof(NetworkStatus.State) or nameof(NetworkStatus.NeedsSignIn)) UpdateOfflineBanner();
+        };
+        NetworkStatus.Current.Start(Dispatcher);
+
         HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WindowMessage);
         _usbArrived.Tick += async (_, _) =>
         {
@@ -68,7 +74,30 @@ public partial class MainWindow : Window
             return;
         }
         PageScroller?.ScrollToTop();
+        UpdateOfflineBanner();
     }
+
+    // ---- Conexión a internet ----
+
+    /// <summary>En las secciones que necesitan internet, si no lo hay, se avisa arriba de qué no va a funcionar.</summary>
+    private void UpdateOfflineBanner()
+    {
+        if (OfflineBanner is null) return;
+        var network = NetworkStatus.Current;
+        if (NavList.SelectedItem is not Section { OfflineNote: { } note } || network.HasInternet)
+        {
+            OfflineBanner.Visibility = Visibility.Collapsed;
+            return;
+        }
+        OfflineTitle.Text = network.State == ConnectionState.Offline ? "Sin conexión a internet"
+            : network.NeedsSignIn ? "La red pide iniciar sesión para dar internet"
+            : "Conectado a la red, pero sin internet";
+        OfflineText.Text = note;
+        OfflineButton.Content = network.NeedsSignIn ? "Iniciar sesión" : "Configuración de red";
+        OfflineBanner.Visibility = Visibility.Visible;
+    }
+
+    private void NetworkIndicator_Click(object sender, RoutedEventArgs e) => NetworkStatus.Current.OpenSettings();
 
     // ---- Tareas ----
 

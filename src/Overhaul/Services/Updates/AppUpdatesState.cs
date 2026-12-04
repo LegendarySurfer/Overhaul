@@ -18,7 +18,7 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
     {
         TaskManager.Current.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(TaskManager.IsBusy)) NotifyAll();
+            if (e.PropertyName is nameof(TaskManager.IsBusy) or nameof(TaskManager.IsIdleAndOnline)) NotifyAll();
         };
     }
 
@@ -36,11 +36,11 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
     public bool IsUpToDate => HasSearched && WingetAvailable && _items.Count == 0 && !_searching;
 
     public int SelectedCount => _items.Count(i => i.IsChecked);
-    public bool CanSearch => TaskManager.Current.IsIdle;
-    public bool CanUpdate => SelectedCount > 0 && TaskManager.Current.IsIdle;
+    public bool CanSearch => TaskManager.Current.IsIdleAndOnline;
+    public bool CanUpdate => SelectedCount > 0 && TaskManager.Current.IsIdleAndOnline;
     public string UpdateText => SelectedCount > 0 ? $"Actualizar {SelectedCount}" : "Actualizar";
 
-    public bool CanUseNinite => WingetMissing && _niniteApps.Count > 0 && TaskManager.Current.IsIdle;
+    public bool CanUseNinite => WingetMissing && _niniteApps.Count > 0 && TaskManager.Current.IsIdleAndOnline;
     public string NiniteText => _niniteApps.Count == 1 ? "Actualizar 1 app con Ninite" : $"Actualizar {_niniteApps.Count} apps con Ninite";
 
     public string SummaryText
@@ -64,7 +64,7 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
         Error = "";
         NotifyAll();
 
-        var outcome = await TaskManager.Current.RunAsync("Buscar actualizaciones de aplicaciones", async context =>
+        var outcome = await TaskManager.Current.RunOnlineAsync("Buscar actualizaciones de aplicaciones", async context =>
         {
             try
             {
@@ -117,7 +117,7 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
         foreach (var item in selected) item.Result = "";
 
         var name = selected.Count == 1 ? $"Actualizar {selected[0].Title}" : $"Actualizar {selected.Count} aplicaciones";
-        await TaskManager.Current.RunAsync(name, context =>
+        await TaskManager.Current.RunOnlineAsync(name, context =>
             AppUpdates.UpdateAsync(selected.Select(i => (AppUpdateInfo)i.Source).ToList(), context, (update, ok, message) =>
             {
                 if (ok) Interlocked.Increment(ref succeeded);
@@ -144,7 +144,7 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
     {
         var apps = _niniteApps;
         if (apps.Count == 0) return;
-        await TaskManager.Current.RunAsync("Actualizar aplicaciones con Ninite", context => AppInstaller.UpdateWithNiniteAsync(apps, context));
+        await TaskManager.Current.RunOnlineAsync("Actualizar aplicaciones con Ninite", context => AppInstaller.UpdateWithNiniteAsync(apps, context));
     }
 
     private void SelectionChanged()

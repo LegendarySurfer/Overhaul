@@ -50,6 +50,7 @@ Ese mismo USB sirve también para **instalar Windows o Linux**: Overhaul lo prep
 | 📡 | **Red e IoT** | Encuentra en unos segundos **todos los aparatos de tu red** con su nombre, su fabricante y sus servicios (web, MQTT, escritorio remoto, cámaras…), con un botón para abrir su web. Te avisa de los **aparatos nuevos**, **enciende tus PC a distancia** y tiene un **monitor serie** para tus placas ESP32 y Arduino. |
 | 💾 | **Preparar USB** *(a medias)* | Muestra los USB conectados y si tienen Ventoy y qué versión. Con un botón prepara otro USB: instala o actualiza Ventoy, crea las carpetas para las ISOs y copia Overhaul. Descarga las ISO de Windows y Linux en cualquier USB sin formatearlo. |
 | 🖥️ | **Inicio** | Ficha rápida de tu ordenador: modelo, número de serie, Windows, procesador, memoria, gráfica y discos. |
+| 🟢 | **Indicador de red** | Un LED en la barra inferior te dice si hay internet (🟢), si hay red pero no internet (🟡, también cuando una Wi-Fi pide iniciar sesión) o si no hay red (🔴), y si vas por cable o por Wi-Fi. Sin internet, lo que descarga algo se desactiva y la sección te explica por qué. |
 
 ## 🚀 Cómo se usa
 
@@ -267,6 +268,9 @@ dotnet run --project src\Overhaul
 # Solo en Debug: abrir sin elevar, para trabajar en la interfaz sin el aviso de UAC
 $env:OVERHAUL_SIN_ADMIN = '1'; dotnet run --project src\Overhaul
 
+# Solo en Debug: ver cómo queda sin conexión sin desconectar el equipo (sin-red, sin-internet o portal)
+$env:OVERHAUL_SIMULAR_RED = 'sin-red'; dotnet run --project src\Overhaul
+
 # Generar el exe portable (un único archivo de unos 60 MB que lleva .NET dentro)
 .\Publicar.ps1            # deja publish\Overhaul.exe
 .\Publicar.ps1 -Unidad E  # además lo copia a E:\Overhaul\Overhaul.exe
@@ -329,4 +333,3 @@ En ajuste:
 
 
 Poder hacer un dualboot automatico.
-Como para muchas cosas necesita internet un indicativo led que el usuario sabra para saber si tiene red o wifi y si no tiene las opciones que necesitan internet no funcionaran.

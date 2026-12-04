@@ -95,7 +95,7 @@ public sealed class UpdatesState : INotifyPropertyChanged
     {
         TaskManager.Current.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(TaskManager.IsBusy)) NotifyAll();
+            if (e.PropertyName is nameof(TaskManager.IsBusy) or nameof(TaskManager.IsIdleAndOnline)) NotifyAll();
         };
     }
 
@@ -117,8 +117,8 @@ public sealed class UpdatesState : INotifyPropertyChanged
     public bool IsWindows10 => Environment.OSVersion.Version.Build < 22000;
 
     public int SelectedCount => _items.Count(i => i.IsChecked);
-    public bool CanSearch => TaskManager.Current.IsIdle;
-    public bool CanInstall => SelectedCount > 0 && TaskManager.Current.IsIdle;
+    public bool CanSearch => TaskManager.Current.IsIdleAndOnline;
+    public bool CanInstall => SelectedCount > 0 && TaskManager.Current.IsIdleAndOnline;
     public string InstallText => SelectedCount > 0 ? $"Instalar {SelectedCount}" : "Instalar";
 
     public string SummaryText
@@ -163,7 +163,7 @@ public sealed class UpdatesState : INotifyPropertyChanged
         NotifyAll();
 
         // La búsqueda de Windows Update no se puede interrumpir a medias.
-        var outcome = await TaskManager.Current.RunAsync("Buscar actualizaciones de Windows", context =>
+        var outcome = await TaskManager.Current.RunOnlineAsync("Buscar actualizaciones de Windows", context =>
         {
             try
             {
@@ -207,7 +207,7 @@ public sealed class UpdatesState : INotifyPropertyChanged
         foreach (var item in selected) item.Result = "";
 
         var name = selected.Count == 1 ? "Instalar 1 actualización de Windows" : $"Instalar {selected.Count} actualizaciones de Windows";
-        await TaskManager.Current.RunAsync(name, context =>
+        await TaskManager.Current.RunOnlineAsync(name, context =>
         {
             WindowsUpdate.Install(selected.Select(i => (WindowsUpdateInfo)i.Source).ToList(), context, result =>
             {

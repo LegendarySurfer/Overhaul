@@ -67,7 +67,7 @@ public sealed class DriversState : INotifyPropertyChanged
     {
         TaskManager.Current.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(TaskManager.IsBusy)) NotifyAll();
+            if (e.PropertyName is nameof(TaskManager.IsBusy) or nameof(TaskManager.IsIdleAndOnline)) NotifyAll();
         };
     }
 
@@ -84,8 +84,8 @@ public sealed class DriversState : INotifyPropertyChanged
     public bool HasNoUpdates => !HasUpdates;
     public bool IsUpToDate => HasSearched && _items.Count == 0 && !_searching;
     public int SelectedCount => _items.Count(i => i.IsChecked);
-    public bool CanSearch => TaskManager.Current.IsIdle && !_scanning;
-    public bool CanInstall => SelectedCount > 0 && TaskManager.Current.IsIdle;
+    public bool CanSearch => TaskManager.Current.IsIdleAndOnline && !_scanning;
+    public bool CanInstall => SelectedCount > 0 && TaskManager.Current.IsIdleAndOnline;
     public string InstallText => SelectedCount > 0 ? $"Instalar {SelectedCount}" : "Instalar";
 
     /// <summary>«Dell Precision 3640 Tower · sobremesa · BIOS 1.43.0 del 01/06/2026».</summary>
@@ -147,7 +147,7 @@ public sealed class DriversState : INotifyPropertyChanged
         NotifyAll();
 
         // La búsqueda de Windows Update no se puede interrumpir a medias.
-        var outcome = await TaskManager.Current.RunAsync("Buscar drivers nuevos", context =>
+        var outcome = await TaskManager.Current.RunOnlineAsync("Buscar drivers nuevos", context =>
         {
             try
             {
@@ -191,7 +191,7 @@ public sealed class DriversState : INotifyPropertyChanged
         foreach (var item in selected) item.Result = "";
 
         var name = selected.Count == 1 ? "Instalar 1 driver" : $"Instalar {selected.Count} drivers";
-        await TaskManager.Current.RunAsync(name, context =>
+        await TaskManager.Current.RunOnlineAsync(name, context =>
         {
             WindowsUpdate.Install(selected.Select(i => (WindowsUpdateInfo)i.Source).ToList(), context, result =>
             {

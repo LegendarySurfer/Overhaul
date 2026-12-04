@@ -35,7 +35,13 @@ public sealed class UsbState : INotifyPropertyChanged
     private bool _latestChecked;
     private int _scan;
 
-    private UsbState() { }
+    private UsbState()
+    {
+        NetworkStatus.Current.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(NetworkStatus.HasInternet)) _form?.NetworkChanged();
+        };
+    }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -123,7 +129,7 @@ public sealed class UsbState : INotifyPropertyChanged
     {
         if (Latest is not { } release) return;
         LocalVentoy? downloaded = null;
-        await TaskManager.Current.RunAsync($"Descargar Ventoy {release.Version}",
+        await TaskManager.Current.RunOnlineAsync($"Descargar Ventoy {release.Version}",
             async context => downloaded = await VentoyDownloads.DownloadAsync(release, context));
         Local = downloaded ?? await Task.Run(VentoyDownloads.FindLocal);
         Refresh();
@@ -168,13 +174,15 @@ public sealed class UsbState : INotifyPropertyChanged
         var outcome = TaskOutcome.Completed;
         if (options.HasWork)
         {
+            // Sin internet se usa el Ventoy ya descargado (si no hay ninguno, la preparación lo explica y no sigue).
+            var latest = NetworkStatus.Current.HasInternet ? Latest : null;
             outcome = await TaskManager.Current.RunAsync($"Preparar {form.Disk.Name}",
-                context => UsbPreparer.PrepareAsync(form.Disk, options, Latest, context), cancellable: false);
+                context => UsbPreparer.PrepareAsync(form.Disk, options, latest, context), cancellable: false);
             Local = await Task.Run(VentoyDownloads.FindLocal);
         }
         if (outcome == TaskOutcome.Completed && !isos.IsEmpty)
         {
-            await TaskManager.Current.RunAsync($"Descargar ISOs en {form.Disk.Name}",
+            await TaskManager.Current.RunOnlineAsync($"Descargar ISOs en {form.Disk.Name}",
                 context => UsbPreparer.DownloadIsosAsync(form.Disk, isos, context));
         }
         await RefreshDisksAsync();

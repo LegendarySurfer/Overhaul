@@ -11,7 +11,7 @@
                 <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="{Binding DownloadText}"
                         Style="{StaticResource AccentButtonStyle}" Click="Download_Click"
                         Visibility="{Binding CanDownload, Converter={StaticResource BoolToVisibility}}"
-                        IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
+                        IsEnabled="{Binding IsIdleAndOnline, Source={x:Static services:TaskManager.Current}}" />
                 <StackPanel Orientation="Horizontal">
                     <Grid Width="32" Height="32" VerticalAlignment="Top">
                         <Border Style="{StaticResource IconBackdrop}" />
@@ -125,7 +125,7 @@
                                             <Button Click="OpenDownloads_Click"
                                                     ToolTip="Descarga las ISO de Windows o Linux en este USB sin formatearlo ni tocar nada de lo que tiene"
                                                     Visibility="{Binding CanDownloadIsos, Converter={StaticResource BoolToVisibility}}"
-                                                    IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
+                                                    IsEnabled="{Binding IsIdleAndOnline, Source={x:Static services:TaskManager.Current}}">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Style="{StaticResource IconText}" Text="&#xE896;" FontSize="14" />
                                                     <TextBlock Text="Descargar ISOs" Margin="8,0,0,0" />
@@ -257,6 +257,11 @@
                                                     </StackPanel>
                                                 </DockPanel>
                                             </Border>
+
+                                            <!-- Sin internet no se pueden descargar las ISO -->
+                                            <TextBlock Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                                       Text="Sin conexión a internet no se pueden descargar las ISO. Conéctate o quita las descargas para seguir."
+                                                       Visibility="{Binding ShowOfflineWarning, Converter={StaticResource BoolToVisibility}}" />
 
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
                                                 <Button Content="Cancelar" Margin="0,0,8,0" Click="CloseForm_Click" />

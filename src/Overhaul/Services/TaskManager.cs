@@ -42,17 +42,29 @@ public sealed class TaskManager : INotifyPropertyChanged
     private bool _isIndeterminate;
     private string _elapsedText = "";
 
-    private TaskManager() { }
+    private TaskManager()
+    {
+        NetworkStatus.Current.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(NetworkStatus.HasInternet)) Notify(nameof(IsIdleAndOnline));
+        };
+    }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public bool IsBusy
     {
         get => _isBusy;
-        private set { if (Set(ref _isBusy, value)) Notify(nameof(IsIdle), nameof(Summary), nameof(CanCancel), nameof(PercentText)); }
+        private set
+        {
+            if (Set(ref _isBusy, value)) Notify(nameof(IsIdle), nameof(IsIdleAndOnline), nameof(Summary), nameof(CanCancel), nameof(PercentText));
+        }
     }
 
     public bool IsIdle => !IsBusy;
+
+    /// <summary>Para los botones de lo que necesita internet: no hay ninguna tarea en curso y hay conexión.</summary>
+    public bool IsIdleAndOnline => IsIdle && NetworkStatus.Current.HasInternet;
 
     public bool IsCancellable
     {
@@ -107,11 +119,23 @@ public sealed class TaskManager : INotifyPropertyChanged
     /// Ejecuta una tarea en segundo plano. Si ya hay otra en curso, no la lanza y devuelve Rejected.
     /// Los errores y la cancelación quedan registrados; quien llama solo decide qué hacer con el resultado.
     /// </summary>
-    public async Task<TaskOutcome> RunAsync(string name, Func<TaskContext, Task> work, bool cancellable = true)
+    public Task<TaskOutcome> RunAsync(string name, Func<TaskContext, Task> work, bool cancellable = true) =>
+        RunCoreAsync(name, work, cancellable, needsInternet: false);
+
+    /// <summary>Como RunAsync, para lo que necesita internet: si no hay conexión, no la lanza y devuelve Rejected.</summary>
+    public Task<TaskOutcome> RunOnlineAsync(string name, Func<TaskContext, Task> work, bool cancellable = true) =>
+        RunCoreAsync(name, work, cancellable, needsInternet: true);
+
+    private async Task<TaskOutcome> RunCoreAsync(string name, Func<TaskContext, Task> work, bool cancellable, bool needsInternet)
     {
         if (IsBusy)
         {
             Log.Warning($"No se puede iniciar «{name}»: ya está en curso «{Title}».");
+            return TaskOutcome.Rejected;
+        }
+        if (needsInternet && !NetworkStatus.Current.HasInternet)
+        {
+            Log.Warning($"No se puede iniciar «{name}»: {NetworkStatus.Current.Detail}");
             return TaskOutcome.Rejected;
         }
 

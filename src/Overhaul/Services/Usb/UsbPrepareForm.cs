@@ -217,6 +217,7 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
         {
             if (!Set(ref _downloadWindows, value)) return;
             Notify(nameof(ShowFat32Warning));
+            Notify(nameof(ShowOfflineWarning));
             Notify(nameof(CanPrepare));
         }
     }
@@ -250,7 +251,22 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
     public bool DownloadLinux
     {
         get => _downloadLinux;
-        set { if (Set(ref _downloadLinux, value)) Notify(nameof(CanPrepare)); }
+        set
+        {
+            if (!Set(ref _downloadLinux, value)) return;
+            Notify(nameof(ShowOfflineWarning));
+            Notify(nameof(CanPrepare));
+        }
+    }
+
+    /// <summary>Se han pedido ISOs pero no hay internet para descargarlas.</summary>
+    public bool ShowOfflineWarning => (DownloadWindows || DownloadLinux) && !NetworkStatus.Current.HasInternet;
+
+    /// <summary>Ha cambiado la conexión a internet (lo avisa UsbState).</summary>
+    public void NetworkChanged()
+    {
+        Notify(nameof(ShowOfflineWarning));
+        Notify(nameof(CanPrepare));
     }
 
     public LinuxDistro LinuxDistro
@@ -274,7 +290,7 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
 
     public bool CanPrepare =>
         (SelectedChoice.Action != VentoyAction.None || WantedLabel is not null || CreateFolders || CopyOverhaul || DownloadWindows || DownloadLinux) &&
-        !HasLabelError && !ShowFat32Warning && (!IsDestructive || IsConfirmed);
+        !HasLabelError && !ShowFat32Warning && !ShowOfflineWarning && (!IsDestructive || IsConfirmed);
 
     public string PrepareText => DownloadOnly ? "Descargar" : IsDestructive ? "Borrar y preparar" : "Preparar";
 

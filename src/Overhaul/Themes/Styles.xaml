@@ -3,6 +3,16 @@
 
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
+    <!-- Botones normales: los que llevan icono y texto no se ven apagados al desactivarse (el tema fija el color de sus
+         textos), y por ejemplo sin internet parecerían pulsables. Desactivados, se atenúan enteros. -->
+    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- Texto secundario (descripciones, etiquetas) -->
     <Style x:Key="SecondaryText" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />

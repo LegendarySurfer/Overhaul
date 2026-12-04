@@ -1,7 +1,11 @@
 namespace Overhaul;
 
 /// <summary>Una sección del menú lateral.</summary>
-public record Section(string Title, string Description, string Glyph, IReadOnlyList<string> Features);
+public record Section(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
+{
+    /// <summary>Qué deja de funcionar sin internet (se avisa arriba de la sección), o null si no necesita internet.</summary>
+    public string? OfflineNote { get; init; }
+}
 
 /// <summary>La página de inicio (tiene su propia vista).</summary>
 public sealed record HomeSection(string Title, string Description, string Glyph)
@@ -45,7 +49,10 @@ public static class Sections
             "Instala o actualiza Ventoy, prepara las carpetas del USB y descarga las ISO de Windows y Linux.",
             "",
             ["Instalar o actualizar Ventoy", "Crear las carpetas para las ISOs de Windows y Linux", "Copiar Overhaul al USB",
-             "Descargar ISOs sin formatear el USB"]),
+             "Descargar ISOs sin formatear el USB"])
+        {
+            OfflineNote = "Sin internet no se pueden descargar Ventoy ni las ISO. Preparar un USB con el Ventoy ya descargado sí funciona.",
+        },
         new EquipmentSection("Equipo",
             "Estado del equipo, su evolución entre chequeos, la ficha completa del hardware y la licencia de Windows.",
             "",
@@ -53,11 +60,17 @@ public static class Sections
         new AppsSection("Apps",
             "Elige las aplicaciones que quieres (de Ninite, ArtCraft, GitHub, winget o la web de su fabricante) y se instalan en el equipo.",
             "",
-            ["Apps por categorías", "Herramientas de drivers y hardware para este equipo", "Instalación de las seleccionadas", "Apps ya instaladas marcadas"]),
+            ["Apps por categorías", "Herramientas de drivers y hardware para este equipo", "Instalación de las seleccionadas", "Apps ya instaladas marcadas"])
+        {
+            OfflineNote = "Sin internet no se pueden instalar aplicaciones: se descargan de su web oficial al instalarlas.",
+        },
         new UpdateSection("Actualizar",
             "Windows Update, las aplicaciones y los drivers del equipo.",
             "",
-            ["Windows Update", "Actualizar aplicaciones con winget", "Actualizar aplicaciones de la Microsoft Store", "Drivers del equipo"]),
+            ["Windows Update", "Actualizar aplicaciones con winget", "Actualizar aplicaciones de la Microsoft Store", "Drivers del equipo"])
+        {
+            OfflineNote = "Sin internet no se pueden buscar ni instalar actualizaciones de Windows, de las aplicaciones ni de los drivers.",
+        },
         new("Backup",
             "Copia y restauración de los datos del usuario.",
             "",
