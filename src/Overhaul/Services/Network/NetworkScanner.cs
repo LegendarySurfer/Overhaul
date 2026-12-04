@@ -24,6 +24,14 @@ public sealed record LocalNetwork(
     public string Description => string.Join(" · ", new[] { Kind.Length > 0 ? Kind : AdapterName, Address.ToString(), $"{HostCount} direcciones" });
 
     public string RangeText => $"{NetworkScanner.ToIp(First)} – {NetworkScanner.ToIp(Last)}";
+
+    private uint Mask => uint.MaxValue << (32 - PrefixLength);
+
+    /// <summary>La red completa, como «192.168.1.0/24».</summary>
+    public string NetworkText => $"{NetworkScanner.ToIp(NetworkScanner.ToUInt(Address) & Mask)}/{PrefixLength}";
+
+    /// <summary>La dirección de difusión de la red completa (192.168.1.255 en una /24).</summary>
+    public IPAddress Broadcast => NetworkScanner.ToIp(NetworkScanner.ToUInt(Address) | ~Mask);
 }
 
 /// <summary>Un aparato encontrado en la red.</summary>
@@ -36,7 +44,13 @@ public sealed record NetworkDevice(IPAddress Address, string Mac, long? PingMs, 
 
     /// <summary>MAC inventada por el aparato (móviles con MAC aleatoria, máquinas virtuales): no dice la marca.</summary>
     public bool IsPrivateMac { get; init; }
+
+    /// <summary>Lo que ofrece: su web, MQTT, escritorio remoto… (puertos abiertos y lo que anuncia por mDNS).</summary>
+    public IReadOnlyList<DeviceService> Services { get; init; } = [];
 }
+
+/// <summary>El resultado de un escaneo: los aparatos y la MAC del router, que sirve para reconocer la red otro día.</summary>
+public sealed record NetworkScan(IReadOnlyList<NetworkDevice> Devices, string RouterMac);
 
 /// <summary>
 /// Escáner de la red local, sin instalar nada:
@@ -114,7 +128,7 @@ internal static class NetworkScanner
 
     // ---- Escanear ----
 
-    public static async Task<IReadOnlyList<NetworkDevice>> ScanAsync(LocalNetwork network, TaskContext context)
+    public static async Task<NetworkScan> ScanAsync(LocalNetwork network, TaskContext context)
     {
         var token = context.Token;
         var total = network.HostCount;
@@ -176,10 +190,29 @@ internal static class NetworkScanner
         }
 
         var found = replies.Keys.Union(confirmed.Keys).Append(self).Distinct().OrderBy(ip => ip).ToList();
+        var addresses = found.Select(ToIp).ToList();
+        var others = found.Where(ip => ip != self).Select(ToIp).ToList();
 
-        // 4. El nombre de cada uno (este equipo ya se sabe cómo se llama).
-        context.Report($"Buscando el nombre de {found.Count} aparatos…", 85);
-        var names = await NameResolver.ResolveAsync(found.Where(ip => ip != self).Select(ToIp).ToList(), token);
+        // 4. A la vez: el nombre de cada uno (este equipo ya se sabe cómo se llama), lo que cuenta de sí mismo por mDNS
+        //    (nombre .local y servicios) y qué puertos conocidos tiene abiertos.
+        context.Report($"Buscando el nombre y los servicios de {found.Count} aparatos…", 80);
+        var namesTask = NameResolver.ResolveAsync(others, token);
+        var mdnsTask = Mdns.DiscoverAsync(network.Address, others, token);
+        var portsTask = ServiceScanner.ScanPortsAsync(addresses, token);
+        var names = await namesTask;
+        var mdns = await mdnsTask;
+        var ports = await portsTask;
+
+        // 5. Los servicios de cada uno y, de los que tienen web, su título.
+        var services = addresses.ToDictionary(
+            address => address,
+            address => ServiceScanner.Build(address, ports.GetValueOrDefault(address) ?? [], mdns.GetValueOrDefault(address)));
+        if (services.Values.Any(list => list.Any(s => s.IsWeb)))
+        {
+            context.Report("Leyendo las páginas web de los aparatos…", 92);
+            services = await ServiceScanner.AddTitlesAsync(services, token);
+        }
+
         try
         {
             await vendors;
@@ -195,16 +228,28 @@ internal static class NetworkScanner
             var address = ToIp(ip);
             var mac = ip == self ? network.Mac : confirmed.TryGetValue(ip, out var m) ? m : arp.GetValueOrDefault(ip, "");
             long? pingMs = replies.TryGetValue(ip, out var ms) ? ms : null;
-            var name = ip == self ? new DeviceName(Environment.MachineName, "") : names.GetValueOrDefault(address);
+            var name = ip == self ? new DeviceName(Environment.MachineName, "") : names.GetValueOrDefault(address) ?? new DeviceName("", "");
+            if (ip != self && mdns.TryGetValue(address, out var announced))
+            {
+                name = name with { Mdns = announced.HostName, Announced = announced.FriendlyName };
+            }
             var isPrivate = Vendors.IsPrivate(mac);
             devices.Add(new NetworkDevice(address, mac, pingMs, ip == self, ip == gateway, name)
             {
                 Vendor = isPrivate ? "" : Vendors.Lookup(mac) ?? "",
                 IsPrivateMac = isPrivate,
+                Services = services[address],
             });
         }
+
+        // La MAC del router identifica la red (la IP 192.168.1.1 la tienen casi todas). Si está fuera del rango escaneado, se le pregunta.
+        var routerMac = gateway == 0 ? ""
+            : gateway == self ? network.Mac
+            : devices.FirstOrDefault(d => d.IsGateway)?.Mac is { Length: > 0 } inRange ? inRange
+            : AskArp(gateway) ?? "";
+
         context.Report("Terminado", 100);
-        return devices;
+        return new NetworkScan(devices, routerMac);
     }
 
     // ---- ARP ----

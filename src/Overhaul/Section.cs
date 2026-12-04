@@ -23,7 +23,7 @@ public sealed record EquipmentSection(string Title, string Description, string G
 public sealed record UpdateSection(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
     : Section(Title, Description, Glyph, Features);
 
-/// <summary>La sección Red e IoT (tiene su propia vista: escáner de red).</summary>
+/// <summary>La sección Red e IoT (tiene su propia vista: escáner de red y placas USB).</summary>
 public sealed record NetworkSection(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
     : Section(Title, Description, Glyph, Features);
 
@@ -66,7 +66,7 @@ public static class Sections
             "",
             ["Limpieza de temporales", "SFC y DISM", "Comprobar disco (chkdsk)", "Análisis con Microsoft Defender", "Programas de inicio", "Reseteo de red"]),
         new NetworkSection("Red e IoT",
-            "Encuentra los aparatos conectados a tu red: ordenadores, móviles, cámaras, placas ESP32…",
+            "Encuentra los aparatos de tu red (ordenadores, móviles, cámaras, placas ESP32…) y habla con las placas conectadas por USB.",
             "",
             ["Escáner de red", "Nombre y fabricante de cada aparato", "Servicios y acceso a su web", "Placas USB y monitor serie"]),
         new("Ebook",

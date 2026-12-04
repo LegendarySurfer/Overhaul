@@ -1,100 +1,249 @@
 <UserControl x:Class="Overhaul.Views.NetworkView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Overhaul.Views"
              xmlns:network="clr-namespace:Overhaul.Services.Network">
-    <StackPanel DataContext="{x:Static network:NetworkState.Current}">
 
-        <!-- Escáner: la red y el botón -->
-        <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="Escanear la red" Style="{StaticResource AccentButtonStyle}"
-                        Click="Scan_Click" IsEnabled="{Binding CanScan}" />
-                <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
-                    <Border Style="{StaticResource IconBackdrop}" />
-                    <TextBlock Style="{StaticResource IconText}" Text="&#xE839;" HorizontalAlignment="Center"
-                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                </Grid>
-                <StackPanel Margin="12,0,16,0">
-                    <TextBlock Text="Escáner de red" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock Text="{Binding NetworkText}" Style="{StaticResource SecondaryText}" Margin="0,4,0,0" />
-                    <ComboBox ItemsSource="{Binding Networks}" SelectedItem="{Binding SelectedNetwork}" DisplayMemberPath="Description"
-                              Width="380" HorizontalAlignment="Left" Margin="0,10,0,0"
-                              Visibility="{Binding HasManyNetworks, Converter={StaticResource BoolToVisibility}}" />
-                    <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" Margin="0,10,0,0" TextWrapping="Wrap"
-                               Visibility="{Binding HasSummary, Converter={StaticResource BoolToVisibility}}" />
+    <UserControl.Resources>
+        <!-- Botón pequeño de la tabla: abrir una web, encender, el menú ⋯ -->
+        <Style x:Key="RowButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="0,2,6,2" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- Un servicio: las webs son un botón que la abre; lo demás, una etiqueta -->
+        <DataTemplate x:Key="ServiceTemplate">
+            <Grid>
+                <Button x:Name="Web" Style="{StaticResource RowButton}" Click="OpenWeb_Click" ToolTip="{Binding Tooltip}" Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE8A7;" FontSize="12" />
+                        <TextBlock Text="{Binding Label}" Margin="6,0,0,0" />
+                    </StackPanel>
+                </Button>
+                <Border x:Name="Chip" CornerRadius="10" Padding="8,2" Margin="0,2,6,2" BorderThickness="1" VerticalAlignment="Center"
+                        Background="{DynamicResource SubtleFillColorSecondaryBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                        ToolTip="{Binding Tooltip}">
+                    <TextBlock Text="{Binding Label}" FontSize="12" />
+                </Border>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsWeb}" Value="True">
+                    <Setter TargetName="Web" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Chip" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <!-- Pestañas -->
+        <StackPanel Orientation="Horizontal" Margin="0,-6,0,10">
+            <RadioButton x:Name="ScannerTab" Style="{StaticResource PivotTab}" GroupName="NetworkTabs" IsChecked="True"
+                         Content="Escáner de red" />
+            <RadioButton x:Name="BoardsTab" Style="{StaticResource PivotTab}" GroupName="NetworkTabs"
+                         Content="Placas USB" />
+        </StackPanel>
+
+        <!-- ===== Escáner de red ===== -->
+        <StackPanel DataContext="{x:Static network:NetworkState.Current}"
+                    Visibility="{Binding IsChecked, ElementName=ScannerTab, Converter={StaticResource BoolToVisibility}}">
+
+            <!-- La red, el botón y el resumen -->
+            <Border Style="{StaticResource Card}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="Escanear la red" Style="{StaticResource AccentButtonStyle}"
+                            Click="Scan_Click" IsEnabled="{Binding CanScan}" />
+                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                        <Border Style="{StaticResource IconBackdrop}" />
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE839;" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    </Grid>
+                    <StackPanel Margin="12,0,16,0">
+                        <TextBlock Text="Escáner de red" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Text="{Binding NetworkText}" Style="{StaticResource SecondaryText}" Margin="0,4,0,0" />
+                        <ComboBox ItemsSource="{Binding Networks}" SelectedItem="{Binding SelectedNetwork}" DisplayMemberPath="Description"
+                                  Width="380" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                  Visibility="{Binding HasManyNetworks, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" Margin="0,10,0,0" TextWrapping="Wrap"
+                                   Visibility="{Binding HasSummary, Converter={StaticResource BoolToVisibility}}" />
+                        <ItemsControl ItemsSource="{Binding Notes}" Focusable="False" Margin="0,2,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,6,0,0">
+                                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE946;" FontSize="14"
+                                                   VerticalAlignment="Top" Margin="0,2,8,0"
+                                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Aparatos -->
+            <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="20,14,16,12"
+                    Visibility="{Binding HasDevices, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Grid.IsSharedSizeScope="True">
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="36" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceName" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceAddress" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="DevicePing" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceActions" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="1" Text="Nombre y fabricante" Style="{StaticResource SecondaryText}" FontWeight="SemiBold" Margin="0,0,24,0" />
+                        <TextBlock Grid.Column="2" Text="IP y MAC" Style="{StaticResource SecondaryText}" FontWeight="SemiBold" Margin="0,0,24,0" />
+                        <TextBlock Grid.Column="3" Text="Respuesta" Style="{StaticResource SecondaryText}" FontWeight="SemiBold" Margin="0,0,24,0" />
+                        <TextBlock Grid.Column="4" Text="Servicios" Style="{StaticResource SecondaryText}" FontWeight="SemiBold" />
+                    </Grid>
+                    <Border Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                    <ItemsControl ItemsSource="{Binding Devices}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="36" />
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceName" />
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceAddress" />
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DevicePing" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceActions" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock x:Name="Icon" Style="{StaticResource IconText}" Text="{Binding Glyph}" FontSize="16"
+                                               VerticalAlignment="Top" Margin="0,2,0,0"
+                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+
+                                    <!-- Nombre (con su editor), aviso de nuevo, papel y fabricante -->
+                                    <StackPanel Grid.Column="1" Margin="0,0,24,0" MaxWidth="280">
+                                        <StackPanel x:Name="NameLine" Orientation="Horizontal">
+                                            <TextBox x:Name="DeviceName" Style="{StaticResource SelectableText}" Text="{Binding Name, Mode=OneWay}"
+                                                     TextWrapping="NoWrap" MaxWidth="200" FontWeight="SemiBold" ToolTip="{Binding NameDetail}" />
+                                            <Border x:Name="NewBadge" Visibility="Collapsed" CornerRadius="4" Padding="6,1" Margin="8,0,0,0"
+                                                    VerticalAlignment="Center" Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                                    ToolTip="{Binding NewDetail}">
+                                                <TextBlock Text="Nuevo" FontSize="11" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                                            </Border>
+                                            <TextBlock Text="{Binding Role}" FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                        </StackPanel>
+                                        <TextBox x:Name="NameEditor" Visibility="Collapsed" Width="220" HorizontalAlignment="Left"
+                                                 Text="{Binding EditText, UpdateSourceTrigger=PropertyChanged}"
+                                                 KeyDown="NameEditor_KeyDown" LostKeyboardFocus="NameEditor_LostKeyboardFocus"
+                                                 IsVisibleChanged="NameEditor_IsVisibleChanged"
+                                                 ToolTip="Escribe el nombre y pulsa Intro (Esc para cancelar). Déjalo vacío para quitárselo." />
+                                        <StackPanel Orientation="Horizontal" Margin="0,1,0,0" Background="Transparent" ToolTip="{Binding VendorDetail}">
+                                            <TextBlock x:Name="PrivateIcon" Style="{StaticResource IconText}" Text="&#xE72E;" FontSize="11"
+                                                       Margin="0,0,5,0" Visibility="Collapsed"
+                                                       Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                                            <TextBlock x:Name="Vendor" Text="{Binding Vendor}" FontSize="12"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <!-- IP y MAC -->
+                                    <StackPanel Grid.Column="2" Margin="0,0,24,0">
+                                        <TextBox Style="{StaticResource SelectableText}" Text="{Binding Ip, Mode=OneWay}" TextWrapping="NoWrap"
+                                                 FontFamily="Cascadia Mono, Consolas" />
+                                        <TextBox Style="{StaticResource SelectableText}" Text="{Binding Mac, Mode=OneWay}" TextWrapping="NoWrap"
+                                                 FontFamily="Cascadia Mono, Consolas" FontSize="12" Margin="-2,1,0,0"
+                                                 Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+
+                                    <TextBlock x:Name="Ping" Grid.Column="3" Text="{Binding Response}" Margin="0,0,24,0" VerticalAlignment="Top"
+                                               Background="Transparent" ToolTip="{Binding ResponseDetail}" />
+
+                                    <!-- Servicios -->
+                                    <ItemsControl Grid.Column="4" ItemsSource="{Binding Services}" ItemTemplate="{StaticResource ServiceTemplate}"
+                                                  Focusable="False" VerticalAlignment="Top" Margin="0,-3,8,0">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+
+                                    <!-- Acciones -->
+                                    <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,-3,0,0">
+                                        <Button x:Name="WakeButton" Style="{StaticResource RowButton}" Click="Wake_Click" Visibility="Collapsed"
+                                                ToolTip="Encender este equipo a distancia (Wake-on-LAN).&#x0a;Tiene que tener activado el encendido por red en la BIOS y en Windows.">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Style="{StaticResource IconText}" Text="&#xE7E8;" FontSize="12" />
+                                                <TextBlock Text="Encender" Margin="6,0,0,0" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource RowButton}" Margin="0,2,0,2" Click="More_Click" ToolTip="Más opciones">
+                                            <TextBlock Style="{StaticResource IconText}" Text="&#xE712;" FontSize="12" Margin="0,2" />
+                                            <Button.ContextMenu>
+                                                <ContextMenu>
+                                                    <MenuItem Header="Ponerle nombre…" Click="Rename_Click" IsEnabled="{Binding CanRename}">
+                                                        <MenuItem.Icon>
+                                                            <TextBlock Style="{StaticResource IconText}" Text="&#xE8AC;" FontSize="14" />
+                                                        </MenuItem.Icon>
+                                                    </MenuItem>
+                                                    <MenuItem Header="Quitarle el nombre" Click="RemoveName_Click"
+                                                              Visibility="{Binding HasCustomName, Converter={StaticResource BoolToVisibility}}" />
+                                                    <MenuItem Header="Encender (Wake-on-LAN)" Click="Wake_Click"
+                                                              Visibility="{Binding CanWake, Converter={StaticResource BoolToVisibility}}">
+                                                        <MenuItem.Icon>
+                                                            <TextBlock Style="{StaticResource IconText}" Text="&#xE7E8;" FontSize="14" />
+                                                        </MenuItem.Icon>
+                                                    </MenuItem>
+                                                    <Separator />
+                                                    <MenuItem Header="Copiar la IP" Click="CopyIp_Click">
+                                                        <MenuItem.Icon>
+                                                            <TextBlock Style="{StaticResource IconText}" Text="&#xE8C8;" FontSize="14" />
+                                                        </MenuItem.Icon>
+                                                    </MenuItem>
+                                                    <MenuItem Header="Copiar la MAC" Click="CopyMac_Click" />
+                                                </ContextMenu>
+                                            </Button.ContextMenu>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                        <Setter TargetName="NameLine" Property="Visibility" Value="Collapsed" />
+                                        <Setter TargetName="NameEditor" Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsNew}" Value="True">
+                                        <Setter TargetName="NewBadge" Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding HasName}" Value="False">
+                                        <Setter TargetName="DeviceName" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                                        <Setter TargetName="DeviceName" Property="FontWeight" Value="Normal" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsPrivateMac}" Value="True">
+                                        <Setter TargetName="PrivateIcon" Property="Visibility" Value="Visible" />
+                                        <Setter TargetName="Vendor" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding RespondsToPing}" Value="False">
+                                        <Setter TargetName="Ping" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsOffline}" Value="True">
+                                        <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding CanWake}" Value="True">
+                                        <Setter TargetName="WakeButton" Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
-            </DockPanel>
-        </Border>
+            </Border>
+        </StackPanel>
 
-        <!-- Aparatos encontrados -->
-        <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="20,14,20,10"
-                Visibility="{Binding HasDevices, Converter={StaticResource BoolToVisibility}}">
-            <StackPanel Grid.IsSharedSizeScope="True">
-                <Grid Margin="0,0,0,8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="36" />
-                        <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceName" />
-                        <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceIp" />
-                        <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceMac" />
-                        <ColumnDefinition Width="Auto" SharedSizeGroup="DevicePing" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="1" Text="Nombre" Style="{StaticResource SecondaryText}" FontWeight="SemiBold" Margin="0,0,28,0" />
-                    <TextBlock Grid.Column="2" Text="Dirección IP" Style="{StaticResource SecondaryText}" FontWeight="SemiBold" Margin="0,0,28,0" />
-                    <TextBlock Grid.Column="3" Text="MAC" Style="{StaticResource SecondaryText}" FontWeight="SemiBold" Margin="0,0,28,0" />
-                    <TextBlock Grid.Column="4" Text="Respuesta" Style="{StaticResource SecondaryText}" FontWeight="SemiBold" Margin="0,0,28,0" />
-                </Grid>
-                <Border Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
-                <ItemsControl ItemsSource="{Binding Devices}" Focusable="False">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Grid Margin="0,7,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="36" />
-                                    <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceName" />
-                                    <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceIp" />
-                                    <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceMac" />
-                                    <ColumnDefinition Width="Auto" SharedSizeGroup="DevicePing" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Style="{StaticResource IconText}" Text="{Binding Glyph}" FontSize="16"
-                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                                <TextBox x:Name="DeviceName" Grid.Column="1" Style="{StaticResource SelectableText}" Text="{Binding Name, Mode=OneWay}"
-                                         MaxWidth="240" TextWrapping="NoWrap" Margin="-2,0,28,0" VerticalAlignment="Center"
-                                         ToolTip="{Binding NameDetail}" />
-                                <TextBox Grid.Column="2" Style="{StaticResource SelectableText}" Text="{Binding Ip, Mode=OneWay}"
-                                         FontFamily="Cascadia Mono, Consolas" Margin="-2,0,28,0" VerticalAlignment="Center" />
-                                <TextBox Grid.Column="3" Style="{StaticResource SelectableText}" Text="{Binding Mac, Mode=OneWay}"
-                                         FontFamily="Cascadia Mono, Consolas" Margin="-2,0,28,0" VerticalAlignment="Center" />
-                                <TextBlock x:Name="Ping" Grid.Column="4" Text="{Binding Response}" Margin="0,0,28,0" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="5" Text="{Binding Role}" FontWeight="SemiBold" VerticalAlignment="Center"
-                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                            </Grid>
-                            <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding RespondsToPing}" Value="False">
-                                    <Setter TargetName="Ping" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding HasName}" Value="False">
-                                    <Setter TargetName="DeviceName" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
-                                </DataTrigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
-        </Border>
-
-        <!-- Lo que viene en los siguientes pasos -->
-        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Style="{StaticResource IconText}" Text="&#xE823;" FontSize="20"
-                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                <StackPanel Margin="12,0,0,0">
-                    <TextBlock Text="Próximamente" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0" TextWrapping="Wrap"
-                               Text="El fabricante de cada aparato, sus servicios (web, MQTT, cámaras…) y las placas conectadas por USB con su monitor serie." />
-                </StackPanel>
-            </StackPanel>
-        </Border>
+        <!-- ===== Placas USB y monitor serie ===== -->
+        <views:BoardsView Visibility="{Binding IsChecked, ElementName=BoardsTab, Converter={StaticResource BoolToVisibility}}" />
     </StackPanel>
 </UserControl>

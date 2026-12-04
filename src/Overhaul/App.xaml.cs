@@ -62,6 +62,7 @@ public partial class App : Application
     {
         if (_singleInstance is not null)
         {
+            Services.Serial.SerialMonitor.Shutdown();
             Log.Info("Sesión finalizada.");
             Log.Close();
             _singleInstance.ReleaseMutex();

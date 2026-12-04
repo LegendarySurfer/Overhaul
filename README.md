@@ -47,6 +47,7 @@ Ese mismo USB sirve también para **instalar Windows o Linux**: Overhaul lo prep
 | 📋 | **Ficha y licencia** | Todo el hardware del equipo (placa, memoria ranura por ranura, pantallas, discos, red…), **si Windows está activado y la clave que trae la placa**. La guarda como una página web **sin datos personales** (ni claves, ni números de serie, ni datos de red), lista para enseñarla si vendes el equipo, imprimirla o pasarla a PDF. |
 | 📦 | **Apps** | Marca las aplicaciones que quieres (Chrome, Discord, VLC, 7-Zip, LibreOffice, las de ArtCraft…) y se instalan solas. Recuerda tu selección para la próxima vez y no te deja reinstalar lo que ya tienes. |
 | 🔄 | **Actualizar** | Busca e instala las actualizaciones de **Windows Update**, también drivers y el antivirus, y te avisa cuando hay que reiniciar. Pone al día **todas tus aplicaciones** de una vez, sin ventanas, y las de la **Microsoft Store**, viendo el progreso de cada una. |
+| 📡 | **Red e IoT** | Encuentra en unos segundos **todos los aparatos de tu red** con su nombre, su fabricante y sus servicios (web, MQTT, escritorio remoto, cámaras…), con un botón para abrir su web. Te avisa de los **aparatos nuevos**, **enciende tus PC a distancia** y tiene un **monitor serie** para tus placas ESP32 y Arduino. |
 | 💾 | **Preparar USB** *(a medias)* | Muestra los USB conectados, si tienen Ventoy y qué versión, y descarga la última versión de Ventoy. |
 | 🖥️ | **Inicio** | Ficha rápida de tu ordenador: modelo, número de serie, Windows, procesador, memoria, gráfica y discos. |
 
@@ -76,7 +77,7 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 | 💾 | Preparar USB | Dejar el USB listo para instalar Windows o Linux | 0.2 | 🔨 |
 | 🖥️ | Ficha del equipo | Informe completo del ordenador, listo para guardar o imprimir | 0.3 | ✅ |
 | 🔄 | Actualizar | Poner al día Windows y todas las aplicaciones | 0.4 | 🧪 |
-| 📡 | Red e IoT | Encontrar los aparatos de tu red (sensores, cámaras, placas ESP32…) sin instalar nada | 0.4 | 🔨 |
+| 📡 | Red e IoT | Encontrar los aparatos de tu red (sensores, cámaras, placas ESP32…) y hablar con tus placas por USB, sin instalar nada | 0.4 | 🧪 |
 | 🗄️ | Copia de seguridad | Guardar tus cosas antes de formatear y recuperarlas después | 0.5 | ⏳ |
 | 🧹 | Mantenimiento | Limpiar, reparar y acelerar Windows | 0.6 | ⏳ |
 | 📚 | Libros electrónicos | Convertir libros y pasarlos a tu lector o a tu Kindle | 0.7 | ⏳ |
@@ -134,10 +135,13 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 
 - [x] Encontrar todos los aparatos de la red en unos segundos, también los que no responden al ping (con su IP y su MAC)
 - [x] El nombre de cada aparato (el de los PC con Windows y los NAS, y el que conoce el router)
-- [ ] El fabricante de cada aparato (Espressif, Raspberry Pi, TP-Link…) y avisar de las MAC privadas de los móviles
-- [ ] Sus servicios (web, MQTT, escritorio remoto, cámaras…) y un botón para abrir su web
-- [ ] Ponerles nombre, avisar de los aparatos nuevos, encender un PC a distancia y los nombres `.local`
-- [ ] Placas conectadas por USB (ESP32, Arduino…) y su monitor serie
+- [x] El fabricante de cada aparato (Espressif, Raspberry Pi, TP-Link…) y avisar de las MAC privadas de los móviles
+- [x] Sus servicios (web, MQTT, escritorio remoto, cámaras…) y un botón para abrir su web
+- [x] Ponerles nombre, avisar de los aparatos nuevos, encender un PC a distancia y los nombres `.local`
+- [x] Placas conectadas por USB (ESP32, Arduino…) y su monitor serie
+
+> 💡 Para saber qué servicios tiene cada aparato, Overhaul prueba unos 25 puertos conocidos, como hace Advanced IP Scanner.
+> En la red de una empresa, algunos cortafuegos y antivirus lo pueden tomar por un escaneo de puertos: pregunta antes si no es tu red.
 
 ### 🗄️ Copia de seguridad · versión 0.5
 
@@ -220,7 +224,8 @@ esa etiqueta desaparecerá sola.
 <summary><b>¿Dónde están los registros y las revisiones?</b></summary>
 
 En el USB, junto a `Overhaul.exe`: los registros en `logs`, las revisiones y las fichas del equipo en `informes`, tu selección de
-apps en `config` y las descargas en `tools`. El botón <i>Abrir carpeta de logs</i> te lleva directamente.
+apps y los nombres que pones a los aparatos de tu red en `config`, y las descargas en `tools`. El botón <i>Abrir carpeta de logs</i>
+te lleva directamente.
 </details>
 
 ---
@@ -257,6 +262,8 @@ $env:OVERHAUL_SIN_ADMIN = '1'; dotnet run --project src\Overhaul
 | `Services\Sheet` | La ficha del equipo, la licencia de Windows y el informe en HTML |
 | `Services\Apps` | Catálogo, logos e instalación de apps |
 | `Services\Usb` | Discos USB y descarga de Ventoy |
+| `Services\Network` | Escáner de red: ping y ARP, nombres (NetBIOS, DNS y mDNS), fabricantes, servicios, aparatos recordados y Wake-on-LAN |
+| `Services\Serial` | Placas USB y monitor serie |
 | `Themes` | Estilos y logo |
 
 Los iconos de la interfaz son caracteres de la fuente Segoe Fluent Icons (por ejemplo, E80F es «Inicio»).

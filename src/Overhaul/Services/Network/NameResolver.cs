@@ -5,11 +5,21 @@ using System.Text;
 
 namespace Overhaul.Services.Network;
 
-/// <summary>El nombre de un aparato: el de NetBIOS (nombre del equipo) y el de DNS (el que conoce el router).</summary>
-public sealed record DeviceName(string NetBios, string Dns)
+/// <summary>
+/// El nombre de un aparato: el de NetBIOS (nombre del equipo), el de DNS (el que conoce el router) y los de mDNS: su
+/// nombre .local («raspberrypi.local») y el nombre con el que se anuncia («Salón», «HP OfficeJet Pro 8020»).
+/// </summary>
+public sealed record DeviceName(string NetBios, string Dns, string Mdns = "", string Announced = "")
 {
-    /// <summary>El que se enseña: el de NetBIOS si lo hay; si no, el de DNS sin el dominio de la red local.</summary>
-    public string Display => NetBios.Length > 0 ? NetBios : ShortDns(Dns);
+    /// <summary>
+    /// El que se enseña: el de NetBIOS si lo hay; si no, el que anuncia (suele ser el que le puso su dueño); si no, el de
+    /// DNS o el .local, sin el dominio de la red local.
+    /// </summary>
+    public string Display =>
+        NetBios.Length > 0 ? NetBios
+        : Announced.Length > 0 ? Announced
+        : Dns.Length > 0 ? ShortDns(Dns)
+        : ShortDns(Mdns);
 
     private static readonly string[] LocalDomains = [".lan", ".local", ".home", ".localdomain", ".home.arpa", ".fritz.box", ".router"];
 

@@ -129,7 +129,7 @@ internal static partial class Vendors
         ("Dell Inc", "Dell"), ("Hewlett Packard", "HP"), ("HP Inc", "HP"), ("Lenovo", "Lenovo"), ("Intel Corporate", "Intel"),
         ("Microsoft", "Microsoft"), ("Realtek", "Realtek"), ("Hon Hai", "Foxconn"), ("Liteon", "Lite-On"), ("AzureWave", "AzureWave"),
         ("Brother", "Brother"), ("Seiko Epson", "Epson"), ("Canon Inc", "Canon"), ("Konica Minolta", "Konica Minolta"), ("Xerox", "Xerox"),
-        ("Hikvision", "Hikvision"), ("Dahua", "Dahua"), ("Reolink", "Reolink"),
+        ("Hikvision", "Hikvision"), ("Dahua", "Dahua"), ("Reolink", "Reolink"), ("Yealink", "Yealink"),
     ];
 
     private static string Friendly(string official)

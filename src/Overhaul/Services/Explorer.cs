@@ -5,6 +5,27 @@ namespace Overhaul.Services;
 
 public static class Explorer
 {
+    /// <summary>
+    /// Abre una dirección web en el navegador. Se le pasa a explorer.exe, que la entrega al Explorador del usuario: así el
+    /// navegador se abre normal y no como administrador, como Overhaul.
+    /// </summary>
+    public static void OpenUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+        {
+            Log.Warning($"Dirección no válida: {url}");
+            return;
+        }
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{uri.AbsoluteUri}\"") { UseShellExecute = false })?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Log.Warning($"No se ha podido abrir {url}: {ex.Message}");
+        }
+    }
+
     /// <summary>Abre la carpeta de logs con el log de esta sesión seleccionado.</summary>
     public static void ShowLogs()
     {
