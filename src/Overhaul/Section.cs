@@ -11,7 +11,7 @@ public sealed record HomeSection(string Title, string Description, string Glyph)
 public sealed record PrepareUsbSection(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
     : Section(Title, Description, Glyph, Features);
 
-/// <summary>La sección Apps (tiene su propia vista: catálogo de Ninite y ArtCraft).</summary>
+/// <summary>La sección Apps (tiene su propia vista: catálogo de Ninite, ArtCraft y GitHub).</summary>
 public sealed record AppsSection(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
     : Section(Title, Description, Glyph, Features);
 
@@ -50,9 +50,9 @@ public static class Sections
             "",
             ["Ficha de hardware y licencia de Windows", "Salud de los discos", "Informe de batería", "Dispositivos sin driver"]),
         new AppsSection("Apps",
-            "Elige las aplicaciones de Ninite y ArtCraft que quieres y se instalan en el equipo.",
+            "Elige las aplicaciones que quieres (de Ninite, ArtCraft y GitHub) y se instalan en el equipo.",
             "",
-            ["Apps de Ninite y ArtCraft por categorías", "Instalación de las seleccionadas", "Apps ya instaladas marcadas"]),
+            ["Apps de Ninite, ArtCraft y GitHub por categorías", "Instalación de las seleccionadas", "Apps ya instaladas marcadas"]),
         new UpdateSection("Actualizar",
             "Windows Update y actualización de las aplicaciones.",
             "",

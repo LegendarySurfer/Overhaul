@@ -16,7 +16,7 @@
                     <StackPanel Margin="0,0,16,0">
                         <TextBlock Text="{Binding SelectionText}" Style="{StaticResource SubtitleTextBlockStyle}" />
                         <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                                   Text="Las de ArtCraft se instalan solas, una a una. Las de Ninite se instalan juntas al final con la ventana de Ninite: ciérrala cuando termine. La selección se recuerda para la próxima vez." />
+                                   Text="Las de ArtCraft y GitHub se instalan solas, una a una. Las de Ninite se instalan juntas al final con la ventana de Ninite: ciérrala cuando termine. La selección se recuerda para la próxima vez." />
                     </StackPanel>
                 </DockPanel>
                 <DockPanel Margin="0,16,0,0">

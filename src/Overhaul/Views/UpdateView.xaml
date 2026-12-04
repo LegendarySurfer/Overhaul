@@ -167,7 +167,7 @@
                         </TextBlock.Style>
                     </TextBlock>
                     <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                               Text="Con winget, que trae Windows, para casi todas las aplicaciones; las de ArtCraft, con su instalador oficial. Se actualizan sin ventanas, una a una." />
+                               Text="Con winget, que trae Windows, para casi todas las aplicaciones; las de ArtCraft y Hydra Launcher, con su instalador oficial. Se actualizan sin ventanas, una a una." />
                 </StackPanel>
             </DockPanel>
         </Border>

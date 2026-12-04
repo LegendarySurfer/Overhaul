@@ -109,6 +109,7 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 - [x] Estado de cada app de ArtCraft (alfa, en desarrollo…), que desaparece cuando la app está terminada
 - [x] Las apps ya instaladas aparecen marcadas y no se pueden reinstalar
 - [x] Tu selección se recuerda para el próximo formateo
+- [x] **Hydra Launcher**, el lanzador de videojuegos, con su instalador oficial de GitHub
 
 ### 🔌 Electrónica e IoT · versión 0.3
 
@@ -126,7 +127,7 @@ Una categoría nueva dentro de *Apps* para trabajar con placas y aparatos conect
 
 - [x] Buscar e instalar las actualizaciones de Windows, con los drivers y el antivirus, y avisar cuando hay que reiniciar
 - [x] Avisar si el equipo tiene Windows 10, que ya no recibe actualizaciones
-- [x] Actualizar las aplicaciones instaladas: con winget casi todas, las de ArtCraft con su instalador oficial y, si winget aún no está disponible, las del catálogo con Ninite
+- [x] Actualizar las aplicaciones instaladas: con winget casi todas, las de ArtCraft y Hydra Launcher con su instalador oficial y, si winget aún no está disponible, las del catálogo con Ninite
 - [x] Actualizar las aplicaciones de la Microsoft Store con la propia Store, viendo el progreso de cada app
 
 ### 📡 Red e IoT · versión 0.4
@@ -208,9 +209,10 @@ Para descargar aplicaciones, Ventoy o actualizaciones, sí. La revisión del est
 <details>
 <summary><b>¿De dónde salen las aplicaciones? ¿Son seguras?</b></summary>
 
-De sus fuentes oficiales: las de [Ninite](https://ninite.com/) (Chrome, VLC, 7-Zip…) y las de
-[ArtCraft](https://getartcraft.com/) (alternativas gratuitas a Photoshop, Premiere y compañía). Las de ArtCraft se
-comprueban con su huella digital antes de instalarse. Ten en cuenta que la versión gratuita de Ninite es para uso personal.
+De sus fuentes oficiales: las de [Ninite](https://ninite.com/) (Chrome, VLC, 7-Zip…), las de
+[ArtCraft](https://getartcraft.com/) (alternativas gratuitas a Photoshop, Premiere y compañía) y Hydra Launcher, de su
+página de [GitHub](https://github.com/hydralauncher/hydra). Las de ArtCraft y Hydra Launcher se comprueban con su huella
+digital antes de instalarse. Ten en cuenta que la versión gratuita de Ninite es para uso personal.
 </details>
 
 <details>

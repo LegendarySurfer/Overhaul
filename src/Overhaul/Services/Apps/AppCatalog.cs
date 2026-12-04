@@ -3,10 +3,11 @@ using System.Text.RegularExpressions;
 
 namespace Overhaul.Services.Apps;
 
-public enum AppSource { Ninite, ArtCraft }
+public enum AppSource { Ninite, ArtCraft, GitHub }
 
 /// <summary>Una app que se puede instalar.</summary>
-/// <param name="Key">Nombre de la app en Ninite (chrome, 7zip…) o repositorio de ArtCraft (photocraft…).</param>
+/// <param name="Key">Nombre de la app en Ninite (chrome, 7zip…), repositorio de ArtCraft (photocraft…) o repositorio
+/// de GitHub con su dueño (hydralauncher/hydra).</param>
 /// <param name="Detect">Cómo reconocerla en la lista de programas instalados de Windows.</param>
 /// <param name="Status">Estado de desarrollo ("Alfa", "En desarrollo"…); vacío si es una versión completa.</param>
 /// <param name="IconUrl">Logo oficial de la app (vacío si no se conoce).</param>
@@ -20,12 +21,17 @@ public sealed record CatalogApp(
     Regex Detect,
     string Status,
     string Version,
-    string IconUrl);
+    string IconUrl)
+{
+    /// <summary>De dónde sale: Ninite, ArtCraft o GitHub.</summary>
+    public string SourceName => Source.ToString();
+}
 
 public sealed record CatalogCategory(string Id, string Name, IReadOnlyList<CatalogApp> Apps);
 
 /// <summary>
-/// Catálogo de la sección Apps: una selección de las apps más útiles de Ninite y todas las de ArtCraft, por categorías.
+/// Catálogo de la sección Apps: una selección de las apps más útiles de Ninite, todas las de ArtCraft y unas pocas que
+/// solo se publican en GitHub, por categorías.
 /// Al cargarse consulta ninite.com (para ocultar las que ya no ofrezca y saber su versión) y getartcraft.com/apps
 /// (para saber el estado de cada app: cuando una deja de estar en alfa o en desarrollo, deja de mostrarse).
 /// </summary>
@@ -134,6 +140,16 @@ public static partial class AppCatalog
         ["wireshark"] = "Muestra el tráfico de red para ver qué datos envía cada aparato. Para capturar necesita Npcap, que se instala aparte.",
     };
 
+    // Apps que no están en Ninite y se instalan con el instalador oficial de su página de GitHub. Todas están hechas con
+    // electron-builder, que en cada versión publica un latest.yml con el nombre del instalador y su huella.
+    // Repositorio, nombre visible, categoría, descripción, cómo se llama una vez instalada y logo.
+    private static readonly (string Repo, string Name, string Category, string Description, string Detect, string IconUrl)[] GitHubApps =
+    [
+        ("hydralauncher/hydra", "Hydra Launcher", "juegos",
+            "Lanzador de videojuegos de código abierto: reúne tus juegos en una biblioteca, con logros y tiempo de juego.",
+            @"^Hydra(?: \d[\d.]*)?$", "https://raw.githubusercontent.com/hydralauncher/hydra/main/build/icon.png"),
+    ];
+
     // Apps de ArtCraft (repositorio en github.com/storytold), con el estado conocido por si su web no se puede leer.
     private static readonly (string Repo, string Name, string Category, string Description, string KnownStatus)[] ArtCraftApps =
     [
@@ -176,6 +192,12 @@ public static partial class AppCatalog
             apps.Add(new CatalogApp($"ninite:{app.Slug}", AppSource.Ninite, app.Slug, app.Name, app.Category,
                 NiniteDescriptions.GetValueOrDefault(app.Slug, ""),
                 Pattern(app.Detect), "", info?.Version ?? "", info?.IconUrl ?? ""));
+        }
+
+        foreach (var app in GitHubApps)
+        {
+            apps.Add(new CatalogApp($"github:{app.Repo}", AppSource.GitHub, app.Repo, app.Name, app.Category, app.Description,
+                Pattern(app.Detect), "", "", app.IconUrl));
         }
 
         foreach (var app in ArtCraftApps)

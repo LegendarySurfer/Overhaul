@@ -24,7 +24,7 @@ public sealed class AppItem(CatalogApp app, Action selectionChanged) : INotifyPr
 
     public CatalogApp App { get; } = app;
     public string Name => App.Name;
-    public string SourceText => App.Source == AppSource.ArtCraft ? "ArtCraft" : "Ninite";
+    public string SourceText => App.SourceName;
     public string Status => App.Status;
     public bool HasStatus => App.Status.Length > 0;
 
@@ -49,9 +49,12 @@ public sealed class AppItem(CatalogApp app, Action selectionChanged) : INotifyPr
             if (App.Version.Length > 0) lines.Add($"Versión {App.Version}.");
             if (!IsInstalled)
             {
-                lines.Add(App.Source == AppSource.ArtCraft
-                    ? "Se instala sola, sin preguntas (ArtCraft)."
-                    : "Se instala con Ninite, que abre su propia ventana.");
+                lines.Add(App.Source switch
+                {
+                    AppSource.ArtCraft => "Se instala sola, sin preguntas (ArtCraft).",
+                    AppSource.GitHub => "Se instala sola, sin preguntas, con su instalador oficial de GitHub.",
+                    _ => "Se instala con Ninite, que abre su propia ventana.",
+                });
             }
             return string.Join("\n", lines);
         }

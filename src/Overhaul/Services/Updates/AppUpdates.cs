@@ -3,10 +3,10 @@ using Overhaul.Services.Apps;
 
 namespace Overhaul.Services.Updates;
 
-public enum AppUpdateKind { Winget, WingetExplicit, ArtCraft }
+public enum AppUpdateKind { Winget, WingetExplicit, Catalog }
 
-/// <summary>Una app con versión nueva, venga de winget o de ArtCraft.</summary>
-public sealed record AppUpdateInfo(AppUpdateKind Kind, string Name, string Detail, WingetUpgrade? Winget, CatalogApp? ArtCraft);
+/// <summary>Una app con versión nueva: de winget, o del catálogo con su instalador oficial (ArtCraft o GitHub).</summary>
+public sealed record AppUpdateInfo(AppUpdateKind Kind, string Name, string Detail, WingetUpgrade? Winget, CatalogApp? App);
 
 /// <summary>Lo que ha encontrado la búsqueda. NiniteApps: las apps del catálogo instaladas, por si winget no está.</summary>
 public sealed record AppUpdateSearch(bool WingetAvailable, IReadOnlyList<AppUpdateInfo> Updates, IReadOnlyList<CatalogApp> NiniteApps);
@@ -14,7 +14,8 @@ public sealed record AppUpdateSearch(bool WingetAvailable, IReadOnlyList<AppUpda
 /// <summary>
 /// Actualizar las aplicaciones instaladas:
 /// - winget, para todas las que conoce (que son la mayoría, se hayan instalado como se hayan instalado);
-/// - ArtCraft, comparando la versión instalada con la última de GitHub (winget no las tiene);
+/// - ArtCraft y las de GitHub del catálogo (Hydra Launcher), comparando la versión instalada con la última publicada
+///   (winget no las tiene);
 /// - Ninite, de respaldo, para las apps del catálogo si winget no está disponible (Windows recién instalado).
 /// </summary>
 internal static partial class AppUpdates
@@ -43,16 +44,16 @@ internal static partial class AppUpdates
         var catalog = (await AppCatalog.LoadAsync(token)).SelectMany(c => c.Apps).ToList();
         var installed = InstalledPrograms.ReadWithVersions();
 
-        foreach (var app in catalog.Where(a => a.Source == AppSource.ArtCraft))
+        foreach (var app in catalog.Where(a => a.Source != AppSource.Ninite))
         {
             if (installed.FirstOrDefault(p => app.Detect.IsMatch(p.Name)) is not { } program) continue;
             try
             {
-                var latest = await AppInstaller.LatestArtCraftVersionAsync(app.Key, token);
+                var latest = await AppInstaller.LatestVersionAsync(app, token);
                 if (IsNewer(latest, program.Version))
                 {
-                    updates.Add(new AppUpdateInfo(AppUpdateKind.ArtCraft, app.Name,
-                        $"{(program.Version.Length > 0 ? program.Version : "versión desconocida")} → {latest} · ArtCraft", null, app));
+                    updates.Add(new AppUpdateInfo(AppUpdateKind.Catalog, app.Name,
+                        $"{(program.Version.Length > 0 ? program.Version : "versión desconocida")} → {latest} · {app.SourceName}", null, app));
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -80,9 +81,9 @@ internal static partial class AppUpdates
             bool succeeded;
             string message;
 
-            if (update.ArtCraft is { } app)
+            if (update.App is { } app)
             {
-                var result = await AppInstaller.UpdateArtCraftAsync(app, context, start, share);
+                var result = await AppInstaller.UpdateAsync(app, context, start, share);
                 succeeded = result.Outcome == InstallOutcome.Installed;
                 message = succeeded ? $"Actualizada. {result.Detail}" : result.Detail;
             }

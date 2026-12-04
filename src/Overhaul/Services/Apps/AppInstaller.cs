@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -16,6 +17,8 @@ public sealed record InstallResult(CatalogApp App, InstallOutcome Outcome, strin
 /// Instala las apps elegidas:
 /// - ArtCraft, una a una y en silencio: se descarga el MSI de su última versión en GitHub, se comprueba con su
 ///   SHA256SUMS.txt y se instala con Windows Installer.
+/// - Las de GitHub (Hydra Launcher), una a una y en silencio: se descarga el instalador de su última versión, se
+///   comprueba con la huella de su latest.yml y se ejecuta sin preguntas.
 /// - Ninite, todas a la vez con un único instalador de ninite.com, que muestra su propia ventana.
 /// Al final se compara la lista de programas instalados de antes y de después.
 /// </summary>
@@ -30,12 +33,13 @@ public static partial class AppInstaller
         var before = InstalledPrograms.Read();
         var results = new List<InstallResult>();
 
-        var artcraft = apps.Where(a => a.Source == AppSource.ArtCraft).ToList();
+        // Primero las que se instalan solas, una a una; Ninite, que abre su ventana, al final.
+        var direct = apps.Where(a => a.Source != AppSource.Ninite).ToList();
         var ninite = apps.Where(a => a.Source == AppSource.Ninite).ToList();
-        var steps = artcraft.Count + (ninite.Count > 0 ? 1 : 0);
+        var steps = direct.Count + (ninite.Count > 0 ? 1 : 0);
         var step = 0;
 
-        foreach (var app in artcraft)
+        foreach (var app in direct)
         {
             token.ThrowIfCancellationRequested();
             var start = step * 100.0 / steps;
@@ -47,7 +51,7 @@ public static partial class AppInstaller
             }
             else
             {
-                results.Add(await InstallArtCraftAsync(app, folder, context, start, share));
+                results.Add(await InstallDirectAsync(app, folder, context, start, share));
             }
             step++;
         }
@@ -72,6 +76,17 @@ public static partial class AppInstaller
         return results;
     }
 
+    /// <summary>Instala, o instala encima para actualizarla, una app que no es de Ninite, con su instalador oficial.</summary>
+    private static Task<InstallResult> InstallDirectAsync(CatalogApp app, string folder, TaskContext context, double start, double share) =>
+        app.Source == AppSource.GitHub
+            ? InstallGitHubAsync(app, folder, context, start, share)
+            : InstallArtCraftAsync(app, folder, context, start, share);
+
+    /// <summary>Progreso de una descarga: ocupa el primer 70 % de la parte de la barra que le toca a la app.</summary>
+    private static Action<long, long?> DownloadProgress(CatalogApp app, TaskContext context, double start, double share) =>
+        (done, total) => context.Report($"{app.Name}: descargando ({Megabytes(done)}{(total is { } t ? $" de {Megabytes(t)}" : "")})",
+            total is { } size && size > 0 ? start + share * 0.7 * done / size : null);
+
     // ---- ArtCraft ----
 
     private static async Task<InstallResult> InstallArtCraftAsync(CatalogApp app, string folder, TaskContext context, double start, double share)
@@ -85,9 +100,7 @@ public static partial class AppInstaller
             Log.Info($"{app.Name} {release.Version}: descargando {release.FileName}…");
 
             file = Path.Combine(folder, release.FileName);
-            var hash = await Web.DownloadAsync(release.Url, file, (done, total) =>
-                context.Report($"{app.Name}: descargando ({Megabytes(done)}{(total is { } t ? $" de {Megabytes(t)}" : "")})",
-                    total is { } size && size > 0 ? start + share * 0.7 * done / size : null), token);
+            var hash = await Web.DownloadAsync(release.Url, file, DownloadProgress(app, context, start, share), token);
             if (hash != release.Sha256)
             {
                 return Fail(app, "la descarga no coincide con la huella SHA-256 publicada y se ha descartado");
@@ -209,6 +222,108 @@ public static partial class AppInstaller
         }
     }
 
+    // ---- GitHub (instaladores de electron-builder) ----
+
+    private static async Task<InstallResult> InstallGitHubAsync(CatalogApp app, string folder, TaskContext context, double start, double share)
+    {
+        var token = context.Token;
+        string? file = null;
+        try
+        {
+            context.Report($"{app.Name}: buscando la última versión…", start);
+            var release = await ResolveGitHubAsync(app.Key, token);
+            Log.Info($"{app.Name} {release.Version}: descargando {release.FileName}…");
+
+            file = Path.Combine(folder, release.FileName);
+            await Web.DownloadAsync(release.Url, file, DownloadProgress(app, context, start, share), token);
+            context.Report($"{app.Name}: comprobando la descarga…", start + share * 0.7);
+            if (!await MatchesSha512Async(file, release.Sha512, token))
+            {
+                return Fail(app, "la descarga no coincide con la huella SHA-512 publicada y se ha descartado");
+            }
+
+            context.Report($"{app.Name}: instalando…", start + share * 0.75);
+            var exitCode = await RunSilentSetupAsync(file);
+            if (exitCode != 0) return Fail(app, $"el instalador ha terminado con el código {exitCode}");
+
+            // El instalador no informa de nada más: se comprueba que la app aparece entre los programas instalados.
+            if (!InstalledPrograms.IsInstalled(app, InstalledPrograms.Read()))
+            {
+                Log.Warning($"{app.Name}: el instalador ha terminado bien, pero no aparece entre los programas instalados.");
+                return new InstallResult(app, InstallOutcome.NotDetected, "No aparece entre los programas instalados.");
+            }
+            Log.Success($"{app.Name} {release.Version} instalada.");
+            return new InstallResult(app, InstallOutcome.Installed, $"Versión {release.Version}.");
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return Fail(app, ex.Message);
+        }
+        finally
+        {
+            if (file is not null) TryDelete(file);
+        }
+    }
+
+    private sealed record GitHubRelease(string Version, string FileName, string Url, string Sha512);
+
+    /// <summary>
+    /// Última versión de una app de GitHub hecha con electron-builder. La etiqueta sale de a dónde redirige releases/latest
+    /// y el nombre del instalador y su huella, del latest.yml de esa versión: el mismo archivo que usa la propia app para
+    /// actualizarse sola. Así no se gastan consultas de la API de GitHub.
+    /// </summary>
+    private static async Task<GitHubRelease> ResolveGitHubAsync(string repo, CancellationToken token)
+    {
+        var latest = await Web.GetRedirectAsync($"https://github.com/{repo}/releases/latest", token)
+                     ?? throw new InvalidOperationException("GitHub no indica cuál es la última versión.");
+        var tagIndex = latest.AbsolutePath.LastIndexOf("/tag/", StringComparison.Ordinal);
+        if (tagIndex < 0) throw new InvalidOperationException("Todavía no hay ninguna versión publicada.");
+        var tag = Uri.UnescapeDataString(latest.AbsolutePath[(tagIndex + 5)..]);
+        var baseUrl = $"https://github.com/{repo}/releases/download/{Uri.EscapeDataString(tag)}/";
+
+        var yaml = await Web.GetStringAsync(baseUrl + "latest.yml", token);
+        var values = new Dictionary<string, string>();
+        foreach (Match match in YamlTopLevel().Matches(yaml))
+        {
+            values.TryAdd(match.Groups["key"].Value, match.Groups["value"].Value.Trim().Trim('\'', '"'));
+        }
+        var fileName = values.GetValueOrDefault("path", "");
+        var sha512 = values.GetValueOrDefault("sha512", "");
+        if (!fileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || sha512.Length == 0)
+        {
+            throw new InvalidOperationException($"La versión {tag} no trae instalador para Windows.");
+        }
+
+        var version = values.GetValueOrDefault("version") is { Length: > 0 } v ? v
+            : VersionNumber().Match(tag) is { Success: true } number ? number.Value : tag;
+        return new GitHubRelease(version, fileName, baseUrl + Uri.EscapeDataString(fileName), sha512);
+    }
+
+    /// <summary>Si el archivo tiene la huella SHA-512 que publica electron-builder (en Base64).</summary>
+    private static async Task<bool> MatchesSha512Async(string file, string expected, CancellationToken token)
+    {
+        await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, useAsync: true);
+        return Convert.ToBase64String(await SHA512.HashDataAsync(stream, token)) == expected;
+    }
+
+    /// <summary>
+    /// Ejecuta un instalador de electron-builder (NSIS) sin preguntas: con /S instala para el usuario actual, o para todos si
+    /// ya estaba instalada así, y no abre la app al terminar (eso solo lo hace si además se le pasa --force-run).
+    /// </summary>
+    private static async Task<int> RunSilentSetupAsync(string file)
+    {
+        var startInfo = new ProcessStartInfo(file) { UseShellExecute = false, CreateNoWindow = true };
+        startInfo.ArgumentList.Add("/S");
+        using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("No se ha podido abrir el instalador.");
+        // No se corta a medias: una instalación interrumpida puede dejar la app rota.
+        await process.WaitForExitAsync();
+        return process.ExitCode;
+    }
+
     // ---- Ninite ----
 
     private static async Task<List<InstallResult>> InstallNiniteAsync(List<CatalogApp> apps, List<string> before, string folder,
@@ -310,13 +425,14 @@ public static partial class AppInstaller
 
     // ---- Para la sección Actualizar ----
 
-    /// <summary>Última versión publicada de una app de ArtCraft.</summary>
-    internal static async Task<string> LatestArtCraftVersionAsync(string repo, CancellationToken token) =>
-        (await ResolveArtCraftAsync(repo, token)).Version;
+    /// <summary>Última versión publicada de una app que no es de Ninite (ArtCraft o GitHub).</summary>
+    internal static async Task<string> LatestVersionAsync(CatalogApp app, CancellationToken token) => app.Source == AppSource.GitHub
+        ? (await ResolveGitHubAsync(app.Key, token)).Version
+        : (await ResolveArtCraftAsync(app.Key, token)).Version;
 
-    /// <summary>Instala encima la última versión de una app de ArtCraft: su MSI sustituye a la versión anterior.</summary>
-    internal static Task<InstallResult> UpdateArtCraftAsync(CatalogApp app, TaskContext context, double start, double share) =>
-        InstallArtCraftAsync(app, InstallersFolder(), context, start, share);
+    /// <summary>Instala encima la última versión de una app que no es de Ninite: su instalador sustituye a la versión anterior.</summary>
+    internal static Task<InstallResult> UpdateAsync(CatalogApp app, TaskContext context, double start, double share) =>
+        InstallDirectAsync(app, InstallersFolder(), context, start, share);
 
     /// <summary>Pasa Ninite por esas apps (ya instaladas): las que tengan versión nueva se actualizan.</summary>
     internal static Task UpdateWithNiniteAsync(IReadOnlyList<CatalogApp> apps, TaskContext context)
@@ -386,4 +502,8 @@ public static partial class AppInstaller
 
     [GeneratedRegex(@"\d+(\.\d+)+")]
     private static partial Regex VersionNumber();
+
+    // Las claves de primer nivel de un latest.yml (sin sangría): version, path, sha512… La lista «files» va sangrada y no entra.
+    [GeneratedRegex(@"^(?<key>[A-Za-z0-9]+):[ \t]*(?<value>[^\r\n]*)", RegexOptions.Multiline)]
+    private static partial Regex YamlTopLevel();
 }
