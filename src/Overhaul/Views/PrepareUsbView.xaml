@@ -5,6 +5,26 @@
              xmlns:usb="clr-namespace:Overhaul.Services.Usb">
     <StackPanel DataContext="{x:Static usb:UsbState.Current}">
 
+        <!-- Overhaul se está ejecutando desde la copia temporal del equipo (para preparar el USB del que viene) -->
+        <Border Style="{StaticResource Card}" Margin="0,0,0,12"
+                Visibility="{Binding IsTemporaryCopy, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0" Style="{StaticResource AccentButtonStyle}"
+                        Content="Abrir Overhaul desde el USB" Click="ReturnToUsb_Click"
+                        Visibility="{Binding CanReturnToUsb, Converter={StaticResource BoolToVisibility}}"
+                        IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
+                <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                    <Border Style="{StaticResource IconBackdrop}" />
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE7F4;" HorizontalAlignment="Center"
+                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                </Grid>
+                <StackPanel Margin="12,0,0,0">
+                    <TextBlock Text="Overhaul se está ejecutando desde este equipo" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="{Binding TemporaryCopyText}" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
         <!-- Ventoy: versión publicada y versión descargada en el USB -->
         <Border Style="{StaticResource Card}">
             <DockPanel>
@@ -206,8 +226,9 @@
 
                                                 <CheckBox Margin="0,12,0,0" IsChecked="{Binding CreateFolders}"
                                                           Content="Crear las carpetas ISOs\Windows e ISOs\Linux para ordenar los instaladores" />
-                                                <CheckBox Margin="0,4,0,0" IsChecked="{Binding CopyOverhaul}"
-                                                          Content="Copiar Overhaul entero (programa, ajustes, herramientas, registros e informes) a la carpeta Overhaul del USB" />
+                                                <CheckBox Margin="0,4,0,0" IsChecked="{Binding CopyOverhaul}" IsEnabled="{Binding CanChangeCopyOverhaul}">
+                                                    <TextBlock Text="{Binding CopyOverhaulText}" TextWrapping="Wrap" />
+                                                </CheckBox>
                                             </StackPanel>
 
                                             <!-- Descargar las ISO de Windows y Linux (después de preparar el USB, o solo eso) -->
@@ -292,7 +313,7 @@
                 <StackPanel Margin="12,0,0,0">
                     <TextBlock Text="Próximamente" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                               Text="Preparar el mismo USB desde el que se ejecuta Overhaul, sin perder Overhaul ni sus datos." />
+                               Text="Al preparar el USB desde el que se ejecuta Overhaul, guardar también las ISOs y el resto de archivos (de momento solo vuelve Overhaul con sus datos)." />
                 </StackPanel>
             </StackPanel>
         </Border>

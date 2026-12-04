@@ -61,9 +61,26 @@ public partial class PrepareUsbView : UserControl
 
     private async void Download_Click(object sender, RoutedEventArgs e) => await UsbState.Current.DownloadAsync();
 
-    private void OpenForm_Click(object sender, RoutedEventArgs e)
+    private async void OpenForm_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is UsbDiskView disk) UsbState.Current.OpenForm(disk.Disk);
+        if ((sender as FrameworkElement)?.DataContext is not UsbDiskView disk) return;
+        if (!disk.HostsOverhaul)
+        {
+            UsbState.Current.OpenForm(disk.Disk);
+            return;
+        }
+
+        // El USB desde el que se ejecuta Overhaul: se prepara desde una copia en el equipo.
+        var answer = MessageBox.Show(Window.GetWindow(this)!,
+            $"Overhaul se está ejecutando desde {disk.Title}, así que no puede prepararlo desde aquí.\n\n" +
+            $"Se copiará entero (programa, ajustes, herramientas, registros e informes) a {TemporaryCopy.Folder} y se abrirá desde " +
+            "ahí, con este USB ya elegido; esta ventana se cerrará. Al terminar, Overhaul vuelve al USB con todos sus datos y la " +
+            "copia del equipo se borra.\n\n¿Continuar?",
+            "Preparar este USB", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);
+        if (answer == MessageBoxResult.Yes && await UsbState.Current.PrepareFromTemporaryCopyAsync(disk.Disk))
+        {
+            Application.Current.Shutdown();
+        }
     }
 
     private void OpenDownloads_Click(object sender, RoutedEventArgs e)
@@ -81,5 +98,23 @@ public partial class PrepareUsbView : UserControl
 
     private void CloseForm_Click(object sender, RoutedEventArgs e) => UsbState.Current.CloseForm();
 
-    private async void Prepare_Click(object sender, RoutedEventArgs e) => await UsbState.Current.PrepareAsync();
+    private async void Prepare_Click(object sender, RoutedEventArgs e)
+    {
+        await UsbState.Current.PrepareAsync();
+        if (!UsbState.Current.CanReturnToUsb) return;
+
+        // Desde la copia temporal: Overhaul ya ha vuelto al USB.
+        var answer = MessageBox.Show(Window.GetWindow(this)!,
+            "Overhaul ya ha vuelto al USB, con sus ajustes, herramientas, registros e informes.\n\n" +
+            "¿Abrirlo desde el USB? Esta ventana se cerrará y se borrará la copia temporal de este equipo.",
+            "Volver al USB", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);
+        if (answer == MessageBoxResult.Yes) ReturnToUsb();
+    }
+
+    private void ReturnToUsb_Click(object sender, RoutedEventArgs e) => ReturnToUsb();
+
+    private static void ReturnToUsb()
+    {
+        if (UsbState.Current.ReturnToUsb()) Application.Current.Shutdown();
+    }
 }

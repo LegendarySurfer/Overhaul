@@ -36,6 +36,9 @@ public sealed class UsbState : INotifyPropertyChanged
     private UsbPrepareForm? _form;
     private bool _firstScanDone;
     private bool _latestChecked;
+    private bool _opened;
+    private bool _pendingOpened;
+    private string? _returnedTo;
     private int _scan;
 
     private UsbState()
@@ -72,6 +75,8 @@ public sealed class UsbState : INotifyPropertyChanged
         var scan = RefreshDisksAsync();
         if (!_latestChecked) await CheckLatestAsync();
         await scan;
+        _opened = true;
+        OpenPendingForm();
     }
 
     public async Task CheckLatestAsync()
@@ -115,6 +120,7 @@ public sealed class UsbState : INotifyPropertyChanged
             _disks = disks;
             // Si el USB del formulario ya no está (o ha cambiado), el formulario se cierra.
             if (_form is { } form && !disks.Any(d => SameDisk(d, form.Disk))) _form = null;
+            if (_opened) OpenPendingForm();
         }
         catch (Exception ex)
         {
@@ -173,9 +179,67 @@ public sealed class UsbState : INotifyPropertyChanged
     {
         if (disk.IsReadOnly || (disk.HostsOverhaul && !downloadOnly)) return;
         if (downloadOnly && UsbPreparer.DataPartition(disk) is null) return;
-        _form = new UsbPrepareForm(disk, NewestVentoy, downloadOnly);
+        var returnFolder = TemporaryCopy.Pending is { } pending && pending.Matches(disk) ? pending.OverhaulFolder : null;
+        _form = new UsbPrepareForm(disk, NewestVentoy, downloadOnly, returnFolder);
         Refresh();
     }
+
+    /// <summary>
+    /// En la copia temporal abierta para preparar un USB: en cuanto ese USB aparece, se abre su formulario (una sola vez;
+    /// si el usuario lo cierra, se queda cerrado).
+    /// </summary>
+    private void OpenPendingForm()
+    {
+        if (_pendingOpened || _form is not null || TemporaryCopy.Pending is not { } pending) return;
+        if (_disks.Where(pending.Matches).ToList() is not [var disk]) return;
+        _pendingOpened = true;
+        Log.Info($"{disk.Name} conectado: elige cómo prepararlo. Al terminar, Overhaul vuelve a él con todos sus datos.");
+        OpenForm(disk);
+    }
+
+    // ---- El USB desde el que se ejecuta Overhaul ----
+
+    /// <summary>Si este Overhaul es la copia temporal del equipo (para preparar el USB del que viene).</summary>
+    public bool IsTemporaryCopy => TemporaryCopy.IsRunningFromIt;
+
+    /// <summary>El Overhaul que acaba de volver al USB, listo para abrirse desde ahí; null mientras no haya vuelto.</summary>
+    public string? ReturnExe { get; private set; }
+
+    public bool CanReturnToUsb => ReturnExe is not null;
+
+    public string TemporaryCopyText
+    {
+        get
+        {
+            var folder = TemporaryCopy.Folder;
+            if (ReturnExe is not null)
+            {
+                return $"Overhaul ya ha vuelto a {_returnedTo} con todos sus datos. Ábrelo desde ahí: al abrirse, borra esta copia ({folder}).";
+            }
+            if (TemporaryCopy.Pending is not { } pending)
+            {
+                return $"Es una copia temporal ({folder}). Si Overhaul no llegó a volver a su USB, prepáralo abajo con «Copiar Overhaul» marcado.";
+            }
+            var connected = _disks.Any(pending.Matches);
+            return $"Es una copia temporal ({folder}) para preparar {pending.Name}. " +
+                   (connected ? "Al terminar, Overhaul vuelve a ese USB con todos sus datos y esta copia se borra."
+                       : "Ese USB no está conectado: conéctalo y aparecerá abajo.");
+        }
+    }
+
+    /// <summary>
+    /// Preparar el USB desde el que se ejecuta Overhaul: se copia Overhaul a este equipo y se abre desde ahí con este USB ya
+    /// elegido (ver TemporaryCopy). Devuelve true si la copia se ha abierto: entonces hay que cerrar este Overhaul.
+    /// </summary>
+    public async Task<bool> PrepareFromTemporaryCopyAsync(UsbDisk disk)
+    {
+        if (TaskManager.Current.IsBusy || !disk.HostsOverhaul || disk.IsReadOnly) return false;
+        var outcome = await TaskManager.Current.RunAsync("Copiar Overhaul a este equipo", TemporaryCopy.CopyAsync);
+        return outcome == TaskOutcome.Completed && TemporaryCopy.OpenCopy(disk);
+    }
+
+    /// <summary>Abre el Overhaul que ha vuelto al USB. Devuelve true si se ha abierto: entonces hay que cerrar esta copia.</summary>
+    public bool ReturnToUsb() => ReturnExe is { } exe && !TaskManager.Current.IsBusy && TemporaryCopy.ReturnTo(exe);
 
     public void CloseForm()
     {
@@ -200,9 +264,17 @@ public sealed class UsbState : INotifyPropertyChanged
         {
             // Sin internet se usa el Ventoy ya descargado (si no hay ninguno, la preparación lo explica y no sigue).
             var latest = NetworkStatus.Current.HasInternet ? Latest : null;
+            string? copied = null;
             outcome = await TaskManager.Current.RunAsync($"Preparar {form.Disk.Name}",
-                context => UsbPreparer.PrepareAsync(form.Disk, options, latest, context), cancellable: false);
+                async context => copied = await UsbPreparer.PrepareAsync(form.Disk, options, latest, context), cancellable: false);
             Local = await Task.Run(VentoyDownloads.FindLocal);
+
+            // Desde la copia temporal: si Overhaul ha vuelto entero a un USB, ya se puede abrir desde ahí.
+            if (IsTemporaryCopy && outcome == TaskOutcome.Completed && copied is not null && TemporaryCopy.ExeIn(copied) is { } exe)
+            {
+                ReturnExe = exe;
+                _returnedTo = form.Disk.Name;
+            }
         }
         if (outcome == TaskOutcome.Completed && !isos.IsEmpty)
         {
@@ -242,7 +314,8 @@ public sealed class UsbState : INotifyPropertyChanged
     {
         Disks = _disks.Select(ToView).ToList();
         foreach (var name in new[] { nameof(Disks), nameof(IsScanning), nameof(ShowNoDisks), nameof(Latest), nameof(Local),
-                     nameof(LatestText), nameof(LocalText), nameof(CanDownload), nameof(DownloadText) })
+                     nameof(LatestText), nameof(LocalText), nameof(CanDownload), nameof(DownloadText), nameof(TemporaryCopyText),
+                     nameof(ReturnExe), nameof(CanReturnToUsb) })
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }
@@ -284,17 +357,16 @@ public sealed class UsbState : INotifyPropertyChanged
                              "No se borra nada: tus ISOs y el resto de archivos se quedan como están. Tarda menos de un minuto; " +
                              "no desconectes el USB mientras tanto.";
 
+        const string fromCopy = "«Preparar este USB» abre Overhaul desde una copia en este equipo y, al terminar, lo devuelve al USB con todos sus datos.";
         var prepareNote = disk.IsReadOnly ? "Está protegido contra escritura: no se puede preparar."
             : !disk.HostsOverhaul ? ""
             : hostGpt && newer
-                ? "Es el USB desde el que se ejecuta Overhaul: puedes descargar ISOs en él sin borrar nada. Para actualizar Ventoy, abre " +
-                  "Overhaul desde otro sitio: este USB es GPT y, si algo falla, Ventoy tendría que rehacer sus particiones."
-                : "Es el USB desde el que se ejecuta Overhaul: puedes descargar ISOs y actualizar Ventoy sin borrar nada. Para instalar " +
-                  "Ventoy de cero, abre Overhaul desde otro sitio (hacerlo desde aquí mismo llegará más adelante).";
+                ? "Es el USB desde el que se ejecuta Overhaul y es GPT: descargar ISOs no borra nada, pero para actualizar Ventoy sin " +
+                  $"riesgo hay que hacerlo desde fuera. {fromCopy}"
+                : $"Es el USB desde el que se ejecuta Overhaul: descargar ISOs y actualizar Ventoy no borran nada. Para todo lo demás, {fromCopy}";
         var form = _form is { } open && SameDisk(open.Disk, disk) ? open : null;
 
         return new UsbDiskView(disk, disk.Name, details, ventoyText, ventoy.Note, ventoy.Installed, update, disk.HostsOverhaul, lines,
-            CanPrepare: !disk.IsReadOnly && !disk.HostsOverhaul, canDownload, canUpdate, $"Actualizar Ventoy a {target}", updateQuestion,
-            prepareNote, form);
+            CanPrepare: !disk.IsReadOnly, canDownload, canUpdate, $"Actualizar Ventoy a {target}", updateQuestion, prepareNote, form);
     }
 }

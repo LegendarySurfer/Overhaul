@@ -39,10 +39,16 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
 
     /// <param name="newest">La versión de Ventoy más reciente que se puede instalar (publicada o ya descargada), o null si no se sabe.</param>
     /// <param name="downloadOnly">Solo descargar ISOs en la unidad que ya tiene, sin tocar nada más.</param>
-    public UsbPrepareForm(UsbDisk disk, string? newest, bool downloadOnly = false)
+    /// <param name="returnFolder">
+    /// Si es el USB del que viene esta copia temporal de Overhaul: la carpeta del USB a la que tiene que volver (y entonces
+    /// «Copiar Overhaul» no se puede desmarcar).
+    /// </param>
+    public UsbPrepareForm(UsbDisk disk, string? newest, bool downloadOnly = false, string? returnFolder = null)
     {
         Disk = disk;
         DownloadOnly = downloadOnly;
+        Returning = returnFolder is not null && !downloadOnly;
+        OverhaulFolder = Returning ? returnFolder! : "Overhaul";
         _data = UsbPreparer.DataPartition(disk);
         var install = new VentoyChoice(VentoyAction.Install,
             $"{(disk.Ventoy.Installed ? "Instalar de cero" : "Instalar")} Ventoy{(newest is null ? "" : $" {newest}")} (borra todo el USB)");
@@ -76,7 +82,8 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
         // Un USB recién formateado ya tiene unos MB ocupados por el propio formato: por debajo de 50 MB no se cuentan.
         var used = disk.Partitions.Where(p => p.FileSystem.Length > 0).Sum(p => p.Size - p.FreeBytes);
         LossText = $"Se borrará todo lo que hay en {disk.Name} ({UsbDisks.FormatSize(disk.Size)}" +
-                   (used > 50_000_000 ? $", con {UsbDisks.FormatSize(used)} ocupados" : ", que parece vacío") + ") y no se podrá recuperar.";
+                   (used > 50_000_000 ? $", con {UsbDisks.FormatSize(used)} ocupados" : ", que parece vacío") + ") y no se podrá recuperar." +
+                   (Returning ? " Overhaul vuelve después con todos sus datos; el resto (ISOs y otros archivos), no." : "");
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -177,10 +184,23 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
         set { if (Set(ref _createFolders, value)) Notify(nameof(CanPrepare)); }
     }
 
+    /// <summary>Overhaul se está ejecutando desde una copia temporal y tiene que volver a este USB.</summary>
+    public bool Returning { get; }
+
+    /// <summary>La carpeta del USB a la que se copia Overhaul.</summary>
+    public string OverhaulFolder { get; }
+
+    public bool CanChangeCopyOverhaul => !Returning;
+
+    public string CopyOverhaulText => Returning
+        ? $"Devolver Overhaul entero (programa, ajustes, herramientas, registros e informes) a la carpeta {OverhaulFolder} del USB " +
+          "(obligatorio: esta es una copia temporal)"
+        : $"Copiar Overhaul entero (programa, ajustes, herramientas, registros e informes) a la carpeta {OverhaulFolder} del USB";
+
     public bool CopyOverhaul
     {
         get => _copyOverhaul;
-        set { if (Set(ref _copyOverhaul, value)) Notify(nameof(CanPrepare)); }
+        set { if (!Returning && Set(ref _copyOverhaul, value)) Notify(nameof(CanPrepare)); }
     }
 
     /// <summary>0 = MBR, 1 = GPT.</summary>
@@ -295,7 +315,7 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
     public string PrepareText => DownloadOnly ? "Descargar" : IsDestructive ? "Borrar y preparar" : "Preparar";
 
     public UsbPrepareOptions ToOptions() =>
-        new(SelectedChoice.Action, PartitionStyle == 1, SecureBoot, FileSystem, WantedLabel, CreateFolders, CopyOverhaul);
+        new(SelectedChoice.Action, PartitionStyle == 1, SecureBoot, FileSystem, WantedLabel, CreateFolders, CopyOverhaul, OverhaulFolder);
 
     public IsoRequest ToIsoRequest() =>
         new(DownloadWindows ? WindowsVersion : null, DownloadWindows ? WindowsLanguage : null, DownloadLinux ? LinuxDistro : null);

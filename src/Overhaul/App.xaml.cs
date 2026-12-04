@@ -2,6 +2,7 @@
 using System.Windows.Threading;
 using Overhaul.Services;
 using Overhaul.Services.Health;
+using Overhaul.Services.Usb;
 
 namespace Overhaul;
 
@@ -12,6 +13,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        TemporaryCopy.ReadArguments(e.Args);
 
         // Overhaul siempre trabaja como administrador: si no lo es, se relanza pidiendo permiso.
         if (!Elevation.IsAdministrator() && !DevelopmentWithoutElevation())
@@ -25,7 +27,9 @@ public partial class App : Application
             return;
         }
 
-        // Una sola instancia por equipo.
+        // Una sola instancia por equipo (si este Overhaul lo ha abierto otro al pasar del USB al equipo o al revés, se
+        // espera a que el otro se cierre).
+        TemporaryCopy.WaitForPrevious();
         _singleInstance = new Mutex(initiallyOwned: true, @"Global\Overhaul", out var isFirstInstance);
         if (!isFirstInstance)
         {
@@ -51,6 +55,8 @@ public partial class App : Application
         Log.AttachTo(Dispatcher);
         Log.Info($"Overhaul {AppInfo.Version}: sesión iniciada.");
         if (!Elevation.IsAdministrator()) Log.Warning("Ejecutando sin permisos de administrador (modo de desarrollo).");
+        // Antes de nada más: si Overhaul acaba de volver al USB, trae lo último de la copia temporal y la borra.
+        TemporaryCopy.CleanUpIfAsked();
         _ = StartSessionLogAsync();
 
         var window = new global::Overhaul.MainWindow();

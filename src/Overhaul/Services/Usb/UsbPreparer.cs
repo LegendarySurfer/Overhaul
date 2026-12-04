@@ -8,7 +8,7 @@ public enum VentoyAction { None, Install, Update }
 
 /// <summary>
 /// Lo que hay que hacer con un USB: Ventoy (instalar, que borra todo, o actualizar, que no), el nombre de la unidad
-/// (null = no se cambia), carpetas y copia de Overhaul.
+/// (null = no se cambia), carpetas y copia de Overhaul (a OverhaulFolder, relativa a la raíz del USB).
 /// </summary>
 public sealed record UsbPrepareOptions(
     VentoyAction Ventoy,
@@ -17,7 +17,8 @@ public sealed record UsbPrepareOptions(
     string FileSystem,
     string? Label,
     bool CreateFolders,
-    bool CopyOverhaul)
+    bool CopyOverhaul,
+    string OverhaulFolder = "Overhaul")
 {
     /// <summary>Si hay algo que hacer antes de las descargas (con las descargas solas, no).</summary>
     public bool HasWork => Ventoy != VentoyAction.None || Label is not null || CreateFolders || CopyOverhaul;
@@ -35,7 +36,8 @@ public static class UsbPreparer
     private const string PercentFile = "cli_percent.txt";
     private const string LogFile = "cli_log.txt";
 
-    public static async Task PrepareAsync(UsbDisk chosen, UsbPrepareOptions options, VentoyRelease? latest, TaskContext context)
+    /// <returns>La carpeta del USB con la copia de Overhaul, si se ha copiado entero; si no, null.</returns>
+    public static async Task<string?> PrepareAsync(UsbDisk chosen, UsbPrepareOptions options, VentoyRelease? latest, TaskContext context)
     {
         // Actualizar Ventoy no borra nada y, en MBR, no toca la partición de datos: vale también para el USB desde el que se
         // ejecuta Overhaul. En GPT no: si falla, Ventoy acaba rehaciendo la tabla de particiones entera.
@@ -62,7 +64,7 @@ public static class UsbPreparer
             disk = await WaitForVentoyAsync(disk, ventoy.Version, context);
         }
 
-        if (options.Label is null && !options.CreateFolders && !options.CopyOverhaul) return;
+        if (options.Label is null && !options.CreateFolders && !options.CopyOverhaul) return null;
         var root = DataRoot(disk)
                    ?? throw new InvalidOperationException("El USB no tiene ninguna unidad con letra donde escribir. Desenchúfalo, vuelve a enchufarlo y prueba otra vez sin instalar Ventoy.");
 
@@ -76,12 +78,15 @@ public static class UsbPreparer
             Log.Info($"Carpetas {root}ISOs\\Windows e {root}ISOs\\Linux listas.");
         }
 
+        string? copied = null;
         if (options.CopyOverhaul)
         {
-            await Task.Run(() => CopyOverhaul(Path.Combine(root, "Overhaul"), context, ventoyShare, 100 - ventoyShare));
+            var target = Path.Combine(root, options.OverhaulFolder);
+            if (await Task.Run(() => CopyOverhaul(target, context, ventoyShare, 100 - ventoyShare))) copied = target;
         }
 
         Log.Success($"{disk.Name} listo en {root.TrimEnd('\\')}.");
+        return copied;
     }
 
     /// <summary>
@@ -310,12 +315,30 @@ public static class UsbPreparer
     // ---- Copiar Overhaul ----
 
     /// <summary>
-    /// Copia la carpeta de Overhaul entera (programa, config, tools, logs, informes…) a destino. Los archivos que estén
-    /// abiertos (el registro de esta sesión) se copian igualmente; si alguno no se puede leer, se avisa y se sigue.
+    /// Copia la carpeta de Overhaul entera (programa, config, tools, logs, informes…) al USB. Si algún archivo no se puede
+    /// leer, se avisa y se sigue. Devuelve si se ha copiado entera.
     /// </summary>
-    private static void CopyOverhaul(string target, TaskContext context, double start, double share)
+    private static bool CopyOverhaul(string target, TaskContext context, double start, double share)
     {
-        var source = AppPaths.Root;
+        var failed = CopyOverhaulFiles(AppPaths.Root, target, "el USB", context, start, share);
+        HideFromVentoy(target);
+
+        if (failed.Count > 0)
+        {
+            Log.Warning($"Overhaul copiado en {target}, salvo {failed.Count} archivos que no se han podido leer: {string.Join(", ", failed.Take(5))}{(failed.Count > 5 ? "…" : "")}.");
+            return false;
+        }
+        Log.Success($"Overhaul copiado en {target}.");
+        return true;
+    }
+
+    /// <summary>
+    /// Copia los archivos de una carpeta de Overhaul a otra, sin las descargas a medias (.part) ni su .ventoyignore. Los que
+    /// estén abiertos (el registro de esta sesión) se copian igualmente. Devuelve los que no se han podido copiar.
+    /// </summary>
+    /// <param name="where">Dónde está el destino, para el aviso de falta de espacio («el USB», «este equipo»).</param>
+    internal static List<string> CopyOverhaulFiles(string source, string target, string where, TaskContext context, double start, double share)
+    {
         var files = new DirectoryInfo(source).EnumerateFiles("*", SearchOption.AllDirectories)
             .Where(f => !f.Name.EndsWith(".part", StringComparison.OrdinalIgnoreCase) && f.Name != VentoyIgnore)
             .ToList();
@@ -323,7 +346,7 @@ public static class UsbPreparer
         var free = new DriveInfo(Path.GetPathRoot(target)!).AvailableFreeSpace;
         if (total > free)
         {
-            throw new InvalidOperationException($"Overhaul ocupa {UsbDisks.FormatSize(total)} y en el USB solo quedan {UsbDisks.FormatSize(free)} libres.");
+            throw new InvalidOperationException($"Overhaul ocupa {UsbDisks.FormatSize(total)} y en {where} solo quedan {UsbDisks.FormatSize(free)} libres.");
         }
 
         Log.Info($"Copiando Overhaul ({files.Count} archivos, {UsbDisks.FormatSize(total)}) a {target}…");
@@ -331,6 +354,7 @@ public static class UsbPreparer
         var failed = new List<string>();
         foreach (var file in files)
         {
+            context.Token.ThrowIfCancellationRequested();
             var relative = Path.GetRelativePath(source, file.FullName);
             context.Report($"Copiando Overhaul: {Megabytes(copied)} de {Megabytes(total)}", start + share * (total > 0 ? (double)copied / total : 1));
             try
@@ -351,16 +375,7 @@ public static class UsbPreparer
             }
             copied += file.Length;
         }
-        HideFromVentoy(target);
-
-        if (failed.Count > 0)
-        {
-            Log.Warning($"Overhaul copiado en {target}, salvo {failed.Count} archivos que no se han podido leer: {string.Join(", ", failed.Take(5))}{(failed.Count > 5 ? "…" : "")}.");
-        }
-        else
-        {
-            Log.Success($"Overhaul copiado en {target} ({files.Count} archivos, {UsbDisks.FormatSize(total)}).");
-        }
+        return failed;
     }
 
     private const string VentoyIgnore = ".ventoyignore";

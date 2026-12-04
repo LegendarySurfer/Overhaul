@@ -97,4 +97,6 @@ public static class Sections
     public static IReadOnlyList<Section> All { get; } = [Home, .. Tools, Settings];
 
     public static EquipmentSection Equipment => Tools.OfType<EquipmentSection>().First();
+
+    public static PrepareUsbSection PrepareUsb => Tools.OfType<PrepareUsbSection>().First();
 }

@@ -62,9 +62,24 @@ public static partial class UsbDisks
                 IsReadOnly: disk.Value("IsReadOnly") is true,
                 Partitions: parts,
                 Ventoy: DetectVentoy(number, parts),
-                HostsOverhaul: overhaulLetter is { } letter && parts.Any(p => p.Letter == letter)));
+                HostsOverhaul: (overhaulLetter is { } letter && parts.Any(p => p.Letter == letter)) || SimulatedHost(disk.Text("FriendlyName"))));
         }
         return disks.OrderBy(d => d.Number).ToList();
+    }
+
+    /// <summary>
+    /// Solo en Debug, para probar «Preparar este USB» en el USB de Overhaul sin ejecutarlo desde él:
+    /// OVERHAUL_SIMULAR_USB_PROPIO=Kingston hace como si Overhaul se ejecutara desde el USB cuyo nombre lo contiene (salvo en
+    /// la copia temporal, que es justo la que lo prepara).
+    /// </summary>
+    private static bool SimulatedHost(string name)
+    {
+#if DEBUG
+        return Environment.GetEnvironmentVariable("OVERHAUL_SIMULAR_USB_PROPIO") is { Length: > 0 } simulated &&
+               name.Contains(simulated, StringComparison.OrdinalIgnoreCase) && !TemporaryCopy.IsRunningFromIt;
+#else
+        return false;
+#endif
     }
 
     private static UsbPartition ToPartition(WmiRow partition, List<WmiRow> volumes)

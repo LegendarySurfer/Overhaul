@@ -21,6 +21,9 @@ public partial class MainWindow : Window
         LogList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(LogList_ScrollChanged));
         Log.Entries.CollectionChanged += LogEntries_CollectionChanged;
         TaskManager.Current.PropertyChanged += TaskManager_PropertyChanged;
+
+        // La copia temporal del equipo se abre para preparar un USB: se va directo a esa sección.
+        if (TemporaryCopy.IsRunningFromIt) Navigate(Sections.PrepareUsb);
     }
 
     public void Navigate(Section section) => NavList.SelectedItem = section;
