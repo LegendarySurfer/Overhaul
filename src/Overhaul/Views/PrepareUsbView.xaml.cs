@@ -71,6 +71,14 @@ public partial class PrepareUsbView : UserControl
         if ((sender as FrameworkElement)?.DataContext is UsbDiskView disk) UsbState.Current.OpenForm(disk.Disk, downloadOnly: true);
     }
 
+    private async void UpdateVentoy_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not UsbDiskView disk) return;
+        var answer = MessageBox.Show(Window.GetWindow(this)!, disk.UpdateVentoyQuestion, "Actualizar Ventoy",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        if (answer == MessageBoxResult.Yes) await UsbState.Current.UpdateVentoyAsync(disk.Disk);
+    }
+
     private void CloseForm_Click(object sender, RoutedEventArgs e) => UsbState.Current.CloseForm();
 
     private async void Prepare_Click(object sender, RoutedEventArgs e) => await UsbState.Current.PrepareAsync();

@@ -15,6 +15,9 @@ public sealed record UsbDiskView(
     IReadOnlyList<string> PartitionLines,
     bool CanPrepare,
     bool CanDownloadIsos,
+    bool CanUpdateVentoy,
+    string UpdateVentoyText,
+    string UpdateVentoyQuestion,
     string PrepareNote,
     UsbPrepareForm? Form)
 {
@@ -39,7 +42,9 @@ public sealed class UsbState : INotifyPropertyChanged
     {
         NetworkStatus.Current.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(NetworkStatus.HasInternet)) _form?.NetworkChanged();
+            if (e.PropertyName != nameof(NetworkStatus.HasInternet)) return;
+            _form?.NetworkChanged();
+            Refresh(); // Sin internet, el botón de actualizar Ventoy depende de la versión ya descargada.
         };
     }
 
@@ -140,6 +145,25 @@ public sealed class UsbState : INotifyPropertyChanged
     /// <summary>La versión de Ventoy más reciente que se puede instalar: la publicada o, sin conexión, la descargada.</summary>
     private string? NewestVentoy =>
         Latest is { } latest && (Local is null || !VentoyDownloads.IsNewer(Local.Version, latest.Version)) ? latest.Version : Local?.Version;
+
+    /// <summary>A qué versión se puede actualizar ahora: la más reciente con internet o, sin él, la ya descargada.</summary>
+    private string? UpdateTarget => NetworkStatus.Current.HasInternet ? NewestVentoy : Local?.Version;
+
+    /// <summary>
+    /// Actualiza Ventoy en un USB sin borrar nada (Ventoy2Disk /U), con la versión más reciente. No se puede cancelar:
+    /// cortar a Ventoy a medias dejaría el USB sin arrancar.
+    /// </summary>
+    public async Task UpdateVentoyAsync(UsbDisk disk)
+    {
+        if (TaskManager.Current.IsBusy || !disk.Ventoy.Installed) return;
+        var options = new UsbPrepareOptions(VentoyAction.Update, Gpt: false, SecureBoot: true, FileSystem: "", Label: null,
+            CreateFolders: false, CopyOverhaul: false);
+        var latest = NetworkStatus.Current.HasInternet ? Latest : null;
+        await TaskManager.Current.RunAsync($"Actualizar Ventoy en {disk.Name}",
+            context => UsbPreparer.PrepareAsync(disk, options, latest, context), cancellable: false);
+        Local = await Task.Run(VentoyDownloads.FindLocal);
+        await RefreshDisksAsync();
+    }
 
     /// <summary>
     /// Abre el formulario «Preparar este USB» de un disco, o el de «Descargar ISOs» (y cierra el de otro, si lo había).
@@ -250,14 +274,27 @@ public sealed class UsbState : INotifyPropertyChanged
         if (lines.Count == 0) lines.Add("Sin particiones.");
 
         var canDownload = !disk.IsReadOnly && UsbPreparer.DataPartition(disk) is not null;
+
+        // Actualizar Ventoy con un botón, sin borrar nada: también en el USB de Overhaul si es MBR (ver UsbPreparer).
+        var target = UpdateTarget;
+        var newer = ventoy.Version is { } current && target is not null && VentoyDownloads.IsNewer(target, current);
+        var hostGpt = disk.HostsOverhaul && disk.PartitionStyle != "MBR";
+        var canUpdate = newer && !disk.IsReadOnly && !hostGpt;
+        var updateQuestion = $"¿Actualizar Ventoy de la versión {ventoy.Version} a la {target} en {disk.Name}?\n\n" +
+                             "No se borra nada: tus ISOs y el resto de archivos se quedan como están. Tarda menos de un minuto; " +
+                             "no desconectes el USB mientras tanto.";
+
         var prepareNote = disk.IsReadOnly ? "Está protegido contra escritura: no se puede preparar."
-            : disk.HostsOverhaul
-                ? "Es el USB desde el que se ejecuta Overhaul: puedes descargar ISOs en él sin borrar nada. Para instalar o actualizar " +
-                  "Ventoy, abre Overhaul desde otro sitio (hacerlo desde aquí mismo llegará más adelante)."
-                : "";
+            : !disk.HostsOverhaul ? ""
+            : hostGpt && newer
+                ? "Es el USB desde el que se ejecuta Overhaul: puedes descargar ISOs en él sin borrar nada. Para actualizar Ventoy, abre " +
+                  "Overhaul desde otro sitio: este USB es GPT y, si algo falla, Ventoy tendría que rehacer sus particiones."
+                : "Es el USB desde el que se ejecuta Overhaul: puedes descargar ISOs y actualizar Ventoy sin borrar nada. Para instalar " +
+                  "Ventoy de cero, abre Overhaul desde otro sitio (hacerlo desde aquí mismo llegará más adelante).";
         var form = _form is { } open && SameDisk(open.Disk, disk) ? open : null;
 
         return new UsbDiskView(disk, disk.Name, details, ventoyText, ventoy.Note, ventoy.Installed, update, disk.HostsOverhaul, lines,
-            CanPrepare: !disk.IsReadOnly && !disk.HostsOverhaul, canDownload, prepareNote, form);
+            CanPrepare: !disk.IsReadOnly && !disk.HostsOverhaul, canDownload, canUpdate, $"Actualizar Ventoy a {target}", updateQuestion,
+            prepareNote, form);
     }
 }

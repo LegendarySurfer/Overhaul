@@ -48,7 +48,7 @@ Ese mismo USB sirve también para **instalar Windows o Linux**: Overhaul lo prep
 | 📦 | **Apps** | Marca las aplicaciones que quieres (Chrome, Discord, VLC, 7-Zip, LibreOffice, las de ArtCraft, la de los drivers de tu gráfica…) y se instalan solas. Recuerda tu selección para la próxima vez y no te deja reinstalar lo que ya tienes. |
 | 🔄 | **Actualizar** | Busca e instala las actualizaciones de **Windows Update**, también drivers y el antivirus, y te avisa cuando hay que reiniciar. Pone al día **todas tus aplicaciones** de una vez, sin ventanas, y las de la **Microsoft Store**, viendo el progreso de cada una. En **Drivers** ves el de cada pieza del equipo, las que no tienen driver y los nuevos que hay. |
 | 📡 | **Red e IoT** | Encuentra en unos segundos **todos los aparatos de tu red** con su nombre, su fabricante y sus servicios (web, MQTT, escritorio remoto, cámaras…), con un botón para abrir su web. Te avisa de los **aparatos nuevos**, **enciende tus PC a distancia** y tiene un **monitor serie** para tus placas ESP32 y Arduino. |
-| 💾 | **Preparar USB** *(a medias)* | Muestra los USB conectados y si tienen Ventoy y qué versión. Con un botón prepara otro USB: instala o actualiza Ventoy, crea las carpetas para las ISOs y copia Overhaul. Descarga las ISO de Windows y Linux en cualquier USB sin formatearlo. |
+| 💾 | **Preparar USB** *(a medias)* | Muestra los USB conectados y si tienen Ventoy y qué versión. Con un botón prepara otro USB: instala o actualiza Ventoy, crea las carpetas para las ISOs y copia Overhaul. Si un USB tiene un Ventoy antiguo, lo actualiza con un clic sin borrar nada. Descarga las ISO de Windows y Linux en cualquier USB sin formatearlo. |
 | 🖥️ | **Inicio** | Ficha rápida de tu ordenador: modelo, número de serie, Windows, procesador, memoria, gráfica y discos. |
 | 🟢 | **Indicador de red** | Un LED en la barra inferior te dice si hay internet (🟢), si hay red pero no internet (🟡, también cuando una Wi-Fi pide iniciar sesión) o si no hay red (🔴), y si vas por cable o por Wi-Fi. Sin internet, lo que descarga algo se desactiva y la sección te explica por qué. |
 
@@ -91,6 +91,7 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 - [x] Saber si un USB ya tiene Ventoy y qué versión
 - [x] Descargar la última versión oficial de Ventoy y comprobar que es la original
 - [x] Instalar o actualizar Ventoy en otro USB (con aviso claro antes de borrar nada: hay que escribir BORRAR)
+- [x] Actualizar Ventoy con un solo botón sin borrar nada: las ISOs y el resto de archivos se quedan como están (también en el USB desde el que se ejecuta Overhaul, si es MBR)
 - [ ] Preparar el mismo USB desde el que se ejecuta Overhaul, sin perder Overhaul ni sus datos
 - [x] Crear las carpetas `ISOs\Windows` e `ISOs\Linux` para ordenar los instaladores
 - [x] Copiar Overhaul a un USB nuevo (de momento, la carpeta entera: programa, ajustes, herramientas, registros e informes)
@@ -270,6 +271,9 @@ $env:OVERHAUL_SIN_ADMIN = '1'; dotnet run --project src\Overhaul
 
 # Solo en Debug: ver cómo queda sin conexión sin desconectar el equipo (sin-red, sin-internet o portal)
 $env:OVERHAUL_SIMULAR_RED = 'sin-red'; dotnet run --project src\Overhaul
+
+# Solo en Debug y sin elevar: hacer como si los USB con Ventoy tuvieran esta versión (para ver el botón de actualizar)
+$env:OVERHAUL_SIN_ADMIN = '1'; $env:OVERHAUL_SIMULAR_VENTOY = '1.0.99'; dotnet run --project src\Overhaul
 
 # Generar el exe portable (un único archivo de unos 60 MB que lleva .NET dentro)
 .\Publicar.ps1            # deja publish\Overhaul.exe

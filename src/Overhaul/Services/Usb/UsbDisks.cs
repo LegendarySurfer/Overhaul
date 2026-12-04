@@ -96,6 +96,14 @@ public static partial class UsbDisks
         var head = NativeDisk.ReadRaw(diskNumber, efi.Offset, 4 << 20);
         if (head is null)
         {
+#if DEBUG
+            // Para probar la interfaz sin permisos: OVERHAUL_SIMULAR_VENTOY=1.0.99 hace como si los USB con VTOYEFI la tuvieran.
+            if (Environment.GetEnvironmentVariable("OVERHAUL_SIMULAR_VENTOY") is { Length: > 0 } simulated &&
+                efi.Label.Equals("VTOYEFI", StringComparison.OrdinalIgnoreCase))
+            {
+                return new VentoyStatus(true, simulated, "");
+            }
+#endif
             // Sin lectura directa (sin permisos de administrador) solo queda fiarse de la etiqueta.
             return efi.Label.Equals("VTOYEFI", StringComparison.OrdinalIgnoreCase)
                 ? new VentoyStatus(true, null, "versión desconocida: hacen falta permisos de administrador")

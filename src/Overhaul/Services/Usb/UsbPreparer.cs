@@ -37,7 +37,13 @@ public static class UsbPreparer
 
     public static async Task PrepareAsync(UsbDisk chosen, UsbPrepareOptions options, VentoyRelease? latest, TaskContext context)
     {
-        var disk = Recheck(chosen);
+        // Actualizar Ventoy no borra nada y, en MBR, no toca la partición de datos: vale también para el USB desde el que se
+        // ejecuta Overhaul. En GPT no: si falla, Ventoy acaba rehaciendo la tabla de particiones entera.
+        var disk = Recheck(chosen, allowHost: options is { Ventoy: VentoyAction.Update, CopyOverhaul: false });
+        if (disk.HostsOverhaul && disk.PartitionStyle != "MBR")
+        {
+            throw new InvalidOperationException($"{disk.Name} es GPT y Overhaul se está ejecutando desde él: para actualizar Ventoy, abre Overhaul desde otro sitio.");
+        }
         Log.Info($"Preparar {Describe(disk)}: Ventoy {options.Ventoy switch { VentoyAction.Install => "se instala de cero", VentoyAction.Update => "se actualiza", _ => "se deja como está" }}" +
                  $"{(options.Label is { } label ? $", nombre «{label}»" : "")}" +
                  $"{(options.CreateFolders ? ", carpetas ISOs" : "")}{(options.CopyOverhaul ? ", copiar Overhaul" : "")}.");
@@ -47,6 +53,11 @@ public static class UsbPreparer
         if (options.Ventoy != VentoyAction.None)
         {
             var ventoy = await EnsureVentoyAsync(latest, context, 0, ventoyShare * 0.2);
+            // Sin internet se usa la versión descargada: nunca se «actualiza» a una igual o más antigua.
+            if (options.Ventoy == VentoyAction.Update && disk.Ventoy.Version is { } installed && !VentoyDownloads.IsNewer(ventoy.Version, installed))
+            {
+                throw new InvalidOperationException($"{disk.Name} ya tiene Ventoy {installed} y la versión disponible es la {ventoy.Version}: no hay nada que actualizar.");
+            }
             await RunVentoyAsync(ventoy, disk, options, context, ventoyShare * 0.2, ventoyShare * 0.8);
             disk = await WaitForVentoyAsync(disk, ventoy.Version, context);
         }

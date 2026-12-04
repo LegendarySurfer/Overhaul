@@ -114,6 +114,12 @@
                                     <!-- Preparar este USB o solo descargar ISOs en él (y, si algo no se puede, el motivo) -->
                                     <StackPanel Margin="32,12,0,0" Visibility="{Binding ShowPrepareButton, Converter={StaticResource BoolToVisibility}}">
                                         <StackPanel Orientation="Horizontal">
+                                            <!-- Texto, no icono + TextBlock: en un botón de acento el TextBlock saldría con el color normal -->
+                                            <Button Click="UpdateVentoy_Click" Margin="0,0,8,0" Style="{StaticResource AccentButtonStyle}"
+                                                    Content="{Binding UpdateVentoyText}"
+                                                    ToolTip="Actualiza Ventoy sin borrar nada: tus ISOs y el resto de archivos se quedan como están"
+                                                    Visibility="{Binding CanUpdateVentoy, Converter={StaticResource BoolToVisibility}}"
+                                                    IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
                                             <Button Click="OpenForm_Click" Margin="0,0,8,0"
                                                     Visibility="{Binding CanPrepare, Converter={StaticResource BoolToVisibility}}"
                                                     IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
