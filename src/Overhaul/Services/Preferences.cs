@@ -25,6 +25,7 @@ public sealed class Preferences : INotifyPropertyChanged
     private bool _alwaysOnTop;
     private bool _fadeWhenInactive;
     private AppTheme _theme;
+    private bool _checkForUpdates = true;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -48,9 +49,17 @@ public sealed class Preferences : INotifyPropertyChanged
         set => Set(ref _theme, value);
     }
 
+    /// <summary>Al abrir Overhaul, busca en GitHub si hay una versión nueva (como mucho cada pocas horas).</summary>
+    public bool CheckForUpdates
+    {
+        get => _checkForUpdates;
+        set => Set(ref _checkForUpdates, value);
+    }
+
     private static string FilePath => Path.Combine(AppPaths.Config, "ajustes.json");
 
-    private sealed record Saved(bool AlwaysOnTop = false, bool FadeWhenInactive = false, AppTheme Theme = AppTheme.System);
+    private sealed record Saved(bool AlwaysOnTop = false, bool FadeWhenInactive = false, AppTheme Theme = AppTheme.System,
+        bool CheckForUpdates = true);
 
     private static Preferences Load()
     {
@@ -62,6 +71,7 @@ public sealed class Preferences : INotifyPropertyChanged
                 preferences._alwaysOnTop = saved.AlwaysOnTop;
                 preferences._fadeWhenInactive = saved.FadeWhenInactive;
                 preferences._theme = Enum.IsDefined(saved.Theme) ? saved.Theme : AppTheme.System;
+                preferences._checkForUpdates = saved.CheckForUpdates;
             }
         }
         catch (Exception ex)
@@ -77,7 +87,7 @@ public sealed class Preferences : INotifyPropertyChanged
         try
         {
             AppPaths.Ensure(AppPaths.Config);
-            var saved = new Saved(_alwaysOnTop, _fadeWhenInactive, _theme);
+            var saved = new Saved(_alwaysOnTop, _fadeWhenInactive, _theme, _checkForUpdates);
             File.WriteAllText(FilePath, JsonSerializer.Serialize(saved, Json), new UTF8Encoding(false));
         }
         catch (Exception ex)

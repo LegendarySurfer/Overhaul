@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using Overhaul.Services;
+using Overhaul.Services.SelfUpdate;
 
 namespace Overhaul.Views;
 
@@ -25,4 +26,23 @@ public partial class SettingsView : UserControl
     }
 
     private void OpenLogs_Click(object sender, RoutedEventArgs e) => Explorer.ShowLogs();
+
+    // ---- Actualizaciones de Overhaul ----
+
+    private static SelfUpdateState Updates => SelfUpdateState.Current;
+
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e) => await Updates.CheckAsync();
+
+    private void OpenReleases_Click(object sender, RoutedEventArgs e) => Explorer.OpenUrl(Updates.ReleasesPage);
+
+    private async void InstallUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Updates.CanInstall) return;
+        var answer = MessageBox.Show(Window.GetWindow(this)!,
+            $"Se descarga Overhaul {Updates.LatestVersion} de GitHub y se comprueba su firma. Después Overhaul se " +
+            "cierra, se cambia por la versión nueva y se vuelve a abrir solo (unos segundos).\n\n" +
+            "Tus ajustes, registros, informes y herramientas no se tocan.\n\n¿Actualizar ahora?",
+            "Actualizar Overhaul", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);
+        if (answer == MessageBoxResult.Yes) await Updates.InstallAsync();
+    }
 }

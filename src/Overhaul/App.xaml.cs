@@ -2,6 +2,7 @@
 using System.Windows.Threading;
 using Overhaul.Services;
 using Overhaul.Services.Health;
+using Overhaul.Services.SelfUpdate;
 using Overhaul.Services.Usb;
 
 namespace Overhaul;
@@ -13,7 +14,14 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Abierto por la versión de antes para instalarse en su lugar: hace el cambio y se cierra (ver SelfUpdater).
+        if (SelfUpdater.RunInstallerIfAsked(e.Args))
+        {
+            Shutdown();
+            return;
+        }
         TemporaryCopy.ReadArguments(e.Args);
+        SelfUpdater.ReadArguments(e.Args);
 
         // Overhaul siempre trabaja como administrador: si no lo es, se relanza pidiendo permiso.
         if (!Elevation.IsAdministrator() && !DevelopmentWithoutElevation())

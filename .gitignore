@@ -480,3 +480,7 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Claves: la privada de las actualizaciones vive fuera del repositorio (ver Publicar.ps1); solo se sube la pública.
+*.pem
+!src/Overhaul/Services/SelfUpdate/clave-publica.pem

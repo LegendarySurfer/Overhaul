@@ -5,6 +5,7 @@
         xmlns:views="clr-namespace:Overhaul.Views"
         xmlns:services="clr-namespace:Overhaul.Services"
         xmlns:usb="clr-namespace:Overhaul.Services.Usb"
+        xmlns:update="clr-namespace:Overhaul.Services.SelfUpdate"
         Style="{StaticResource {x:Type Window}}"
         Title="Overhaul" Icon="/Assets/Overhaul.ico"
         Width="1180" Height="760" MinWidth="920" MinHeight="600"
@@ -289,6 +290,19 @@
                                 </TextBlock.Style>
                             </TextBlock>
                         </ToggleButton>
+
+                        <!-- Hay una versión nueva de Overhaul: lleva a Ajustes, donde se ve qué cambia y se instala -->
+                        <Button DockPanel.Dock="Right" Margin="0,0,8,0" Click="NewVersion_Click" Style="{StaticResource AccentButtonStyle}"
+                                AutomationProperties.AutomationId="NewVersion"
+                                DataContext="{x:Static update:SelfUpdateState.Current}"
+                                AutomationProperties.Name="{Binding BarText}"
+                                ToolTip="Hay una versión nueva de Overhaul: pulsa para ver qué cambia e instalarla"
+                                Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE896;" FontSize="14" />
+                                <TextBlock Text="{Binding BarText}" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </Button>
 
                         <!-- Solo si Overhaul se ejecuta desde un USB: se cierra y lo expulsa -->
                         <Button DockPanel.Dock="Right" Margin="0,0,8,0" Click="CloseAndEject_Click"

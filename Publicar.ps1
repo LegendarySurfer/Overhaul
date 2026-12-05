@@ -1,22 +1,86 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    Genera Overhaul.exe portable (un único archivo, sin instalar nada) y, si se indica, lo copia a un USB.
+    Genera Overhaul.exe portable (un único archivo, sin instalar nada) y, si se indica, lo copia a un USB o lo publica
+    como versión nueva en GitHub, firmado para que Overhaul pueda actualizarse solo.
+
+.DESCRIPTION
+    Con -GitHub, firma el exe con la clave privada de las actualizaciones (fuera del repositorio, en
+    %USERPROFILE%\.overhaul\clave-actualizaciones.pem) y crea la versión v<Version> en GitHub con Overhaul.exe y
+    Overhaul.exe.sig. Overhaul solo instala versiones cuya firma cuadra con la clave pública que lleva dentro
+    (src\Overhaul\Services\SelfUpdate\clave-publica.pem). La versión es la de <Version> en Overhaul.csproj: súbela antes.
+
+    Firmar necesita PowerShell 7 (si se abre con Windows PowerShell, el script se vuelve a lanzar con pwsh).
 
 .EXAMPLE
     .\Publicar.ps1            # deja el exe en .\publish
 .EXAMPLE
     .\Publicar.ps1 -Unidad E  # además lo copia a E:\Overhaul
+.EXAMPLE
+    .\Publicar.ps1 -GitHub    # además lo firma y lo publica como versión nueva en GitHub
+.EXAMPLE
+    .\Publicar.ps1 -GitHub -Notas "- Arreglado el arranque desde USB"
+.EXAMPLE
+    .\Publicar.ps1 -GenerarClave  # solo una vez: crea la clave de las actualizaciones
 #>
 [CmdletBinding()]
 param(
     [ValidatePattern('^[A-Za-z]:?\\?$')]
-    [string]$Unidad
+    [string]$Unidad,
+
+    [switch]$GitHub,
+
+    # Lo que cambia en esta versión (Markdown). Si no se indica, la lista de commits desde la versión anterior.
+    [string]$Notas,
+
+    [switch]$GenerarClave,
+
+    [string]$Clave = (Join-Path $env:USERPROFILE '.overhaul\clave-actualizaciones.pem')
 )
 
 $ErrorActionPreference = 'Stop'
+$repositorio = 'LegendarySurfer/Overhaul'
+$proyecto = Join-Path $PSScriptRoot 'src\Overhaul'
+$clavePublica = Join-Path $proyecto 'Services\SelfUpdate\clave-publica.pem'
 $salida = Join-Path $PSScriptRoot 'publish'
 $exe = Join-Path $salida 'Overhaul.exe'
+$firma = "$exe.sig"
+
+# Firmar usa ECDsa.ImportFromPem, que Windows PowerShell 5.1 (.NET Framework) no tiene.
+if (($GitHub -or $GenerarClave) -and $PSVersionTable.PSVersion.Major -lt 7) {
+    if (-not (Get-Command pwsh -ErrorAction SilentlyContinue)) {
+        throw 'Firmar necesita PowerShell 7: instálalo con «winget install Microsoft.PowerShell» y vuelve a intentarlo.'
+    }
+    $argumentos = @('-NoProfile', '-File', $PSCommandPath)
+    foreach ($parametro in $PSBoundParameters.GetEnumerator()) {
+        if ($parametro.Value -is [System.Management.Automation.SwitchParameter]) {
+            if ($parametro.Value.IsPresent) { $argumentos += "-$($parametro.Key)" }
+        }
+        else { $argumentos += "-$($parametro.Key)", $parametro.Value }
+    }
+    & pwsh @argumentos
+    exit $LASTEXITCODE
+}
+
+# ---- La clave de las actualizaciones (una sola vez) ----
+
+if ($GenerarClave) {
+    if (Test-Path -LiteralPath $Clave) {
+        throw "Ya hay una clave en $Clave. No se genera otra: las versiones firmadas con otra clave no se podrían instalar desde Overhaul."
+    }
+    if (Test-Path -LiteralPath $clavePublica) {
+        throw "Ya hay una clave pública en $clavePublica, pero no está su clave privada ($Clave). Si la tienes guardada, ponla ahí; " +
+              'si se ha perdido, borra la pública y vuelve a generarlas (los Overhaul ya instalados tendrán que actualizarse a mano una vez).'
+    }
+    $ecdsa = [System.Security.Cryptography.ECDsa]::Create([System.Security.Cryptography.ECCurve+NamedCurves]::nistP256)
+    New-Item -ItemType Directory -Path (Split-Path $Clave) -Force | Out-Null
+    [System.IO.File]::WriteAllText($Clave, $ecdsa.ExportPkcs8PrivateKeyPem() + "`n")
+    [System.IO.File]::WriteAllText($clavePublica, $ecdsa.ExportSubjectPublicKeyInfoPem() + "`n")
+    Write-Host "Clave privada: $Clave" -ForegroundColor Green
+    Write-Host "Clave pública: $clavePublica (va dentro de Overhaul.exe; súbela al repositorio)" -ForegroundColor Green
+    Write-Host 'Guarda una copia de la clave privada en un sitio seguro (un gestor de contraseñas, otro disco): sin ella no se pueden publicar versiones que Overhaul acepte. No la subas nunca a GitHub.' -ForegroundColor Yellow
+    return
+}
 
 # Un exe en ejecución no se puede sobrescribir: se comprueba antes de compilar para avisar con claridad.
 function Assert-FileNotInUse([string]$Ruta) {
@@ -32,6 +96,12 @@ function Assert-FileNotInUse([string]$Ruta) {
     }
 }
 
+function Invoke-Git {
+    $resultado = & git -C $PSScriptRoot @args 2>$null
+    if ($LASTEXITCODE -ne 0) { return $null }
+    return $resultado
+}
+
 if ($Unidad) {
     $letra = $Unidad.Substring(0, 1).ToUpperInvariant()
     if (-not (Test-Path "${letra}:\")) { throw "La unidad ${letra}: no existe." }
@@ -39,9 +109,29 @@ if ($Unidad) {
     $destino = "${letra}:\Overhaul"
     Assert-FileNotInUse (Join-Path $destino 'Overhaul.exe')
 }
+
+if ($GitHub) {
+    # Antes de compilar, lo que impediría publicar: así no se espera a la compilación para nada.
+    $version = ([xml](Get-Content -LiteralPath (Join-Path $proyecto 'Overhaul.csproj') -Raw)).Project.PropertyGroup.Version |
+        Where-Object { $_ } | Select-Object -First 1
+    if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "La versión de Overhaul.csproj («$version») no es del tipo 1.2.3." }
+    $etiqueta = "v$version"
+    if (-not (Test-Path -LiteralPath $Clave)) {
+        throw "No está la clave de las actualizaciones ($Clave). Si es la primera vez, genérala con .\Publicar.ps1 -GenerarClave."
+    }
+    if (-not (Test-Path -LiteralPath $clavePublica)) { throw "Falta la clave pública ($clavePublica)." }
+    if (Invoke-Git status --porcelain) { throw 'Hay cambios sin guardar en git: haz commit antes de publicar (la versión tiene que corresponder a un commit).' }
+    $rama = Invoke-Git rev-parse --abbrev-ref HEAD
+    if ((Invoke-Git rev-parse HEAD) -ne (Invoke-Git rev-parse '@{u}')) {
+        throw "La rama $rama no está subida a GitHub tal cual: haz git push antes de publicar."
+    }
+    if (Invoke-Git ls-remote --tags origin "refs/tags/$etiqueta") {
+        throw "La versión $version ya está publicada en GitHub. Sube <Version> en src\Overhaul\Overhaul.csproj y haz commit."
+    }
+}
 Assert-FileNotInUse $exe
 
-dotnet publish (Join-Path $PSScriptRoot 'src\Overhaul') -c Release -o $salida --nologo
+dotnet publish $proyecto -c Release -o $salida --nologo
 if ($LASTEXITCODE -ne 0) { throw 'La publicación ha fallado.' }
 
 Write-Host ('Generado {0} ({1:N0} MB)' -f $exe, ((Get-Item $exe).Length / 1MB)) -ForegroundColor Green
@@ -57,4 +147,55 @@ if ($Unidad) {
     $archivo = Get-Item -LiteralPath $ignorar -Force
     $archivo.Attributes = $archivo.Attributes -bor [System.IO.FileAttributes]::Hidden
     Write-Host "Copiado en $destino\Overhaul.exe" -ForegroundColor Green
+}
+
+if (-not $GitHub) { return }
+
+# ---- Firmar ----
+
+$versionDelExe = ((Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -split '\+')[0]
+if ($versionDelExe -ne $version) { throw "El exe generado es la versión «$versionDelExe», no la $version." }
+
+$sha256 = [System.Security.Cryptography.HashAlgorithmName]::SHA256
+$privada = [System.Security.Cryptography.ECDsa]::Create()
+$privada.ImportFromPem([System.IO.File]::ReadAllText($Clave))
+$lectura = [System.IO.File]::OpenRead($exe)
+try { $bytesFirma = $privada.SignData($lectura, $sha256) } finally { $lectura.Dispose() }
+[System.IO.File]::WriteAllText($firma, [Convert]::ToBase64String($bytesFirma) + "`n")
+
+# Se comprueba con la clave pública que lleva Overhaul dentro, como hará al actualizarse.
+$publica = [System.Security.Cryptography.ECDsa]::Create()
+$publica.ImportFromPem([System.IO.File]::ReadAllText($clavePublica))
+$lectura = [System.IO.File]::OpenRead($exe)
+try { $valida = $publica.VerifyData($lectura, $bytesFirma, $sha256) } finally { $lectura.Dispose() }
+if (-not $valida) { throw "La firma no cuadra con la clave pública del repositorio: $Clave no es la clave de Overhaul." }
+Write-Host "Firmado: $firma" -ForegroundColor Green
+
+# ---- Notas de la versión ----
+
+if (-not $Notas) {
+    $anterior = Invoke-Git describe --tags --abbrev=0 --match 'v*'
+    $commits = if ($anterior) { Invoke-Git log "$anterior..HEAD" --no-merges --pretty=format:'- %s' } else { $null }
+    $Notas = if ($commits) { ($commits -join "`n") } else { '- Primera versión publicada en GitHub.' }
+}
+$archivoNotas = Join-Path $salida "notas-$etiqueta.md"
+[System.IO.File]::WriteAllText($archivoNotas, $Notas + "`n")
+
+# ---- Publicar en GitHub ----
+
+$titulo = "Overhaul $version"
+if (Get-Command gh -ErrorAction SilentlyContinue) {
+    & gh release create $etiqueta $exe $firma --repo $repositorio --target $rama --title $titulo --notes-file $archivoNotas
+    if ($LASTEXITCODE -ne 0) { throw 'No se ha podido crear la versión en GitHub (gh release create).' }
+    Write-Host "Publicada $titulo`: https://github.com/$repositorio/releases/tag/$etiqueta" -ForegroundColor Green
+}
+else {
+    # Sin GitHub CLI: se abre la página de versión nueva ya rellena y la carpeta con los dos archivos para arrastrarlos.
+    $direccion = "https://github.com/$repositorio/releases/new?tag=$etiqueta&target=$rama" +
+                 "&title=$([Uri]::EscapeDataString($titulo))&body=$([Uri]::EscapeDataString($Notas))"
+    Start-Process $direccion
+    Start-Process explorer.exe "/select,`"$exe`""
+    Write-Host ''
+    Write-Host "En la página de GitHub que se ha abierto, arrastra Overhaul.exe y Overhaul.exe.sig (de $salida) a" -ForegroundColor Yellow
+    Write-Host "«Attach binaries» y pulsa «Publish release». Los Overhaul instalados la verán al abrirse." -ForegroundColor Yellow
 }

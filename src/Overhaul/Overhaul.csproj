@@ -19,6 +19,8 @@
     <Resource Include="Assets\Overhaul.ico" />
     <!-- Además de compilarse, va dentro del .exe para el script que expulsa el USB de Overhaul (ver UsbEject). -->
     <EmbeddedResource Include="Services\Usb\DeviceEject.cs" LogicalName="DeviceEject.cs" />
+    <!-- Con ella se comprueba la firma de las versiones nuevas antes de instalarlas (ver SelfUpdater y Publicar.ps1). -->
+    <EmbeddedResource Include="Services\SelfUpdate\clave-publica.pem" LogicalName="clave-publica.pem" />
   </ItemGroup>
 
   <!-- Publicación para el USB: un único .exe que lleva dentro .NET y funciona en cualquier Windows 10/11 x64 o ARM64. -->

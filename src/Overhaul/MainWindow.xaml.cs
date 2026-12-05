@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using Overhaul.Services;
+using Overhaul.Services.SelfUpdate;
 using Overhaul.Services.Usb;
 
 namespace Overhaul;
@@ -59,7 +60,19 @@ public partial class MainWindow : Window
         };
         // La primera búsqueda de USB también oculta su VTOYEFI y dice si Overhaul se ejecuta desde uno (para «Cerrar y expulsar»).
         _ = UsbState.Current.RefreshDisksAsync();
+
+        SelfUpdateState.Current.Start();
+        if (SelfUpdater.FailedUpdate is { } reason)
+        {
+            Dispatcher.BeginInvoke(() => MessageBox.Show(this,
+                $"No se ha podido instalar la versión nueva de Overhaul: {reason}\n\nSigue la versión {AppInfo.Version}. Puedes volver a probar desde Ajustes.",
+                "Actualizar Overhaul", MessageBoxButton.OK, MessageBoxImage.Warning), DispatcherPriority.ApplicationIdle);
+        }
     }
+
+    // ---- Actualizaciones de Overhaul ----
+
+    private void NewVersion_Click(object sender, RoutedEventArgs e) => Navigate(Sections.Settings);
 
     // ---- Cerrar y expulsar el USB de Overhaul ----
 

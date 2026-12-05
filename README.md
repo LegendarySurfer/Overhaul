@@ -52,12 +52,13 @@ Ese mismo USB sirve también para **instalar Windows o Linux**: Overhaul lo prep
 | 💾 | **Preparar USB** | Muestra los USB conectados y si tienen Ventoy y qué versión. Con un botón prepara un USB: instala o actualiza Ventoy, crea las carpetas para las ISOs y copia Overhaul. También el USB desde el que se ejecuta: Overhaul se abre un momento desde el equipo y vuelve al USB con todos sus datos. Al instalar Ventoy de cero puede guardar antes lo que había en el USB y devolverlo después. Si un USB tiene un Ventoy antiguo, lo actualiza con un clic sin borrar nada. Descarga las ISO de Windows y Linux en cualquier USB sin formatearlo. Expulsa los USB con seguridad y, el suyo, cerrándose antes y avisando de cuándo se puede retirar. |
 | 🖥️ | **Inicio** | Ficha rápida de tu ordenador: modelo, número de serie, Windows, procesador, memoria, gráfica y discos. |
 | 🟢 | **Indicador de red** | Un LED en la barra inferior te dice si hay internet (🟢), si hay red pero no internet (🟡, también cuando una Wi-Fi pide iniciar sesión) o si no hay red (🔴), y si vas por cable o por Wi-Fi. Sin internet, lo que descarga algo se desactiva y la sección te explica por qué. |
-| ⚙️ | **Ajustes** | **Siempre visible**: Overhaul queda por encima de las demás ventanas para seguir una tarea mientras haces otra cosa (también con la chincheta 📌 de la barra inferior), y los programas que abre salen delante igualmente. Opcionalmente, **transparente mientras usas otra ventana** *(experimental)*. **Tema claro, oscuro o el de Windows**. Se guardan en el USB. |
+| ⚙️ | **Ajustes** | **Siempre visible**: Overhaul queda por encima de las demás ventanas para seguir una tarea mientras haces otra cosa (también con la chincheta 📌 de la barra inferior), y los programas que abre salen delante igualmente. Opcionalmente, **transparente mientras usas otra ventana** *(experimental)*. **Tema claro, oscuro o el de Windows**. Se guardan en el USB. **Se actualiza solo**: cuando hay una versión nueva en GitHub te avisa abajo y la instala con un clic, comprobando antes su firma; tus ajustes, registros e informes no se tocan. |
 
 ## 🚀 Cómo se usa
 
 1. **Copia `Overhaul.exe` en tu USB**, dentro de una carpeta llamada `Overhaul`.
-   *(De momento hay que generarlo; mira [Para desarrolladores](#-para-desarrolladores). Más adelante podrás descargarlo directamente desde GitHub.)*
+   *(De momento hay que generarlo; mira [Para desarrolladores](#-para-desarrolladores). Cuando haya versiones publicadas en
+   [GitHub](https://github.com/LegendarySurfer/Overhaul/releases), podrás descargarlo de ahí, y desde entonces Overhaul se actualiza solo.)*
 2. **Enchufa el USB** en el ordenador que quieras poner a punto y abre `Overhaul.exe`.
 3. **Acepta el aviso de Windows** que pide permisos de administrador (hacen falta para instalar programas y revisar el equipo).
 4. **Elige una herramienta** en el menú de la izquierda. Abajo verás el progreso y, si quieres, el registro con todo lo que hace.
@@ -213,6 +214,7 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 - [x] Experimental: con «Siempre visible», transparente (al 70 %) mientras usas otra ventana; se ve entero al volver a él o al pasar el ratón por encima
 - [x] Tema claro, oscuro o el de Windows, que cambia al momento
 - [x] Se guardan en el USB, en `config\ajustes.json`
+- [x] Actualizaciones de Overhaul: al abrir mira en GitHub si hay una versión nueva (como mucho dos veces al día, se puede desactivar), avisa en la barra inferior y la instala con un clic tras comprobar su firma; Overhaul se reinicia solo con ella
 
 ### 🪄 Modo automático y versión 1.0
 
@@ -271,6 +273,16 @@ esa etiqueta desaparecerá sola.
 </details>
 
 <details>
+<summary><b>¿Cómo se actualiza Overhaul?</b></summary>
+
+Solo. Al abrirlo, mira en las [versiones de GitHub](https://github.com/LegendarySurfer/Overhaul/releases) si hay una
+nueva y, si la hay, te lo dice con un botón en la barra de abajo. En <i>Ajustes</i> ves qué cambia y la instalas con un
+clic: se descarga, se comprueba que está firmada por quien publica Overhaul (si no, no se instala) y Overhaul se cierra y
+se vuelve a abrir ya actualizado. Tus ajustes, registros, informes y herramientas se quedan como estaban. Nunca se instala
+nada sin que lo pidas, y si no quieres que mire al abrir, se desactiva en <i>Ajustes</i>.
+</details>
+
+<details>
 <summary><b>¿Dónde están los registros y las revisiones?</b></summary>
 
 En el USB, junto a `Overhaul.exe`: los registros en `logs`, las revisiones y las fichas del equipo en `informes`, tus ajustes, tu selección de
@@ -321,7 +333,30 @@ $env:OVERHAUL_FABRICANTE_FORZAR = '1'; dotnet run --project src\Overhaul
 # Generar el exe portable (un único archivo de unos 60 MB que lleva .NET dentro)
 .\Publicar.ps1            # deja publish\Overhaul.exe
 .\Publicar.ps1 -Unidad E  # además lo copia a E:\Overhaul\Overhaul.exe
+
+# Solo en Debug: probar el actualizador sin publicar nada, con un release.json como el de la API de GitHub servido en
+# local y versiones firmadas con una clave de pruebas (solo se actualiza el exe de un único archivo, no el de dotnet run)
+$env:OVERHAUL_ACTUALIZACION_ORIGEN = 'http://127.0.0.1:8765/release.json'
+$env:OVERHAUL_ACTUALIZACION_CLAVE = 'C:\pruebas\clave-publica-de-pruebas.pem'
 ```
+
+**Publicar una versión.** Overhaul se actualiza solo desde las versiones («releases») de GitHub, y solo instala las que
+están firmadas con la clave de las actualizaciones (ECDSA P-256; la pública va dentro del exe, en
+`Services\SelfUpdate\clave-publica.pem`). La privada **no está en el repositorio**: vive en
+`%USERPROFILE%\.overhaul\clave-actualizaciones.pem` y hay que guardar una copia en lugar seguro; sin ella no se pueden
+publicar versiones que los Overhaul instalados acepten. Firmar necesita PowerShell 7 (`winget install Microsoft.PowerShell`).
+
+```powershell
+.\Publicar.ps1 -GenerarClave   # solo la primera vez: crea las dos claves (nunca sobrescribe una que ya exista)
+
+# 1. Sube <Version> en src\Overhaul\Overhaul.csproj, haz commit y git push
+# 2. Genera, firma y publica la versión v<Version> con Overhaul.exe y Overhaul.exe.sig
+.\Publicar.ps1 -GitHub                                  # notas: los commits desde la versión anterior
+.\Publicar.ps1 -GitHub -Notas "- Arreglado el arranque"  # o las que escribas (Markdown)
+```
+
+Con [GitHub CLI](https://cli.github.com/) (`gh`) la versión se crea sola; si no, se abre la página de versión nueva ya
+rellena y la carpeta con los dos archivos, para arrastrarlos y pulsar *Publish release*.
 
 **Estructura del código** (`src\Overhaul`):
 
@@ -336,6 +371,7 @@ $env:OVERHAUL_FABRICANTE_FORZAR = '1'; dotnet run --project src\Overhaul
 | `Services\Drivers` | Los drivers del equipo por pieza, los nuevos que hay para ellos y los del fabricante (HP Image Assistant, Dell Command \| Update y Lenovo System Update) |
 | `Services\Network` | Escáner de red: ping y ARP, nombres (NetBIOS, DNS y mDNS), fabricantes, servicios, aparatos recordados y Wake-on-LAN |
 | `Services\Serial` | Placas USB y monitor serie |
+| `Services\SelfUpdate` | Las actualizaciones de Overhaul: busca la última versión en GitHub, comprueba su firma y cambia el exe |
 | `Themes` | Estilos y logo |
 
 Los iconos de la interfaz son caracteres de la fuente Segoe Fluent Icons (por ejemplo, E80F es «Inicio»).
