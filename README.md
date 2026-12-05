@@ -48,6 +48,7 @@ Ese mismo USB sirve también para **instalar Windows o Linux**: Overhaul lo prep
 | 📦 | **Apps** | Marca las aplicaciones que quieres (Chrome, Discord, VLC, 7-Zip, LibreOffice, las de ArtCraft, la de los drivers de tu gráfica…) y se instalan solas. Recuerda tu selección para la próxima vez y no te deja reinstalar lo que ya tienes. |
 | 🔄 | **Actualizar** | Busca e instala las actualizaciones de **Windows Update**, también drivers y el antivirus, y te avisa cuando hay que reiniciar. Pone al día **todas tus aplicaciones** de una vez, sin ventanas, y las de la **Microsoft Store**, viendo el progreso de cada una. En **Drivers** ves el de cada pieza del equipo, las que no tienen driver y los nuevos que hay, y en los HP, Dell y Lenovo profesionales instalas los drivers, la BIOS y el firmware de su fabricante con su herramienta oficial. |
 | 📡 | **Red e IoT** | Encuentra en unos segundos **todos los aparatos de tu red** con su nombre, su fabricante y sus servicios (web, MQTT, escritorio remoto, cámaras…), con un botón para abrir su web. Te avisa de los **aparatos nuevos**, **enciende tus PC a distancia** y tiene un **monitor serie** para tus placas ESP32 y Arduino. |
+| 📚 | **Ebook** | Detecta tu lector (**Kindle**, también los de 2024 en adelante, **Kobo**, **PocketBook** o **Tolino**) y te enseña **sus libros con portada**, para buscarlos, ordenarlos y borrarlos. **Arrastra tus libros** (EPUB, Word, PDF, AZW3, MOBI, FB2, TXT o HTML) y se convierten **sin Calibre** al formato que mejor lee tu lector, con su índice y su portada, eligiendo el formato con un consejo de cuál te conviene. Arregla las portadas que el Kindle enseña en gris. Una barra te dice **cuánto espacio le queda** y con «Ver qué ocupa más» borras lo que sobra. En los Kindle, reconoce el modelo y **lo actualiza** con la versión oficial de Amazon. Sin lector, guarda los libros convertidos en una carpeta. |
 | 💾 | **Preparar USB** | Muestra los USB conectados y si tienen Ventoy y qué versión. Con un botón prepara un USB: instala o actualiza Ventoy, crea las carpetas para las ISOs y copia Overhaul. También el USB desde el que se ejecuta: Overhaul se abre un momento desde el equipo y vuelve al USB con todos sus datos. Al instalar Ventoy de cero puede guardar antes lo que había en el USB y devolverlo después. Si un USB tiene un Ventoy antiguo, lo actualiza con un clic sin borrar nada. Descarga las ISO de Windows y Linux en cualquier USB sin formatearlo. Expulsa los USB con seguridad y, el suyo, cerrándose antes y avisando de cuándo se puede retirar. |
 | 🖥️ | **Inicio** | Ficha rápida de tu ordenador: modelo, número de serie, Windows, procesador, memoria, gráfica y discos. |
 | 🟢 | **Indicador de red** | Un LED en la barra inferior te dice si hay internet (🟢), si hay red pero no internet (🟡, también cuando una Wi-Fi pide iniciar sesión) o si no hay red (🔴), y si vas por cable o por Wi-Fi. Sin internet, lo que descarga algo se desactiva y la sección te explica por qué. |
@@ -82,7 +83,7 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 | 📡 | Red e IoT | Encontrar los aparatos de tu red (sensores, cámaras, placas ESP32…) y hablar con tus placas por USB, sin instalar nada | 0.4 | ✅ |
 | 🗄️ | Copia de seguridad | Guardar tus cosas antes de formatear y recuperarlas después | 0.5 | ⏳ |
 | 🧹 | Mantenimiento | Limpiar, reparar y acelerar Windows | 0.6 | ⏳ |
-| 📚 | Libros electrónicos | Convertir libros y pasarlos a tu lector o a tu Kindle | 0.7 | ⏳ |
+| 📚 | Libros electrónicos | Ver los libros de tu Kindle, Kobo o PocketBook y añadir nuevos, convertidos para que se lean bien y con su portada | 0.7 | 🧪 |
 | ⚙️ | Ajustes | Preferencias de Overhaul: siempre visible, transparencia y tema | 1.0 | ✅ |
 | 🪄 | Modo automático | Un solo botón que deja el equipo listo después de formatear | 1.0 | ⏳ |
 
@@ -190,9 +191,21 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 
 ### 📚 Libros electrónicos · versión 0.7
 
-- [ ] Convertir libros entre formatos (EPUB, MOBI, PDF…) con Calibre, sin instalarlo
-- [ ] Copiar libros al lector conectado por USB
-- [ ] Enviar libros a tu Kindle por correo
+- [x] Detectar el lector conectado: Kindle (los antiguos, como unidad USB, y los de 2024 en adelante, por MTP), Kobo, PocketBook, Tolino y otros
+- [x] Ver sus libros con portada, buscarlos, ordenarlos (título, autor, recientes, tamaño) y borrarlos junto con sus notas y subrayados
+- [x] Añadir libros arrastrándolos o eligiéndolos: EPUB, Word (DOCX), PDF, AZW3, MOBI, FB2, TXT y HTML
+- [x] Conversor propio, sin Calibre: AZW3 para Kindle, KEPUB para Kobo y EPUB para los demás, con índice, notas, imágenes y portada (si el libro no trae, se le crea una con el título y el autor)
+- [x] Elegir el formato con un consejo de cuál va mejor en cada lector, y cambiar el título y el autor antes de copiarlo
+- [x] Arreglar las portadas que el Kindle enseña en gris en la biblioteca
+- [x] Sin lector conectado, guardar los libros convertidos en una carpeta del equipo
+- [x] Expulsar el lector con seguridad
+- [x] Una barra con el espacio que le queda al lector (libros, sistema y libre)
+- [x] Ver qué ocupa más (libros con sus notas, diccionarios, audiolibros, notas de libros que ya no están, capturas, actualizaciones ya instaladas) y borrarlo para hacer sitio
+- [x] Actualizar el Kindle: reconoce el modelo por su número de serie (los más nuevos se eligen una vez de una lista), pregunta a Amazon por su última versión, la descarga y la copia al Kindle; luego se instala desde el propio Kindle con los pasos que da Overhaul
+
+> 💡 Los Kindle de 2024 en adelante (Paperwhite de 12.ª generación, Colorsoft, Kindle 2024, Scribe actualizado) se conectan por MTP,
+> como un móvil, y por ahí no se le puede poner la portada a la biblioteca: para ellos se recomienda el AZW3 como «documento personal»,
+> que el Kindle enseña con la portada del propio libro. Los libros con DRM no se pueden convertir: solo se copian tal cual, si el lector los abre.
 
 ### ⚙️ Ajustes · versión 1.0
 

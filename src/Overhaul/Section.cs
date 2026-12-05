@@ -31,6 +31,10 @@ public sealed record UpdateSection(string Title, string Description, string Glyp
 public sealed record NetworkSection(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
     : Section(Title, Description, Glyph, Features);
 
+/// <summary>La sección Ebook (tiene su propia vista: lector conectado, su biblioteca y añadir libros).</summary>
+public sealed record EbookSection(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
+    : Section(Title, Description, Glyph, Features);
+
 /// <summary>La página de ajustes (tiene su propia vista).</summary>
 public sealed record SettingsSection(string Title, string Description, string Glyph)
     : Section(Title, Description, Glyph, []);
@@ -83,10 +87,11 @@ public static class Sections
             "Encuentra los aparatos de tu red (ordenadores, móviles, cámaras, placas ESP32…) y habla con las placas conectadas por USB.",
             "",
             ["Escáner de red", "Nombre y fabricante de cada aparato", "Servicios y acceso a su web", "Placas USB y monitor serie"]),
-        new("Ebook",
-            "Libros electrónicos con Calibre y lectores por USB.",
+        new EbookSection("Ebook",
+            "Tu lector de libros: ve sus libros con portada y añade nuevos, convertidos al formato que mejor lee (Kindle, Kobo, PocketBook, Tolino…).",
             "",
-            ["Conversión de libros con Calibre", "Copia al lector conectado por USB", "Envío a Kindle por email"]),
+            ["Detecta Kindle (también los de 2024 en adelante), Kobo, PocketBook y Tolino", "Biblioteca del lector con portadas, búsqueda y borrado",
+             "Conversión de EPUB, Word, FB2, TXT y HTML a AZW3, EPUB y KEPUB", "Arreglo de las portadas que el Kindle no enseña"]),
     ];
 
     public static SettingsSection Settings { get; } = new(

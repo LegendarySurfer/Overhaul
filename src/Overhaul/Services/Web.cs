@@ -53,6 +53,15 @@ public static class Web
         return response.Headers.Location is { } location ? new Uri(new Uri(url), location) : null;
     }
 
+    /// <summary>Lo que ocupa un archivo en la web, sin descargarlo (null si el servidor no lo dice).</summary>
+    public static async Task<long?> GetSizeAsync(string url, CancellationToken token)
+    {
+        using var timeout = WithTimeout(token, 20);
+        using var request = new HttpRequestMessage(HttpMethod.Head, url);
+        using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+        return response.IsSuccessStatusCode ? response.Content.Headers.ContentLength : null;
+    }
+
     /// <summary>Si una descarga pasa este tiempo sin recibir nada, se da por cortada (si no, esperaría para siempre).</summary>
     private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(60);
 

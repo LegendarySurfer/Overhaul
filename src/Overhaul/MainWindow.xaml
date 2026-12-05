@@ -33,6 +33,9 @@
         <DataTemplate DataType="{x:Type local:NetworkSection}">
             <views:NetworkView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type local:EbookSection}">
+            <views:EbookView />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type local:Section}">
             <views:ComingSoonView />
         </DataTemplate>
