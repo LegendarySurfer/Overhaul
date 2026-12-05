@@ -17,6 +17,8 @@
 
   <ItemGroup>
     <Resource Include="Assets\Overhaul.ico" />
+    <!-- Además de compilarse, va dentro del .exe para el script que expulsa el USB de Overhaul (ver UsbEject). -->
+    <EmbeddedResource Include="Services\Usb\DeviceEject.cs" LogicalName="DeviceEject.cs" />
   </ItemGroup>
 
   <!-- Publicación para el USB: un único .exe que lleva dentro .NET y funciona en cualquier Windows 10/11 x64 o ARM64. -->

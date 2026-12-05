@@ -45,6 +45,7 @@ public partial class HomeView : UserControl
 
     private void OpenFolder_Click(object sender, RoutedEventArgs e)
     {
+        WindowPin.LetOthersInFront();
         Process.Start(new ProcessStartInfo(AppContext.BaseDirectory) { UseShellExecute = true });
     }
 

@@ -134,6 +134,7 @@ public sealed class NetworkStatus : INotifyPropertyChanged
     {
         try
         {
+            WindowPin.LetOthersInFront();
             if (NeedsSignIn) Explorer.OpenUrl("http://www.msftconnecttest.com/redirect");
             else Process.Start(new ProcessStartInfo("ms-settings:network-status") { UseShellExecute = true })?.Dispose();
         }

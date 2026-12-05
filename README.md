@@ -48,9 +48,10 @@ Ese mismo USB sirve también para **instalar Windows o Linux**: Overhaul lo prep
 | 📦 | **Apps** | Marca las aplicaciones que quieres (Chrome, Discord, VLC, 7-Zip, LibreOffice, las de ArtCraft, la de los drivers de tu gráfica…) y se instalan solas. Recuerda tu selección para la próxima vez y no te deja reinstalar lo que ya tienes. |
 | 🔄 | **Actualizar** | Busca e instala las actualizaciones de **Windows Update**, también drivers y el antivirus, y te avisa cuando hay que reiniciar. Pone al día **todas tus aplicaciones** de una vez, sin ventanas, y las de la **Microsoft Store**, viendo el progreso de cada una. En **Drivers** ves el de cada pieza del equipo, las que no tienen driver y los nuevos que hay. |
 | 📡 | **Red e IoT** | Encuentra en unos segundos **todos los aparatos de tu red** con su nombre, su fabricante y sus servicios (web, MQTT, escritorio remoto, cámaras…), con un botón para abrir su web. Te avisa de los **aparatos nuevos**, **enciende tus PC a distancia** y tiene un **monitor serie** para tus placas ESP32 y Arduino. |
-| 💾 | **Preparar USB** *(a medias)* | Muestra los USB conectados y si tienen Ventoy y qué versión. Con un botón prepara un USB: instala o actualiza Ventoy, crea las carpetas para las ISOs y copia Overhaul. También el USB desde el que se ejecuta: Overhaul se abre un momento desde el equipo y vuelve al USB con todos sus datos. Al instalar Ventoy de cero puede guardar antes lo que había en el USB y devolverlo después. Si un USB tiene un Ventoy antiguo, lo actualiza con un clic sin borrar nada. Descarga las ISO de Windows y Linux en cualquier USB sin formatearlo. |
+| 💾 | **Preparar USB** *(a medias)* | Muestra los USB conectados y si tienen Ventoy y qué versión. Con un botón prepara un USB: instala o actualiza Ventoy, crea las carpetas para las ISOs y copia Overhaul. También el USB desde el que se ejecuta: Overhaul se abre un momento desde el equipo y vuelve al USB con todos sus datos. Al instalar Ventoy de cero puede guardar antes lo que había en el USB y devolverlo después. Si un USB tiene un Ventoy antiguo, lo actualiza con un clic sin borrar nada. Descarga las ISO de Windows y Linux en cualquier USB sin formatearlo. Expulsa los USB con seguridad y, el suyo, cerrándose antes y avisando de cuándo se puede retirar. |
 | 🖥️ | **Inicio** | Ficha rápida de tu ordenador: modelo, número de serie, Windows, procesador, memoria, gráfica y discos. |
 | 🟢 | **Indicador de red** | Un LED en la barra inferior te dice si hay internet (🟢), si hay red pero no internet (🟡, también cuando una Wi-Fi pide iniciar sesión) o si no hay red (🔴), y si vas por cable o por Wi-Fi. Sin internet, lo que descarga algo se desactiva y la sección te explica por qué. |
+| ⚙️ | **Ajustes** | **Siempre visible**: Overhaul queda por encima de las demás ventanas para seguir una tarea mientras haces otra cosa (también con la chincheta 📌 de la barra inferior), y los programas que abre salen delante igualmente. Opcionalmente, **transparente mientras usas otra ventana** *(experimental)*. **Tema claro, oscuro o el de Windows**. Se guardan en el USB. |
 
 ## 🚀 Cómo se usa
 
@@ -75,14 +76,14 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 | 🩺 | Estado del equipo | Revisión completa con semáforo e historial entre formateos | 0.1 | ✅ |
 | 📦 | Apps | Instalar tus aplicaciones favoritas marcando casillas | 0.3 | ✅ |
 | 🔌 | Electrónica e IoT | Apps para programar placas y encontrar y vigilar los aparatos de tu red | 0.3 | ✅ |
-| 💾 | Preparar USB | Dejar el USB listo para instalar Windows o Linux | 0.2 | 🔨 |
+| 💾 | Preparar USB | Dejar el USB listo para instalar Windows o Linux | 0.2 | ✅ |
 | 🖥️ | Ficha del equipo | Informe completo del ordenador, listo para guardar o imprimir | 0.3 | ✅ |
 | 🔄 | Actualizar | Poner al día Windows y todas las aplicaciones | 0.4 | ✅ |
 | 📡 | Red e IoT | Encontrar los aparatos de tu red (sensores, cámaras, placas ESP32…) y hablar con tus placas por USB, sin instalar nada | 0.4 | ✅ |
 | 🗄️ | Copia de seguridad | Guardar tus cosas antes de formatear y recuperarlas después | 0.5 | ⏳ |
 | 🧹 | Mantenimiento | Limpiar, reparar y acelerar Windows | 0.6 | ⏳ |
 | 📚 | Libros electrónicos | Convertir libros y pasarlos a tu lector o a tu Kindle | 0.7 | ⏳ |
-| ⚙️ | Ajustes | Preferencias de Overhaul | 1.0 | ⏳ |
+| ⚙️ | Ajustes | Preferencias de Overhaul: siempre visible, transparencia y tema | 1.0 | ✅ |
 | 🪄 | Modo automático | Un solo botón que deja el equipo listo después de formatear | 1.0 | ⏳ |
 
 ### 💾 Preparar USB · versión 0.2
@@ -102,6 +103,8 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 - [x] Descargar ISOs sin formatear el USB, también en el USB desde el que se ejecuta Overhaul
 - [x] Si una descarga se corta, se reintenta sola; si se cancela, la próxima vez continúa donde se quedó
 - [x] Que el USB con Ventoy se vea como una sola unidad: Overhaul oculta la partición de arranque `VTOYEFI` en cada equipo donde se abre (con Ventoy en GPT no sale en ninguno)
+- [x] Expulsar un USB con seguridad desde su tarjeta, como «Quitar hardware de forma segura» de Windows: si algo lo está usando, el registro dice qué
+- [x] Cerrar Overhaul y expulsar el USB desde el que se ejecuta, con un botón en la barra inferior (y en su tarjeta): en cuanto Overhaul se cierra, se expulsa y aparece un aviso para retirarlo
 
 ### 🖥️ Ficha del equipo · versión 0.3
 
@@ -189,10 +192,16 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 - [ ] Copiar libros al lector conectado por USB
 - [ ] Enviar libros a tu Kindle por correo
 
+### ⚙️ Ajustes · versión 1.0
+
+- [x] Siempre visible: Overhaul queda por encima de las demás ventanas (también con la chincheta de la barra inferior). Los programas que abre (instaladores, el Administrador de dispositivos, el navegador…) salen delante igualmente, y Overhaul vuelve a quedar encima al volver a él
+- [x] Experimental: con «Siempre visible», transparente (al 70 %) mientras usas otra ventana; se ve entero al volver a él o al pasar el ratón por encima
+- [x] Tema claro, oscuro o el de Windows, que cambia al momento
+- [x] Se guardan en el USB, en `config\ajustes.json`
+
 ### 🪄 Modo automático y versión 1.0
 
 - [ ] Un asistente que, tras formatear, actualiza Windows, instala tus apps y restaura tu copia de seguridad, en orden y sin vigilarlo
-- [ ] Ajustes de Overhaul
 - [ ] Versiones listas para descargar desde GitHub, sin tener que generarlas
 - [ ] Repaso final de diseño, textos y ayuda
 
@@ -249,7 +258,7 @@ esa etiqueta desaparecerá sola.
 <details>
 <summary><b>¿Dónde están los registros y las revisiones?</b></summary>
 
-En el USB, junto a `Overhaul.exe`: los registros en `logs`, las revisiones y las fichas del equipo en `informes`, tu selección de
+En el USB, junto a `Overhaul.exe`: los registros en `logs`, las revisiones y las fichas del equipo en `informes`, tus ajustes, tu selección de
 apps y los nombres que pones a los aparatos de tu red en `config`, y las descargas en `tools`. El botón <i>Abrir carpeta de logs</i>
 te lleva directamente.
 </details>
@@ -261,7 +270,8 @@ te lleva directamente.
 <details>
 <summary>Compilar, probar y publicar</summary>
 
-Overhaul está hecho en **C# con WPF sobre .NET 10** y el tema Fluent de Windows (sigue el modo claro u oscuro del sistema).
+Overhaul está hecho en **C# con WPF sobre .NET 10** y el tema Fluent de Windows (claro, oscuro o el del sistema, según
+*Ajustes*).
 
 **Requisitos:** SDK de .NET 10 (`winget install Microsoft.DotNet.SDK.10`) y, opcionalmente, Visual Studio 2026 o
 VS Code con C# Dev Kit.
@@ -283,6 +293,9 @@ $env:OVERHAUL_SIN_ADMIN = '1'; $env:OVERHAUL_SIMULAR_VENTOY = '1.0.99'; dotnet r
 # «Preparar este USB» en el USB de Overhaul, que pasa por la copia temporal C:\Overhaul-temporal)
 $env:OVERHAUL_SIMULAR_USB_PROPIO = 'Kingston'; dotnet run --project src\Overhaul
 
+# Solo en Debug: «Expulsar» y «Cerrar y expulsar» buscan el USB pero no lo expulsan (para probarlos sin volver a enchufarlo)
+$env:OVERHAUL_EXPULSAR_EN_SECO = '1'; dotnet run --project src\Overhaul
+
 # Generar el exe portable (un único archivo de unos 60 MB que lleva .NET dentro)
 .\Publicar.ps1            # deja publish\Overhaul.exe
 .\Publicar.ps1 -Unidad E  # además lo copia a E:\Overhaul\Overhaul.exe
@@ -297,7 +310,7 @@ $env:OVERHAUL_SIMULAR_USB_PROPIO = 'Kingston'; dotnet run --project src\Overhaul
 | `Services\Health` | Las comprobaciones de *Estado del equipo* |
 | `Services\Sheet` | La ficha del equipo, la licencia de Windows y el informe en HTML |
 | `Services\Apps` | Catálogo, logos e instalación de apps |
-| `Services\Usb` | Discos USB y descarga de Ventoy |
+| `Services\Usb` | Discos USB, Ventoy, descarga de ISOs y expulsión segura |
 | `Services\Drivers` | Los drivers del equipo por pieza y los nuevos que hay para ellos |
 | `Services\Network` | Escáner de red: ping y ARP, nombres (NetBIOS, DNS y mDNS), fabricantes, servicios, aparatos recordados y Wake-on-LAN |
 | `Services\Serial` | Placas USB y monitor serie |
@@ -335,13 +348,21 @@ Las tres apps seguirían en Apps, para quien quiera la herramienta completa.
 
 En ajuste: 
 - Mantener ventana siempre visible (Always on Top): Muy útil para que el lanzador no se pierda detrás de otras ventanas mientras diagnosticas un PC.
+  - ✅ Hecho: «Siempre visible» en Ajustes y en la chincheta de la barra inferior. Los programas que abre Overhaul salen delante igualmente.
 - Detección automática de arquitectura (32/64 bits): Si guardas ambas versiones de una herramienta (ej. app32.exe y app64.exe), que el lanzador abra automáticamente la que corresponda al Windows donde estés.
+  - ❌ Descartado: Overhaul solo se abre en Windows de 64 bits, así que nunca habría que elegir la versión de 32.
 - Detección de versión de Windows (Win 7 / 10 / 11 / Server): Permite ocultar automáticamente herramientas que no son compatibles con el sistema operativo anfitrión o lanzar una versión antigua de la utilidad si estás reparando un equipo viejo.
+  - ❌ Descartado: Overhaul necesita Windows 10 (1809 o posterior) u 11 (lo exige .NET 10), así que no llega a abrirse en Windows 7 ni en versiones viejas.
 - Experimental: Acoplamiento magnético a los bordes (Edge Docking): Permite pegar la ventana del lanzador al borde derecho o izquierdo de la pantalla (como una barra lateral) y que se oculte automáticamente hasta que pases el ratón por encima.
+  - ❌ Descartado por ahora: la ventana es ancha y tiene menú lateral, no cabe como barra estrecha. «Siempre visible» con transparencia cubre la idea de tenerla a mano.
 - Experimental: Transparencia al perder el foco (Ghost Mode): Cuando Always on Top está activo, si haces clic fuera del lanzador para trabajar en otra ventana, tu app se vuelve semitransparente (por ejemplo, al 40 % de opacidad) para que puedas ver lo que hay debajo sin cerrarla.
+  - ✅ Hecho (experimental): al 70 % de opacidad, para que el progreso se siga leyendo. Se ve entera al volver a ella o al pasar el ratón por encima.
 - Cerrar procesos hijos al salir (Kill Switch): Un botón o ajuste de seguridad que, al cerrar el lanzador o expulsar el USB, cierra automáticamente todas las herramientas que abriste desde él para que Windows no te dé el clásico error de "No se puede expulsar el dispositivo porque está en uso".
+  - ❌ Descartado: cerrar de golpe un instalador o Ventoy a medias puede dejar un programa o el USB estropeados. En su lugar, si algo sigue usando el USB al expulsarlo, Windows dice qué es para cerrarlo a mano.
 - Expulsión segura integrada (Safe Eject): Un ajuste para añadir un botón directo de "Expulsar USB" en la interfaz que cierra tus herramientas y desmonta el pendrive de forma segura con un solo clic.
+  - ✅ Hecho: «Expulsar» en cada USB de Preparar USB y «Cerrar y expulsar» en la barra inferior para el USB de Overhaul (se cierra, lo expulsa y avisa cuando se puede retirar).
 - Aplicacion futura para Linux u otros entornos de red.
+  - ⏳ Sería otro proyecto: WPF solo funciona en Windows.
 
 
 Poder hacer un dualboot automatico.

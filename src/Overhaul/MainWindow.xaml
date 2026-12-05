@@ -4,6 +4,7 @@
         xmlns:local="clr-namespace:Overhaul"
         xmlns:views="clr-namespace:Overhaul.Views"
         xmlns:services="clr-namespace:Overhaul.Services"
+        xmlns:usb="clr-namespace:Overhaul.Services.Usb"
         Style="{StaticResource {x:Type Window}}"
         Title="Overhaul" Icon="/Assets/Overhaul.ico"
         Width="1180" Height="760" MinWidth="920" MinHeight="600"
@@ -264,6 +265,37 @@
                                 </Ellipse>
                                 <TextBlock Style="{StaticResource IconText}" Text="{Binding Glyph}" FontSize="14" Margin="10,0,0,0" />
                                 <TextBlock Text="{Binding Text}" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Siempre visible (también en Ajustes): la chincheta se rellena cuando está activado -->
+                        <ToggleButton x:Name="PinToggle" DockPanel.Dock="Right" Margin="0,0,8,0"
+                                      AutomationProperties.Name="Siempre visible"
+                                      IsChecked="{Binding AlwaysOnTop, Source={x:Static services:Preferences.Current}}"
+                                      ToolTip="Siempre visible: Overhaul queda por encima de las demás ventanas">
+                            <TextBlock FontSize="14">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource IconText}">
+                                        <Setter Property="Text" Value="&#xE718;" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsChecked, ElementName=PinToggle}" Value="True">
+                                                <Setter Property="Text" Value="&#xE842;" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </ToggleButton>
+
+                        <!-- Solo si Overhaul se ejecuta desde un USB: se cierra y lo expulsa -->
+                        <Button DockPanel.Dock="Right" Margin="0,0,8,0" Click="CloseAndEject_Click"
+                                AutomationProperties.AutomationId="CloseAndEject"
+                                ToolTip="Cierra Overhaul y expulsa el USB desde el que se ejecuta; aparece un aviso cuando ya se puede retirar"
+                                Visibility="{Binding RunsFromUsb, Source={x:Static usb:UsbState.Current}, Converter={StaticResource BoolToVisibility}}"
+                                IsEnabled="{Binding IsIdle}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xECF3;" FontSize="14" />
+                                <TextBlock Text="Cerrar y expulsar" Margin="8,0,0,0" />
                             </StackPanel>
                         </Button>
                         <Button DockPanel.Dock="Right" Content="Cancelar" Margin="0,0,8,0" Click="CancelTask_Click"

@@ -22,7 +22,8 @@ public sealed record UsbDisk(
     bool IsReadOnly,
     IReadOnlyList<UsbPartition> Partitions,
     VentoyStatus Ventoy,
-    bool HostsOverhaul);
+    bool HostsOverhaul,
+    string DevicePath = ""); // Ruta de interfaz del disco (el Path de MSFT_Disk), para expulsarlo.
 
 /// <summary>
 /// Discos USB conectados. Solo discos con bus USB: nunca aparecen discos internos ni el del sistema.
@@ -40,7 +41,7 @@ public static partial class UsbDisks
         var partitions = Wmi.Query("SELECT DiskNumber, PartitionNumber, Offset, Size, DriveLetter, AccessPaths FROM MSFT_Partition", StorageScope);
 
         var disks = new List<UsbDisk>();
-        foreach (var disk in Wmi.Query("SELECT Number, FriendlyName, SerialNumber, Size, PartitionStyle, IsBoot, IsSystem, IsReadOnly " +
+        foreach (var disk in Wmi.Query("SELECT Number, FriendlyName, SerialNumber, Size, PartitionStyle, IsBoot, IsSystem, IsReadOnly, Path " +
                                        "FROM MSFT_Disk WHERE BusType = 7", StorageScope))
         {
             // Un Windows arrancado desde USB (Windows To Go) también es USB: nunca se ofrece.
@@ -62,7 +63,8 @@ public static partial class UsbDisks
                 IsReadOnly: disk.Value("IsReadOnly") is true,
                 Partitions: parts,
                 Ventoy: DetectVentoy(number, parts),
-                HostsOverhaul: (overhaulLetter is { } letter && parts.Any(p => p.Letter == letter)) || SimulatedHost(disk.Text("FriendlyName"))));
+                HostsOverhaul: (overhaulLetter is { } letter && parts.Any(p => p.Letter == letter)) || SimulatedHost(disk.Text("FriendlyName")),
+                DevicePath: disk.Text("Path")));
         }
         return disks.OrderBy(d => d.Number).ToList();
     }

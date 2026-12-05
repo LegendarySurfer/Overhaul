@@ -466,6 +466,7 @@ public static partial class AppInstaller
     {
         context.Report($"{app.Name}: sigue los pasos de su instalador", null);
         Log.Info($"Se abre el instalador de {app.Name} {version}: detecta la gráfica y el procesador; sigue sus pasos en su ventana.");
+        WindowPin.LetOthersInFront();
         using var process = Process.Start(new ProcessStartInfo(file) { UseShellExecute = true })
                             ?? throw new InvalidOperationException("No se ha podido abrir el instalador.");
         try
@@ -587,6 +588,7 @@ public static partial class AppInstaller
 
             context.Report("Ninite está trabajando: sigue su ventana y ciérrala cuando termine", null);
             Log.Info("Se abre Ninite. Cuando termine, cierra su ventana para que Overhaul compruebe el resultado.");
+            WindowPin.LetOthersInFront();
             using var process = Process.Start(new ProcessStartInfo(installer) { UseShellExecute = true })
                                 ?? throw new InvalidOperationException("No se ha podido abrir Ninite.");
             try

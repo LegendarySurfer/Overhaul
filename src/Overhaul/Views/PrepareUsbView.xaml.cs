@@ -97,6 +97,13 @@ public partial class PrepareUsbView : UserControl
         if (answer == MessageBoxResult.Yes) await UsbState.Current.UpdateVentoyAsync(disk.Disk);
     }
 
+    private async void Eject_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not UsbDiskView disk) return;
+        if (disk.HostsOverhaul) ((MainWindow)Window.GetWindow(this)!).CloseAndEjectUsb();
+        else await UsbState.Current.EjectAsync(disk.Disk);
+    }
+
     private void CloseForm_Click(object sender, RoutedEventArgs e) => UsbState.Current.CloseForm();
 
     private async void Prepare_Click(object sender, RoutedEventArgs e)

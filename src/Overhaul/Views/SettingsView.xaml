@@ -3,7 +3,64 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:services="clr-namespace:Overhaul.Services">
     <StackPanel>
-        <Border Style="{StaticResource Card}">
+        <!-- Preferencias: se guardan en config\ajustes.json (ver Preferences) -->
+        <Border Style="{StaticResource Card}" DataContext="{x:Static services:Preferences.Current}">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE713;" FontSize="20"
+                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    <TextBlock Text="Preferencias" Style="{StaticResource SubtitleTextBlockStyle}" Margin="12,0,0,0" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
+                           Text="Se guardan junto a Overhaul (en config\ajustes.json), así que viajan con el USB." />
+
+                <DockPanel Style="{StaticResource SettingRow}">
+                    <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Center" Margin="24,0,0,0"
+                              IsChecked="{Binding AlwaysOnTop}" AutomationProperties.Name="Siempre visible" />
+                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE718;" Margin="0,2,16,0" VerticalAlignment="Top" />
+                    <StackPanel>
+                        <TextBlock Text="Siempre visible" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,2,0,0"
+                                   Text="Overhaul queda por encima de las demás ventanas, para ver cómo va una tarea mientras haces otra cosa. Los programas que abre Overhaul (instaladores, el Administrador de dispositivos, el navegador…) salen delante igualmente. También se activa con la chincheta de la barra de abajo." />
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- Depende de «Siempre visible»: sin estar encima, no hace falta ver a través -->
+                <DockPanel Style="{StaticResource SettingRow}" Margin="32,12,0,0" IsEnabled="{Binding AlwaysOnTop}">
+                    <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Center" Margin="24,0,0,0"
+                              IsChecked="{Binding FadeWhenInactive}" AutomationProperties.Name="Transparente mientras usas otra ventana" />
+                    <StackPanel>
+                        <WrapPanel>
+                            <TextBlock Text="Transparente mientras usas otra ventana" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <Border Style="{StaticResource Chip}" Margin="0" Padding="8,1"
+                                    Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                                    TextElement.Foreground="{DynamicResource SystemFillColorCautionBrush}">
+                                <TextBlock Style="{StaticResource ChipText}" Text="Experimental" />
+                            </Border>
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,2,0,0"
+                                   Text="Con «Siempre visible», Overhaul se vuelve semitransparente cuando usas otra ventana, para ver lo que hay detrás. Al volver a él o pasar el ratón por encima, se ve entero." />
+                    </StackPanel>
+                </DockPanel>
+
+                <DockPanel Style="{StaticResource SettingRow}">
+                    <ComboBox x:Name="ThemeBox" DockPanel.Dock="Right" Width="180" VerticalAlignment="Center" Margin="24,0,0,0"
+                              AutomationProperties.Name="Tema" SelectionChanged="ThemeBox_SelectionChanged">
+                        <ComboBoxItem Content="Como Windows" />
+                        <ComboBoxItem Content="Claro" />
+                        <ComboBoxItem Content="Oscuro" />
+                    </ComboBox>
+                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE790;" Margin="0,2,16,0" VerticalAlignment="Top" />
+                    <StackPanel>
+                        <TextBlock Text="Tema" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,2,0,0"
+                                   Text="Claro u oscuro. «Como Windows» sigue el modo de color de Windows y cambia con él." />
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}" Margin="0,16,0,0">
             <StackPanel>
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Style="{StaticResource IconText}" Text="&#xEBE8;" FontSize="20"
@@ -19,17 +76,6 @@
                             IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
                     <Button Content="Abrir carpeta de logs" Click="OpenLogs_Click" />
                 </WrapPanel>
-            </StackPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}" Margin="0,16,0,0">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Style="{StaticResource IconText}" Text="&#xE713;" FontSize="20"
-                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                <StackPanel Margin="12,0,0,0">
-                    <TextBlock Text="Preferencias" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock Text="Próximamente." Style="{StaticResource SecondaryText}" Margin="0,4,0,0" />
-                </StackPanel>
             </StackPanel>
         </Border>
     </StackPanel>

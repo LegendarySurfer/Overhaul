@@ -26,6 +26,7 @@ public partial class DriversView : UserControl
     {
         try
         {
+            WindowPin.LetOthersInFront();
             Process.Start(new ProcessStartInfo("devmgmt.msc") { UseShellExecute = true })?.Dispose();
         }
         catch (Exception ex)

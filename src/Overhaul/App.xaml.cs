@@ -60,6 +60,12 @@ public partial class App : Application
         UsbBackup.WarnLeftovers();
         _ = StartSessionLogAsync();
 
+        ApplyTheme();
+        Preferences.Current.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(Preferences.Theme)) ApplyTheme();
+        };
+
         var window = new global::Overhaul.MainWindow();
         MainWindow = window;
         window.Show();
@@ -76,6 +82,22 @@ public partial class App : Application
             _singleInstance.Dispose();
         }
         base.OnExit(e);
+    }
+
+    /// <summary>
+    /// Tema claro u oscuro, o el de Windows (y cambia con él). ThemeMode cambia el diccionario Fluent de App.xaml por el
+    /// del tema elegido; todos los colores de Overhaul salen de ahí (DynamicResource), así que la ventana cambia al momento.
+    /// </summary>
+    private void ApplyTheme()
+    {
+#pragma warning disable WPF0001 // ThemeMode todavía es experimental en WPF.
+        ThemeMode = Preferences.Current.Theme switch
+        {
+            AppTheme.Light => ThemeMode.Light,
+            AppTheme.Dark => ThemeMode.Dark,
+            _ => ThemeMode.System,
+        };
+#pragma warning restore WPF0001
     }
 
     /// <summary>Crea el log de la sesión (su nombre lleva el ID del equipo) y anota los datos del equipo.</summary>

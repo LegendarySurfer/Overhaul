@@ -49,13 +49,33 @@ public partial class MainWindow : Window
         };
         NetworkStatus.Current.Start(Dispatcher);
 
+        WindowPin.Attach(this);
+
         HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WindowMessage);
         _usbArrived.Tick += async (_, _) =>
         {
             _usbArrived.Stop();
             await VentoyEfi.HideAsync();
         };
-        _ = VentoyEfi.HideAsync();
+        // La primera búsqueda de USB también oculta su VTOYEFI y dice si Overhaul se ejecuta desde uno (para «Cerrar y expulsar»).
+        _ = UsbState.Current.RefreshDisksAsync();
+    }
+
+    // ---- Cerrar y expulsar el USB de Overhaul ----
+
+    private void CloseAndEject_Click(object sender, RoutedEventArgs e) => CloseAndEjectUsb();
+
+    /// <summary>Cierra Overhaul y, una vez cerrado, expulsa el USB desde el que se ejecutaba (ver UsbEject).</summary>
+    public void CloseAndEjectUsb()
+    {
+        if (UsbState.Current.HostDisk is not { } disk || TaskManager.Current.IsBusy) return;
+        var letter = disk.Partitions.FirstOrDefault(p => p.Letter is not null)?.Letter is { } l ? $" ({l}:)" : "";
+        var answer = MessageBox.Show(this,
+            $"Overhaul se cerrará y después se expulsará {disk.Name}{letter}. Cuando se pueda retirar, aparecerá un aviso.\n\n" +
+            "Antes, cierra lo que tengas abierto del USB (carpetas, documentos, programas…): si algo lo está usando, Windows no " +
+            "deja expulsarlo.\n\n¿Cerrar Overhaul y expulsar el USB?",
+            "Cerrar y expulsar", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);
+        if (answer == MessageBoxResult.Yes && UsbState.Current.CloseAndEject()) Application.Current.Shutdown();
     }
 
     private IntPtr WindowMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)

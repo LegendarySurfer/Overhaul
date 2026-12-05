@@ -33,6 +33,7 @@ public partial class UpdateView : UserControl
     {
         try
         {
+            WindowPin.LetOthersInFront();
             Process.Start(new ProcessStartInfo("ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1") { UseShellExecute = true })?.Dispose();
         }
         catch (Exception ex)
@@ -67,6 +68,7 @@ public partial class UpdateView : UserControl
     {
         try
         {
+            WindowPin.LetOthersInFront();
             Process.Start(new ProcessStartInfo("ms-settings:windowsupdate") { UseShellExecute = true })?.Dispose();
         }
         catch (Exception ex)

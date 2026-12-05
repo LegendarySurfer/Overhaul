@@ -148,13 +148,20 @@
                                                     <TextBlock Text="Preparar este USB" Margin="8,0,0,0" />
                                                 </StackPanel>
                                             </Button>
-                                            <Button Click="OpenDownloads_Click"
+                                            <Button Click="OpenDownloads_Click" Margin="0,0,8,0"
                                                     ToolTip="Descarga las ISO de Windows o Linux en este USB sin formatearlo ni tocar nada de lo que tiene"
                                                     Visibility="{Binding CanDownloadIsos, Converter={StaticResource BoolToVisibility}}"
                                                     IsEnabled="{Binding IsIdleAndOnline, Source={x:Static services:TaskManager.Current}}">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Style="{StaticResource IconText}" Text="&#xE896;" FontSize="14" />
                                                     <TextBlock Text="Descargar ISOs" Margin="8,0,0,0" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Click="Eject_Click" ToolTip="{Binding EjectToolTip}"
+                                                    IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Style="{StaticResource IconText}" Text="&#xECF3;" FontSize="14" />
+                                                    <TextBlock Text="{Binding EjectText}" Margin="8,0,0,0" />
                                                 </StackPanel>
                                             </Button>
                                         </StackPanel>

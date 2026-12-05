@@ -26,6 +26,13 @@ public sealed record UsbDiskView(
     public bool HasPrepareNote => PrepareNote.Length > 0;
     public bool HasForm => Form is not null;
     public bool ShowPrepareButton => Form is null;
+
+    // El USB de Overhaul solo se puede expulsar cerrando Overhaul (ver UsbEject).
+    public string EjectText => HostsOverhaul ? "Cerrar y expulsar" : "Expulsar";
+
+    public string EjectToolTip => HostsOverhaul
+        ? "Cierra Overhaul y expulsa este USB; aparece un aviso cuando ya se puede retirar"
+        : "Expulsa el USB con seguridad, como «Quitar hardware de forma segura» de Windows";
 }
 
 /// <summary>Estado de la sección Preparar USB: discos USB conectados y versiones de Ventoy (publicada y descargada).</summary>
@@ -318,6 +325,24 @@ public sealed class UsbState : INotifyPropertyChanged
         await RefreshDisksAsync();
     }
 
+    // ---- Expulsar ----
+
+    /// <summary>El USB desde el que se ejecuta Overhaul, si es así (se mira al abrir Overhaul y en cada búsqueda).</summary>
+    public UsbDisk? HostDisk => _disks.FirstOrDefault(d => d.HostsOverhaul);
+
+    public bool RunsFromUsb => HostDisk is not null;
+
+    /// <summary>Expulsa un USB que no es el de Overhaul. Si Windows no deja (algo lo está usando), el registro dice qué.</summary>
+    public async Task EjectAsync(UsbDisk disk)
+    {
+        if (TaskManager.Current.IsBusy || disk.HostsOverhaul) return;
+        await TaskManager.Current.RunAsync($"Expulsar {disk.Name}", context => UsbEject.EjectAsync(disk, context), cancellable: false);
+        await RefreshDisksAsync();
+    }
+
+    /// <summary>Deja lista la expulsión del USB de Overhaul. Devuelve true si está lista: entonces hay que cerrar Overhaul.</summary>
+    public bool CloseAndEject() => HostDisk is { } disk && !TaskManager.Current.IsBusy && UsbEject.CloseAndEject(disk);
+
     private static bool SameDisk(UsbDisk a, UsbDisk b) =>
         a.Number == b.Number && a.Name == b.Name && a.Size == b.Size && a.SerialNumber == b.SerialNumber;
 
@@ -349,7 +374,7 @@ public sealed class UsbState : INotifyPropertyChanged
         Disks = _disks.Select(ToView).ToList();
         foreach (var name in new[] { nameof(Disks), nameof(IsScanning), nameof(ShowNoDisks), nameof(Latest), nameof(Local),
                      nameof(LatestText), nameof(LocalText), nameof(CanDownload), nameof(DownloadText), nameof(TemporaryCopyText),
-                     nameof(ReturnExe), nameof(CanReturnToUsb) })
+                     nameof(ReturnExe), nameof(CanReturnToUsb), nameof(HostDisk), nameof(RunsFromUsb) })
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }

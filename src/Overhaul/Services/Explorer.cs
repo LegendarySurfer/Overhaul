@@ -18,6 +18,7 @@ public static class Explorer
         }
         try
         {
+            WindowPin.LetOthersInFront();
             Process.Start(new ProcessStartInfo("explorer.exe", $"\"{uri.AbsoluteUri}\"") { UseShellExecute = false })?.Dispose();
         }
         catch (Exception ex)
@@ -31,6 +32,7 @@ public static class Explorer
     {
         try
         {
+            WindowPin.LetOthersInFront();
             Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = false })?.Dispose();
         }
         catch (Exception ex)
@@ -44,6 +46,7 @@ public static class Explorer
     {
         try
         {
+            WindowPin.LetOthersInFront();
             var startInfo = Log.FilePath is { } file && File.Exists(file)
                 ? new ProcessStartInfo("explorer.exe", $"/select,\"{file}\"")
                 : new ProcessStartInfo(AppPaths.Ensure(AppPaths.Logs)) { UseShellExecute = true };

@@ -174,6 +174,7 @@ internal static partial class StoreUpdates
     {
         try
         {
+            WindowPin.LetOthersInFront();
             Process.Start(new ProcessStartInfo(DownloadsPage) { UseShellExecute = true })?.Dispose();
         }
         catch (Exception ex)

@@ -32,6 +32,7 @@ public partial class EquipmentView : UserControl
     {
         try
         {
+            WindowPin.LetOthersInFront();
             Process.Start(new ProcessStartInfo("mdsched.exe") { UseShellExecute = true })?.Dispose();
             Log.Info("Abierto el Diagnóstico de memoria de Windows.");
         }
@@ -94,6 +95,7 @@ public partial class EquipmentView : UserControl
 
             ReportStatus.Text = $"Guardada en informes\\{sheet.MachineId}\\{Path.GetFileName(path)}";
             ReportStatus.Visibility = Visibility.Visible;
+            WindowPin.LetOthersInFront();
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
         }
         catch (Exception ex)
@@ -114,6 +116,7 @@ public partial class EquipmentView : UserControl
         {
             var machineId = (await MachineInfo.GetMachineIdAsync()).Id;
             var folder = AppPaths.Ensure(SheetReport.Folder(machineId));
+            WindowPin.LetOthersInFront();
             Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true })?.Dispose();
         }
         catch (Exception ex)
