@@ -451,10 +451,11 @@ public static partial class AppCatalog
     private static partial Regex CardName();
 
     // Gamas profesionales de Dell, las que admite Dell Command | Update. Desde 2025 se llaman «Dell Pro» y «Dell Pro Max».
+    // También las usa Drivers, para los drivers del fabricante.
     [GeneratedRegex(@"\b(?:Latitude|OptiPlex|Precision|Vostro|XPS|Rugged)\b|^(?:Dell )?Pro\b", RegexOptions.IgnoreCase)]
-    private static partial Regex DellBusiness();
+    internal static partial Regex DellBusiness();
 
     // Gamas Think que admite Lenovo System Update (los ThinkBook usan Lenovo Vantage).
     [GeneratedRegex(@"\bThink(?:Pad|Centre|Station)", RegexOptions.IgnoreCase)]
-    private static partial Regex LenovoThink();
+    internal static partial Regex LenovoThink();
 }

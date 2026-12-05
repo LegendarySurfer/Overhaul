@@ -88,6 +88,9 @@ internal sealed class WmiRow(Dictionary<string, object?> values)
 {
     public static WmiRow Empty { get; } = new([]);
 
+    /// <summary>Los nombres de sus propiedades, para las clases que no se sabe bien qué traen.</summary>
+    public IEnumerable<string> Names => values.Keys;
+
     public string Text(string name) =>
         values.TryGetValue(name, out var value) && value is not null ? value.ToString()!.Trim() : "";
 

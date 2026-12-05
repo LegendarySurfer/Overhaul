@@ -14,13 +14,18 @@ public partial class DriversView : UserControl
         InitializeComponent();
         IsVisibleChanged += async (_, e) =>
         {
-            if (e.NewValue is true) await DriversState.Current.LoadAsync();
+            if (e.NewValue is not true) return;
+            await Task.WhenAll(DriversState.Current.LoadAsync(), OemDriversState.Current.LoadAsync());
         };
     }
 
     private async void Search_Click(object sender, RoutedEventArgs e) => await DriversState.Current.SearchAsync();
 
     private async void Install_Click(object sender, RoutedEventArgs e) => await DriversState.Current.InstallAsync();
+
+    private async void OemSearch_Click(object sender, RoutedEventArgs e) => await OemDriversState.Current.SearchAsync();
+
+    private async void OemInstall_Click(object sender, RoutedEventArgs e) => await OemDriversState.Current.InstallAsync();
 
     private void OpenDeviceManager_Click(object sender, RoutedEventArgs e)
     {

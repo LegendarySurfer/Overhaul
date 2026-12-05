@@ -46,9 +46,9 @@ Ese mismo USB sirve también para **instalar Windows o Linux**: Overhaul lo prep
 | 🩺 | **Estado del equipo** | Revisa en un minuto los discos, la memoria, el procesador, la gráfica, la batería y la red, y te dice con un semáforo 🟢🟡🔴 si algo va mal. Guarda cada revisión en el USB para que veas **cómo evoluciona tu equipo entre formateos**. |
 | 📋 | **Ficha y licencia** | Todo el hardware del equipo (placa, memoria ranura por ranura, pantallas, discos, red…), **si Windows está activado y la clave que trae la placa**. La guarda como una página web **sin datos personales** (ni claves, ni números de serie, ni datos de red), lista para enseñarla si vendes el equipo, imprimirla o pasarla a PDF. |
 | 📦 | **Apps** | Marca las aplicaciones que quieres (Chrome, Discord, VLC, 7-Zip, LibreOffice, las de ArtCraft, la de los drivers de tu gráfica…) y se instalan solas. Recuerda tu selección para la próxima vez y no te deja reinstalar lo que ya tienes. |
-| 🔄 | **Actualizar** | Busca e instala las actualizaciones de **Windows Update**, también drivers y el antivirus, y te avisa cuando hay que reiniciar. Pone al día **todas tus aplicaciones** de una vez, sin ventanas, y las de la **Microsoft Store**, viendo el progreso de cada una. En **Drivers** ves el de cada pieza del equipo, las que no tienen driver y los nuevos que hay. |
+| 🔄 | **Actualizar** | Busca e instala las actualizaciones de **Windows Update**, también drivers y el antivirus, y te avisa cuando hay que reiniciar. Pone al día **todas tus aplicaciones** de una vez, sin ventanas, y las de la **Microsoft Store**, viendo el progreso de cada una. En **Drivers** ves el de cada pieza del equipo, las que no tienen driver y los nuevos que hay, y en los HP, Dell y Lenovo profesionales instalas los drivers, la BIOS y el firmware de su fabricante con su herramienta oficial. |
 | 📡 | **Red e IoT** | Encuentra en unos segundos **todos los aparatos de tu red** con su nombre, su fabricante y sus servicios (web, MQTT, escritorio remoto, cámaras…), con un botón para abrir su web. Te avisa de los **aparatos nuevos**, **enciende tus PC a distancia** y tiene un **monitor serie** para tus placas ESP32 y Arduino. |
-| 💾 | **Preparar USB** *(a medias)* | Muestra los USB conectados y si tienen Ventoy y qué versión. Con un botón prepara un USB: instala o actualiza Ventoy, crea las carpetas para las ISOs y copia Overhaul. También el USB desde el que se ejecuta: Overhaul se abre un momento desde el equipo y vuelve al USB con todos sus datos. Al instalar Ventoy de cero puede guardar antes lo que había en el USB y devolverlo después. Si un USB tiene un Ventoy antiguo, lo actualiza con un clic sin borrar nada. Descarga las ISO de Windows y Linux en cualquier USB sin formatearlo. Expulsa los USB con seguridad y, el suyo, cerrándose antes y avisando de cuándo se puede retirar. |
+| 💾 | **Preparar USB** | Muestra los USB conectados y si tienen Ventoy y qué versión. Con un botón prepara un USB: instala o actualiza Ventoy, crea las carpetas para las ISOs y copia Overhaul. También el USB desde el que se ejecuta: Overhaul se abre un momento desde el equipo y vuelve al USB con todos sus datos. Al instalar Ventoy de cero puede guardar antes lo que había en el USB y devolverlo después. Si un USB tiene un Ventoy antiguo, lo actualiza con un clic sin borrar nada. Descarga las ISO de Windows y Linux en cualquier USB sin formatearlo. Expulsa los USB con seguridad y, el suyo, cerrándose antes y avisando de cuándo se puede retirar. |
 | 🖥️ | **Inicio** | Ficha rápida de tu ordenador: modelo, número de serie, Windows, procesador, memoria, gráfica y discos. |
 | 🟢 | **Indicador de red** | Un LED en la barra inferior te dice si hay internet (🟢), si hay red pero no internet (🟡, también cuando una Wi-Fi pide iniciar sesión) o si no hay red (🔴), y si vas por cable o por Wi-Fi. Sin internet, lo que descarga algo se desactiva y la sección te explica por qué. |
 | ⚙️ | **Ajustes** | **Siempre visible**: Overhaul queda por encima de las demás ventanas para seguir una tarea mientras haces otra cosa (también con la chincheta 📌 de la barra inferior), y los programas que abre salen delante igualmente. Opcionalmente, **transparente mientras usas otra ventana** *(experimental)*. **Tema claro, oscuro o el de Windows**. Se guardan en el USB. |
@@ -146,7 +146,7 @@ Una categoría nueva dentro de *Apps* para trabajar con placas y aparatos conect
 - [x] Actualizar las aplicaciones de la Microsoft Store con la propia Store, viendo el progreso de cada app
 - [x] Drivers: los de cada pieza del equipo (gráfica, chipset, red, sonido, discos, BIOS…), las piezas sin driver y los drivers nuevos de Windows Update, también los opcionales
 - [ ] Drivers de la gráfica: el último de NVIDIA, AMD o Intel
-- [ ] Drivers de los equipos de marca (Dell, HP y Lenovo) con la herramienta oficial del fabricante, también la BIOS
+- [x] Drivers, BIOS y firmware de los equipos de marca con la herramienta oficial del fabricante, sin ventanas: HP Image Assistant en los HP profesionales (portable, en `tools`), Dell Command | Update en los Dell profesionales y Lenovo System Update en los ThinkPad, ThinkCentre y ThinkStation. La BIOS y el firmware salen sin marcar. En los domésticos de esas marcas dice qué app del fabricante instalar desde Apps *(falta probarlo en un equipo profesional de cada marca)*
 - [ ] Drivers del chipset en los equipos montados por piezas
 
 > 💡 La BIOS nunca se marca sola: si se va la luz mientras se actualiza, la placa puede quedar inservible. En los portátiles
@@ -162,6 +162,8 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 - [x] Sus servicios (web, MQTT, escritorio remoto, cámaras…) y un botón para abrir su web
 - [x] Ponerles nombre, avisar de los aparatos nuevos, encender un PC a distancia y los nombres `.local`
 - [x] Placas conectadas por USB (ESP32, Arduino…) y su monitor serie
+- [ ] Grabar en un ESP32 un firmware ya hecho (WLED, Tasmota, ESPHome…) con esptool, la herramienta oficial de Espressif, portable en `tools`
+- [ ] Grabar el tráfico de la red con pktmon (viene con Windows, sin instalar nada) en un archivo `.pcapng` para abrirlo en Wireshark, con un resumen de con qué servidores habla cada aparato. Límite: el PC solo ve su propio tráfico, salvo el de los aparatos conectados a la zona Wi-Fi que crea el propio PC
 
 > 💡 Para saber qué servicios tiene cada aparato, Overhaul prueba unos 25 puertos conocidos, como hace Advanced IP Scanner.
 > En la red de una empresa, algunos cortafuegos y antivirus lo pueden tomar por un escaneo de puertos: pregunta antes si no es tu red.
@@ -296,6 +298,13 @@ $env:OVERHAUL_SIMULAR_USB_PROPIO = 'Kingston'; dotnet run --project src\Overhaul
 # Solo en Debug: «Expulsar» y «Cerrar y expulsar» buscan el USB pero no lo expulsan (para probarlos sin volver a enchufarlo)
 $env:OVERHAUL_EXPULSAR_EN_SECO = '1'; dotnet run --project src\Overhaul
 
+# Solo en Debug: ver la tarjeta «Drivers de…» de Drivers con una herramienta del fabricante de mentira (HP, Dell o
+# Lenovo), que devuelve una lista de ejemplo y no instala nada
+$env:OVERHAUL_SIN_ADMIN = '1'; $env:OVERHAUL_FABRICANTE_SIMULAR = 'Dell'; dotnet run --project src\Overhaul
+
+# Solo en Debug: usar HP Image Assistant también en un HP doméstico (dirá que no tiene el modelo)
+$env:OVERHAUL_FABRICANTE_FORZAR = '1'; dotnet run --project src\Overhaul
+
 # Generar el exe portable (un único archivo de unos 60 MB que lleva .NET dentro)
 .\Publicar.ps1            # deja publish\Overhaul.exe
 .\Publicar.ps1 -Unidad E  # además lo copia a E:\Overhaul\Overhaul.exe
@@ -311,58 +320,12 @@ $env:OVERHAUL_EXPULSAR_EN_SECO = '1'; dotnet run --project src\Overhaul
 | `Services\Sheet` | La ficha del equipo, la licencia de Windows y el informe en HTML |
 | `Services\Apps` | Catálogo, logos e instalación de apps |
 | `Services\Usb` | Discos USB, Ventoy, descarga de ISOs y expulsión segura |
-| `Services\Drivers` | Los drivers del equipo por pieza y los nuevos que hay para ellos |
+| `Services\Drivers` | Los drivers del equipo por pieza, los nuevos que hay para ellos y los del fabricante (HP Image Assistant, Dell Command \| Update y Lenovo System Update) |
 | `Services\Network` | Escáner de red: ping y ARP, nombres (NetBIOS, DNS y mDNS), fabricantes, servicios, aparatos recordados y Wake-on-LAN |
 | `Services\Serial` | Placas USB y monitor serie |
 | `Themes` | Estilos y logo |
 
 Los iconos de la interfaz son caracteres de la fuente Segoe Fluent Icons (por ejemplo, E80F es «Inicio»).
 </details>
-
-Sí, dos de ellas encajan muy bien dentro de Overhaul sin instalar nada. La tercera solo en parte.
-
-App	¿Se puede hacer dentro de Overhaul?	Cómo
-Advanced IP Scanner	✅ Sí, entera	Es la más fácil y la más útil (detalle abajo).
-Arduino IDE	🟡 Solo una parte	El IDE completo no: lleva editor, compiladores para cada placa y librerías. Pero sí lo que más se usa con un ESP32 fuera del IDE (detalle abajo).
-Wireshark	🟡 Capturar sí, analizar no	Windows 10 y 11 traen de serie una herramienta de captura, pktmon. Overhaul puede usarla para grabar el tráfico en un archivo .pcapng en el USB, sin Npcap ni nada instalado, y enseñar un resumen: con qué servidores habla cada aparato, por qué puertos y cuántos datos envía. Lo que no tiene sentido es copiar el análisis paquete a paquete de Wireshark, que es enorme. Ese archivo se abre luego en Wireshark en otro equipo si hace falta.
-El escáner de red haría esto:
-
-Detecta tu red, «pregunta» a todas sus direcciones a la vez en unos segundos y lista cada aparato con su IP, nombre, MAC y fabricante: los ESP32 salen como Espressif, y también se reconocen Raspberry Pi, Shelly, TP-Link…
-La lista de fabricantes sale de la oficial del IEEE y se descarga una vez a tools\, como hacemos con Ventoy.
-Si el aparato tiene página web (puerto 80 o 443), un botón la abre en el navegador.
-No necesita permisos especiales.
-Límite: un ESP32 en reposo profundo (deep sleep) no aparece mientras duerme, y los móviles salen con «MAC privada».
-La parte de Arduino:
-
-Placas conectadas: detecta lo que enchufas por USB (ESP32, Arduino, chips CH340 o CP2102), en qué puerto COM está y si le falta el driver.
-Monitor serie: ves lo que imprime la placa y puedes enviarle texto. Es sencillo de hacer.
-Grabar un firmware ya hecho (WLED, Tasmota, ESPHome…): con esptool, la herramienta oficial de Espressif, en versión portable en tools\. Es opcional, para más adelante.
-Lo que te propongo:
-
-Un apartado nuevo en el menú, «Red e IoT», empezando por el escáner de red. Es lo que más aporta y lo que mejor sustituye a una app.
-Después, placas conectadas y monitor serie.
-La captura con pktmon la dejaría para el final, porque tiene un límite: en una red normal tu PC solo ve su propio tráfico. Para ver el de un ESP32, el ESP32 tiene que conectarse a la zona Wi-Fi que crea el propio PC. Esto le pasaría igual a Wireshark.
-Las tres apps seguirían en Apps, para quien quiera la herramienta completa.
-
-¿Empezamos con el apartado «Red e IoT» y el escáner de red?
-
-En ajuste: 
-- Mantener ventana siempre visible (Always on Top): Muy útil para que el lanzador no se pierda detrás de otras ventanas mientras diagnosticas un PC.
-  - ✅ Hecho: «Siempre visible» en Ajustes y en la chincheta de la barra inferior. Los programas que abre Overhaul salen delante igualmente.
-- Detección automática de arquitectura (32/64 bits): Si guardas ambas versiones de una herramienta (ej. app32.exe y app64.exe), que el lanzador abra automáticamente la que corresponda al Windows donde estés.
-  - ❌ Descartado: Overhaul solo se abre en Windows de 64 bits, así que nunca habría que elegir la versión de 32.
-- Detección de versión de Windows (Win 7 / 10 / 11 / Server): Permite ocultar automáticamente herramientas que no son compatibles con el sistema operativo anfitrión o lanzar una versión antigua de la utilidad si estás reparando un equipo viejo.
-  - ❌ Descartado: Overhaul necesita Windows 10 (1809 o posterior) u 11 (lo exige .NET 10), así que no llega a abrirse en Windows 7 ni en versiones viejas.
-- Experimental: Acoplamiento magnético a los bordes (Edge Docking): Permite pegar la ventana del lanzador al borde derecho o izquierdo de la pantalla (como una barra lateral) y que se oculte automáticamente hasta que pases el ratón por encima.
-  - ❌ Descartado por ahora: la ventana es ancha y tiene menú lateral, no cabe como barra estrecha. «Siempre visible» con transparencia cubre la idea de tenerla a mano.
-- Experimental: Transparencia al perder el foco (Ghost Mode): Cuando Always on Top está activo, si haces clic fuera del lanzador para trabajar en otra ventana, tu app se vuelve semitransparente (por ejemplo, al 40 % de opacidad) para que puedas ver lo que hay debajo sin cerrarla.
-  - ✅ Hecho (experimental): al 70 % de opacidad, para que el progreso se siga leyendo. Se ve entera al volver a ella o al pasar el ratón por encima.
-- Cerrar procesos hijos al salir (Kill Switch): Un botón o ajuste de seguridad que, al cerrar el lanzador o expulsar el USB, cierra automáticamente todas las herramientas que abriste desde él para que Windows no te dé el clásico error de "No se puede expulsar el dispositivo porque está en uso".
-  - ❌ Descartado: cerrar de golpe un instalador o Ventoy a medias puede dejar un programa o el USB estropeados. En su lugar, si algo sigue usando el USB al expulsarlo, Windows dice qué es para cerrarlo a mano.
-- Expulsión segura integrada (Safe Eject): Un ajuste para añadir un botón directo de "Expulsar USB" en la interfaz que cierra tus herramientas y desmonta el pendrive de forma segura con un solo clic.
-  - ✅ Hecho: «Expulsar» en cada USB de Preparar USB y «Cerrar y expulsar» en la barra inferior para el USB de Overhaul (se cierra, lo expulsa y avisa cuando se puede retirar).
-- Aplicacion futura para Linux u otros entornos de red.
-  - ⏳ Sería otro proyecto: WPF solo funciona en Windows.
-
 
 Poder hacer un dualboot automatico.

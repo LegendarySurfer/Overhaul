@@ -61,6 +61,23 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
+        <!-- Un aviso de la cabecera -->
+        <DataTemplate x:Key="NoteTemplate">
+            <DockPanel Margin="0,6,0,0">
+                <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE7BA;" FontSize="14"
+                           Margin="0,1,8,0" VerticalAlignment="Top" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+            </DockPanel>
+        </DataTemplate>
+
+        <!-- Un apartado de lo que ofrece el fabricante (drivers, BIOS y firmware, programas…) -->
+        <DataTemplate x:Key="OemGroupTemplate">
+            <StackPanel Margin="0,14,0,0">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource DriverUpdateTemplate}" Focusable="False" />
+            </StackPanel>
+        </DataTemplate>
+
         <!-- Un componente (gráfica, red, sonido…) con sus drivers -->
         <DataTemplate x:Key="DriverGroupTemplate">
             <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,4">
@@ -112,18 +129,8 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
-                    <ItemsControl ItemsSource="{Binding Notes}" Focusable="False" Margin="0,4,0,0"
-                                  Visibility="{Binding HasNotes, Converter={StaticResource BoolToVisibility}}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <DockPanel Margin="0,6,0,0">
-                                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE7BA;" FontSize="14"
-                                               Margin="0,1,8,0" VerticalAlignment="Top" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
-                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
-                                </DockPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding Notes}" ItemTemplate="{StaticResource NoteTemplate}" Focusable="False" Margin="0,4,0,0"
+                                  Visibility="{Binding HasNotes, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -131,6 +138,51 @@
         <!-- Error al buscar -->
         <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
             <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+        </Border>
+
+        <!-- Drivers, BIOS y firmware del fabricante (Dell, HP y Lenovo) con su herramienta oficial -->
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0" DataContext="{x:Static drivers:OemDriversState.Current}"
+                Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                        <Button Content="Buscar" Style="{StaticResource AccentButtonStyle}" MinWidth="90" Click="OemSearch_Click"
+                                IsEnabled="{Binding CanSearch}" Visibility="{Binding ShowSearch, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Content="Buscar otra vez" Margin="0,0,8,0" Click="OemSearch_Click"
+                                IsEnabled="{Binding CanSearch}" Visibility="{Binding ShowSearchAgain, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Content="{Binding InstallText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110" Click="OemInstall_Click"
+                                IsEnabled="{Binding CanInstall}" Visibility="{Binding ShowInstall, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                        <Border Style="{StaticResource IconBackdrop}" />
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE770;" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    </Grid>
+                    <StackPanel Margin="12,0,16,0">
+                        <TextBlock Text="{Binding Title}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="{Binding ToolText}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" TextWrapping="Wrap"
+                                   Visibility="{Binding HasToolText, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="{Binding SummaryText}" Margin="0,8,0,0" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsUpToDate}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <ItemsControl ItemsSource="{Binding Notes}" ItemTemplate="{StaticResource NoteTemplate}" Focusable="False" Margin="0,4,0,0"
+                                      Visibility="{Binding HasNotes, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="{Binding Error}" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                   Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource OemGroupTemplate}" Focusable="False" Margin="44,0,0,4"
+                              Visibility="{Binding HasGroups, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
         </Border>
 
         <!-- Los drivers, por componente -->
