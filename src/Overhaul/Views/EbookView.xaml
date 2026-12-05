@@ -215,6 +215,10 @@
                     </Border.Style>
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="Reintentar" Margin="12,0,0,0" Click="RetryFirmware_Click"
+                                    ToolTip="Vuelve a preguntar a Amazon por la última versión"
+                                    Visibility="{Binding ShowRetryFirmware, Converter={StaticResource BoolToVisibility}}"
+                                    IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
                             <Button Content="Cambiar modelo" Margin="12,0,0,0" Click="ChangeModel_Click"
                                     ToolTip="¿No es este modelo? Elígelo a mano (se recuerda para este Kindle)"
                                     Visibility="{Binding CanChangeModel, Converter={StaticResource BoolToVisibility}}" />
@@ -263,6 +267,7 @@
                             <TextBlock Text="{Binding FirmwareDetail}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" TextWrapping="Wrap" />
                             <ComboBox ItemsSource="{x:Static ebook:EbookState.KindleModelOptions}" SelectedItem="{Binding PickedModel}"
                                       HorizontalAlignment="Left" MinWidth="360" Margin="0,10,0,0" MaxDropDownHeight="420"
+                                      DropDownClosed="ModelPicker_DropDownClosed"
                                       ToolTip="El modelo de tu Kindle (sale en Configuración → Opciones del dispositivo → Información del dispositivo)"
                                       Visibility="{Binding ShowModelPicker, Converter={StaticResource BoolToVisibility}}" />
                             <TextBlock Text="{Binding FirmwareSteps}" Style="{StaticResource SecondaryText}" Margin="0,6,0,0" TextWrapping="Wrap"

@@ -1,4 +1,6 @@
 using System.IO;
+using System.Net;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Overhaul.Services.Ebook;
@@ -7,7 +9,7 @@ namespace Overhaul.Services.Ebook;
 public enum FirmwareState { Hidden, NeedsModel, Checking, UpToDate, Available, Copied, Offline, Failed }
 
 /// <summary>La última actualización de un modelo de Kindle: versión, archivo oficial y lo que ocupa.</summary>
-public sealed record KindleUpdate(KindleModel Model, string Version, Uri Url, long Size)
+public sealed record KindleUpdate(KindleModel Model, string Version, Uri Url, long Size, DateTime Checked)
 {
     public string FileName => Path.GetFileName(Url.AbsolutePath);
 }
@@ -25,21 +27,81 @@ public static partial class KindleFirmware
     /// <summary>Lo que se deja libre de más al copiarla: el Kindle necesita algo de sitio para descomprimirla.</summary>
     private const long SpareSpace = 50_000_000;
 
-    /// <summary>Pregunta a Amazon por la última versión del modelo (sin descargarla).</summary>
+    /// <summary>
+    /// Pregunta a Amazon por la última versión del modelo (sin descargarla) y la recuerda. Amazon rechaza a veces una
+    /// petición suelta: se reintenta un par de veces, la segunda y la tercera como un navegador.
+    /// </summary>
     public static async Task<KindleUpdate> LatestAsync(KindleModel model, CancellationToken token)
     {
         var url = new Uri(model.UpdateUrl);
         if (url.Host.EndsWith("amazon.com", StringComparison.OrdinalIgnoreCase))
         {
-            url = await Web.GetRedirectAsync(model.UpdateUrl, token)
-                  ?? throw new IOException("Amazon no ha dicho dónde está la actualización.");
+            Uri? location = null;
+            var answer = "sin respuesta";
+            for (var attempt = 0; attempt < 3 && location is null; attempt++)
+            {
+                if (attempt > 0) await Task.Delay(TimeSpan.FromSeconds(2 * attempt), token);
+                try
+                {
+                    (location, var status) = await Web.GetRedirectWithStatusAsync(model.UpdateUrl, asBrowser: attempt > 0, token);
+                    answer = $"respuesta {(int)status}";
+                }
+                catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException && !token.IsCancellationRequested)
+                {
+                    answer = ex.Message;
+                }
+                if (location is null) Log.Debug($"Amazon no ha dado la actualización del {model.Name} (intento {attempt + 1}: {answer}).");
+            }
+            url = location ?? throw new IOException($"Amazon no ha contestado con la actualización ({answer}). Suele ser pasajero: vuelve a probar en un rato.");
         }
         if (!IsOfficial(url)) throw new IOException($"La actualización apunta a un sitio que no es de Amazon ({url.Host}): no se usa.");
         var version = model.FixedVersion ?? VersionOf(Path.GetFileName(url.AbsolutePath))
                       ?? throw new IOException($"No se reconoce la versión en {Path.GetFileName(url.AbsolutePath)}.");
         var size = await Web.GetSizeAsync(url.AbsoluteUri, token) ?? 0;
-        return new KindleUpdate(model, version, url, size);
+        var update = new KindleUpdate(model, version, url, size, DateTime.Now);
+        Remember(update);
+        return update;
     }
+
+    // ---- La última consulta a Amazon de cada modelo, para cuando no responde o no hay internet (config\kindle-versiones.json) ----
+
+    private sealed record Saved(string Version, string Url, long Size, DateTime Checked);
+
+    private static string SavedPath => Path.Combine(AppPaths.Config, "kindle-versiones.json");
+
+    private static Dictionary<string, Saved> LoadSaved()
+    {
+        try
+        {
+            return File.Exists(SavedPath) ? JsonSerializer.Deserialize<Dictionary<string, Saved>>(File.ReadAllText(SavedPath)) ?? [] : [];
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            Log.Debug($"No se ha podido leer {SavedPath}: {ex.Message}");
+            return [];
+        }
+    }
+
+    private static void Remember(KindleUpdate update)
+    {
+        try
+        {
+            var saved = LoadSaved();
+            saved[update.Model.Key] = new Saved(update.Version, update.Url.AbsoluteUri, update.Size, update.Checked);
+            AppPaths.Ensure(AppPaths.Config);
+            File.WriteAllText(SavedPath, JsonSerializer.Serialize(saved, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Debug($"No se ha podido guardar {SavedPath}: {ex.Message}");
+        }
+    }
+
+    /// <summary>Lo que dijo Amazon la última vez que se le preguntó por este modelo (null si nunca).</summary>
+    public static KindleUpdate? LastKnown(KindleModel model) =>
+        LoadSaved().TryGetValue(model.Key, out var saved) && Uri.TryCreate(saved.Url, UriKind.Absolute, out var url) && IsOfficial(url)
+            ? new KindleUpdate(model, saved.Version, url, saved.Size, saved.Checked)
+            : null;
 
     // Los archivos de Amazon están en su almacenamiento S3, por https.
     private static bool IsOfficial(Uri url) =>

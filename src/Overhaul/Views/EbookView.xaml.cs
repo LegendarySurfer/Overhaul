@@ -143,6 +143,11 @@ public partial class EbookView : UserControl
 
     private void ChangeModel_Click(object sender, RoutedEventArgs e) => State.ChangeModel();
 
+    private async void RetryFirmware_Click(object sender, RoutedEventArgs e) => await State.CheckFirmwareAsync();
+
+    // Elegido otro modelo, ya se ha cerrado al cambiar; si se cerró sin cambiar nada, se esconde la lista.
+    private void ModelPicker_DropDownClosed(object? sender, EventArgs e) => State.HideModelPicker();
+
     private async void InstallFirmware_Click(object sender, RoutedEventArgs e)
     {
         if (State.AvailableUpdate is not { } update) return;

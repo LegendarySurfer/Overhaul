@@ -779,7 +779,7 @@ public sealed class EbookState : INotifyPropertyChanged
         FirmwareDetail = detail;
         Notify(nameof(FirmwareState), nameof(ShowFirmware), nameof(IsCheckingFirmware), nameof(CanChangeModel), nameof(ShowInstallFirmware),
             nameof(CanInstallFirmware), nameof(IsFirmwareCopied), nameof(IsFirmwareUpToDate), nameof(FirmwareTitle), nameof(FirmwareDetail),
-            nameof(InstallFirmwareText), nameof(FirmwareSteps), nameof(KindleModel), nameof(PickedModel), nameof(ShowModelPicker),
+            nameof(InstallFirmwareText), nameof(FirmwareSteps), nameof(KindleModel), nameof(PickedModel), nameof(ShowModelPicker), nameof(ShowRetryFirmware),
             nameof(ReaderDetails), nameof(HasReaderDetails));
     }
 
@@ -815,7 +815,8 @@ public sealed class EbookState : INotifyPropertyChanged
 
         if (!NetworkStatus.Current.HasInternet)
         {
-            if (pending is not null) SetCopied(pending);
+            if (KindleFirmware.LastKnown(model) is { } known) ShowLatest(model, known, installed, pending, KnownNote(known, "Sin internet"));
+            else if (pending is not null) SetCopied(pending);
             else SetFirmware(FirmwareState.Offline, "Sin internet", "Conéctate a internet para buscar actualizaciones del Kindle.");
             return;
         }
@@ -828,30 +829,49 @@ public sealed class EbookState : INotifyPropertyChanged
                 Log.Info($"Última versión de Amazon para el {model.Name}: {latest.Version} ({latest.FileName}).");
             }
             if (check != _firmwareCheck) return;
-            _update = latest;
-            if (installed.Length > 0 && KindleFirmware.Compare(latest.Version, installed) <= 0)
-            {
-                SetFirmware(FirmwareState.UpToDate, "Software al día",
-                    $"Tiene la {installed}, la última que hay para el {model.Name}.");
-            }
-            else if (pending is not null && KindleFirmware.Compare(pending, latest.Version) >= 0)
-            {
-                SetCopied(pending);
-            }
-            else
-            {
-                SetFirmware(FirmwareState.Available, $"Hay una actualización: la {latest.Version}",
-                    (installed.Length > 0 ? $"Tiene la {installed}. " : "") +
-                    "Se descarga la oficial de Amazon y se copia al Kindle; después se instala desde el propio Kindle.");
-            }
+            ShowLatest(model, latest, installed, pending, "");
         }
         catch (Exception ex) when (ex is IOException or System.Net.Http.HttpRequestException or TaskCanceledException)
         {
             if (check != _firmwareCheck) return;
             Log.Warning($"No se ha podido buscar la actualización del {model.Name}: {ex.Message}");
-            if (pending is not null) SetCopied(pending);
+            // Si ya se le preguntó otro día, vale lo que dijo entonces (las versiones salen cada pocos meses).
+            if (KindleFirmware.LastKnown(model) is { } known) ShowLatest(model, known, installed, pending, KnownNote(known, "Amazon no contesta ahora"));
+            else if (pending is not null) SetCopied(pending);
             else SetFirmware(FirmwareState.Failed, "No se ha podido buscar la actualización", ex.Message);
         }
+    }
+
+    private static string KnownNote(KindleUpdate known, string why) =>
+        $" ({why}: es lo que dijo Amazon el {known.Checked.ToString("d", System.Globalization.CultureInfo.GetCultureInfo("es-ES"))}.)";
+
+    private void ShowLatest(KindleModel model, KindleUpdate latest, string installed, string? pending, string note)
+    {
+        _update = latest;
+        if (installed.Length > 0 && KindleFirmware.Compare(latest.Version, installed) <= 0)
+        {
+            SetFirmware(FirmwareState.UpToDate, "Software al día", $"Tiene la {installed}, la última que hay para el {model.Name}.{note}");
+        }
+        else if (pending is not null && KindleFirmware.Compare(pending, latest.Version) >= 0)
+        {
+            SetCopied(pending);
+        }
+        else
+        {
+            SetFirmware(FirmwareState.Available, $"Hay una actualización: la {latest.Version}",
+                (installed.Length > 0 ? $"Tiene la {installed}. " : "") +
+                $"Se descarga la oficial de Amazon y se copia al Kindle; después se instala desde el propio Kindle.{note}");
+        }
+    }
+
+    public bool ShowRetryFirmware => FirmwareState == FirmwareState.Failed;
+
+    /// <summary>Si se abrió la lista de modelos y no se cambió nada, se vuelve a cerrar.</summary>
+    public void HideModelPicker()
+    {
+        if (KindleModel is null || !ShowModelPicker) return;
+        ShowModelPicker = false;
+        Notify(nameof(ShowModelPicker), nameof(CanChangeModel));
     }
 
     private void SetCopied(string version)

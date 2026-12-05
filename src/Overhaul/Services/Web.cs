@@ -53,6 +53,23 @@ public static class Web
         return response.Headers.Location is { } location ? new Uri(new Uri(url), location) : null;
     }
 
+    /// <summary>
+    /// Como GetRedirectAsync, pero devuelve también la respuesta del servidor (para explicar por qué no redirige) y puede
+    /// pedirlo como un navegador: Amazon rechaza a veces peticiones sueltas de programas.
+    /// </summary>
+    public static async Task<(Uri? Location, HttpStatusCode Status)> GetRedirectWithStatusAsync(string url, bool asBrowser, CancellationToken token)
+    {
+        using var timeout = WithTimeout(token, 20);
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        if (asBrowser)
+        {
+            request.Headers.UserAgent.ParseAdd(BrowserAgent);
+            request.Headers.Accept.ParseAdd("text/html,application/xhtml+xml");
+        }
+        using var response = await NoRedirects.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+        return (response.Headers.Location is { } location ? new Uri(new Uri(url), location) : null, response.StatusCode);
+    }
+
     /// <summary>Lo que ocupa un archivo en la web, sin descargarlo (null si el servidor no lo dice).</summary>
     public static async Task<long?> GetSizeAsync(string url, CancellationToken token)
     {
