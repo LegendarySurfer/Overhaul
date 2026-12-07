@@ -11,10 +11,6 @@ public record Section(string Title, string Description, string Glyph, IReadOnlyL
 public sealed record HomeSection(string Title, string Description, string Glyph)
     : Section(Title, Description, Glyph, []);
 
-/// <summary>La sección Preparar USB (tiene su propia vista: Ventoy y discos USB).</summary>
-public sealed record PrepareUsbSection(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
-    : Section(Title, Description, Glyph, Features);
-
 /// <summary>La sección Apps (tiene su propia vista: catálogo de Ninite, ArtCraft, GitHub, winget y la web de cada fabricante).</summary>
 public sealed record AppsSection(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
     : Section(Title, Description, Glyph, Features);
@@ -35,6 +31,10 @@ public sealed record NetworkSection(string Title, string Description, string Gly
 public sealed record EbookSection(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
     : Section(Title, Description, Glyph, Features);
 
+/// <summary>La sección Mantenimiento (tiene su propia vista: quitar las apps de Windows; lo demás, próximamente).</summary>
+public sealed record MaintenanceSection(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
+    : Section(Title, Description, Glyph, Features);
+
 /// <summary>La página de ajustes (tiene su propia vista).</summary>
 public sealed record SettingsSection(string Title, string Description, string Glyph)
     : Section(Title, Description, Glyph, []);
@@ -49,14 +49,6 @@ public static class Sections
 
     public static IReadOnlyList<Section> Tools { get; } =
     [
-        new PrepareUsbSection("Preparar USB",
-            "Instala o actualiza Ventoy, prepara las carpetas del USB y descarga las ISO de Windows y Linux.",
-            "",
-            ["Instalar o actualizar Ventoy", "Crear las carpetas para las ISOs de Windows y Linux", "Copiar Overhaul al USB",
-             "Descargar ISOs sin formatear el USB"])
-        {
-            OfflineNote = "Sin internet no se pueden descargar Ventoy ni las ISO. Preparar un USB con el Ventoy ya descargado sí funciona.",
-        },
         new EquipmentSection("Equipo",
             "Estado del equipo, su evolución entre chequeos, la ficha completa del hardware y la licencia de Windows.",
             "",
@@ -79,10 +71,13 @@ public static class Sections
             "Copia y restauración de los datos del usuario.",
             "",
             ["Carpetas del usuario", "Lista de aplicaciones instaladas", "Perfiles Wi-Fi", "Clave OEM de Windows", "Marcadores de los navegadores"]),
-        new("Mantenimiento",
-            "Limpieza, reparación y revisión del sistema.",
+        new MaintenanceSection("Mantenimiento",
+            "Quita las apps que trae Windows y no usas. Pronto, también limpieza, reparación y revisión del sistema.",
             "",
-            ["Limpieza de temporales", "SFC y DISM", "Comprobar disco (chkdsk)", "Análisis con Microsoft Defender", "Programas de inicio", "Reseteo de red"]),
+            // Lo que falta (sale en «Próximamente»).
+            ["Liberar espacio: archivos temporales y la carpeta Windows.old", "Reparar archivos dañados de Windows (SFC y DISM)",
+             "Revisar el disco en busca de errores", "Analizar el equipo con Microsoft Defender",
+             "Elegir qué programas se abren al encender el ordenador", "Arreglar problemas de conexión reiniciando la red"]),
         new NetworkSection("Red e IoT",
             "Encuentra los aparatos de tu red (ordenadores, móviles, cámaras, placas ESP32…) y habla con las placas conectadas por USB.",
             "",
@@ -96,12 +91,10 @@ public static class Sections
 
     public static SettingsSection Settings { get; } = new(
         "Ajustes",
-        "Configuración y diagnóstico de Overhaul.",
+        "Preferencias y actualizaciones de Overhaul, y Preparar USB: Ventoy y las ISO de Windows y Linux.",
         "");
 
     public static IReadOnlyList<Section> All { get; } = [Home, .. Tools, Settings];
 
     public static EquipmentSection Equipment => Tools.OfType<EquipmentSection>().First();
-
-    public static PrepareUsbSection PrepareUsb => Tools.OfType<PrepareUsbSection>().First();
 }

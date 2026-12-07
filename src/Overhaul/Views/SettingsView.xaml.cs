@@ -7,11 +7,49 @@ namespace Overhaul.Views;
 
 public partial class SettingsView : UserControl
 {
+    /// <summary>Lo que no funciona sin internet en Preparar USB (se avisa arriba, como en las demás secciones).</summary>
+    private const string UsbOfflineNote =
+        "Sin internet no se pueden descargar Ventoy ni las ISO. Preparar un USB con el Ventoy ya descargado sí funciona.";
+
+    private static bool _usbRequested;
+    private static event Action? UsbRequested;
+
     public SettingsView()
     {
         InitializeComponent();
         // El orden de la lista es el de AppTheme: Como Windows, Claro, Oscuro.
         ThemeBox.SelectedIndex = (int)Preferences.Current.Theme;
+        Loaded += (_, _) =>
+        {
+            UsbRequested += SelectUsbTab;
+            if (_usbRequested) SelectUsbTab();
+            UpdateOfflineNote();
+        };
+        Unloaded += (_, _) => UsbRequested -= SelectUsbTab;
+    }
+
+    /// <summary>Hace que Ajustes muestre la pestaña Preparar USB (ya, si está abierto, o la próxima vez que se abra).</summary>
+    public static void ShowPrepareUsb()
+    {
+        _usbRequested = true;
+        UsbRequested?.Invoke();
+    }
+
+    private void SelectUsbTab()
+    {
+        _usbRequested = false;
+        UsbTab.IsChecked = true;
+    }
+
+    private void UsbTab_Changed(object sender, RoutedEventArgs e)
+    {
+        if (UsbTab.IsChecked == true) UsbHost.Content ??= new PrepareUsbView();
+        UpdateOfflineNote();
+    }
+
+    private void UpdateOfflineNote()
+    {
+        if (IsLoaded && Window.GetWindow(this) is MainWindow window) window.SetPageOfflineNote(UsbTab.IsChecked == true ? UsbOfflineNote : null);
     }
 
     private void ThemeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)

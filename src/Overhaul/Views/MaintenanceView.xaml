@@ -1,0 +1,149 @@
+<UserControl x:Class="Overhaul.Views.MaintenanceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:services="clr-namespace:Overhaul.Services"
+             xmlns:maintenance="clr-namespace:Overhaul.Services.Maintenance">
+    <StackPanel>
+    <StackPanel DataContext="{x:Static maintenance:WindowsAppsState.Current}">
+
+        <!-- Cabecera: qué hay, quitar, apps sugeridas y resultado -->
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="{Binding RemoveText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110"
+                            VerticalAlignment="Top" Click="Remove_Click" IsEnabled="{Binding CanRemove}" />
+                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                        <Border Style="{StaticResource IconBackdrop}" />
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE74D;" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    </Grid>
+                    <StackPanel Margin="12,0,16,0">
+                        <TextBlock Text="Apps que trae Windows" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Text="{Binding SummaryText}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
+                                   Text="Vienen marcadas las que casi nadie usa: desmarca las que quieras conservar. Se quitan para todos los usuarios del equipo y no vuelven con las actualizaciones de Windows; si luego echas alguna de menos, se vuelve a instalar desde la Microsoft Store. Lo que marques se recuerda para la próxima vez." />
+                        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                   Visibility="{Binding IsNotAdministrator, Converter={StaticResource BoolToVisibility}}"
+                                   Text="Sin permisos de administrador solo se quitan para tu usuario y podrían volver." />
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                            <Button Content="Marcar las recomendadas" Margin="0,0,8,0" Click="SelectRecommended_Click"
+                                    IsEnabled="{Binding CanChangeSelection}" />
+                            <Button Content="Desmarcar todas" Click="SelectNone_Click" IsEnabled="{Binding CanChangeSelection}" />
+                        </StackPanel>
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- Apps que Windows instala por su cuenta -->
+                <Border Margin="44,16,0,0" Padding="12,10" CornerRadius="6" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Impedirlo" Margin="12,0,0,0" VerticalAlignment="Center"
+                                Click="BlockSuggestions_Click" IsEnabled="{Binding CanBlockSuggestions}"
+                                Visibility="{Binding SuggestionsAllowed, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,1,10,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource IconText}">
+                                    <Setter Property="Text" Value="&#xE7BA;" />
+                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SuggestionsBlocked}" Value="True">
+                                            <Setter Property="Text" Value="&#xE73E;" />
+                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding SuggestionsText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
+
+                <TextBlock Text="{Binding Result}" Margin="44,12,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
+                           Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Succeeded}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </Border>
+
+        <!-- Mirando / error -->
+        <StackPanel Orientation="Horizontal" Margin="4,16,0,0"
+                    Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}">
+            <ProgressBar IsIndeterminate="True" Width="120" VerticalAlignment="Center" />
+            <TextBlock Text="Mirando qué apps hay instaladas…" Style="{StaticResource SecondaryText}" Margin="12,0,0,0" />
+        </StackPanel>
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0"
+                Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Reintentar" Click="Rescan_Click" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Margin="0,0,16,0"
+                           Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+            </DockPanel>
+        </Border>
+
+        <!-- Apps por grupos -->
+        <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" Margin="0,12,0,0">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,8">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="{Binding Description}" Style="{StaticResource SecondaryText}" Margin="0,2,0,12" />
+                            <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <!-- Dos columnas que se reparten el ancho: con pantallas escaladas caben igual -->
+                                        <UniformGrid Columns="2" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox Margin="0,0,16,12" VerticalContentAlignment="Top" VerticalAlignment="Top"
+                                                  IsChecked="{Binding IsChecked}" ToolTip="{Binding Tooltip}"
+                                                  IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                <TextBlock FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                           Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                           Visibility="{Binding OnlyProvisioned, Converter={StaticResource BoolToVisibility}}"
+                                                           Text="Ya no la tiene nadie, pero Windows la sigue preparando para cada usuario nuevo." />
+                                            </StackPanel>
+                                        </CheckBox>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+
+    <!-- Lo que falta de la sección -->
+    <Border Style="{StaticResource Card}">
+        <StackPanel>
+            <TextBlock Text="Próximamente en Mantenimiento" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <ItemsControl ItemsSource="{Binding Features}" Focusable="False" Margin="0,8,0,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal" Margin="0,4">
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xE73E;" FontSize="12"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                            <TextBlock Text="{Binding}" Margin="12,0,0,0" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </Border>
+    </StackPanel>
+</UserControl>

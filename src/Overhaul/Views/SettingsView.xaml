@@ -4,6 +4,23 @@
              xmlns:services="clr-namespace:Overhaul.Services"
              xmlns:update="clr-namespace:Overhaul.Services.SelfUpdate">
     <StackPanel>
+    <!-- Pestañas -->
+    <StackPanel Orientation="Horizontal" Margin="0,-6,0,10">
+        <RadioButton x:Name="GeneralTab" Style="{StaticResource PivotTab}" GroupName="SettingsTabs" IsChecked="True"
+                     Content="General" />
+        <RadioButton x:Name="UsbTab" Style="{StaticResource PivotTab}" GroupName="SettingsTabs"
+                     Content="Preparar USB" Checked="UsbTab_Changed" Unchecked="UsbTab_Changed" />
+    </StackPanel>
+
+    <!-- ===== Preparar USB: se crea al abrir la pestaña, para que entrar en Ajustes no se ponga a buscar USB ===== -->
+    <StackPanel Visibility="{Binding IsChecked, ElementName=UsbTab, Converter={StaticResource BoolToVisibility}}">
+        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,0,0,16"
+                   Text="Instala o actualiza Ventoy, prepara las carpetas del USB y descarga las ISO de Windows y Linux." />
+        <ContentControl x:Name="UsbHost" Focusable="False" />
+    </StackPanel>
+
+    <!-- ===== General ===== -->
+    <StackPanel Visibility="{Binding IsChecked, ElementName=GeneralTab, Converter={StaticResource BoolToVisibility}}">
         <!-- Actualizaciones de Overhaul: desde las versiones publicadas en GitHub (ver SelfUpdater) -->
         <Border Style="{StaticResource Card}" DataContext="{x:Static update:SelfUpdateState.Current}">
             <StackPanel>
@@ -187,5 +204,6 @@
                 </WrapPanel>
             </StackPanel>
         </Border>
+    </StackPanel>
     </StackPanel>
 </UserControl>

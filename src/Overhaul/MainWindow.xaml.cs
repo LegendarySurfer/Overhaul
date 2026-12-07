@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using Overhaul.Services;
 using Overhaul.Services.SelfUpdate;
 using Overhaul.Services.Usb;
+using Overhaul.Views;
 
 namespace Overhaul;
 
@@ -23,11 +24,18 @@ public partial class MainWindow : Window
         Log.Entries.CollectionChanged += LogEntries_CollectionChanged;
         TaskManager.Current.PropertyChanged += TaskManager_PropertyChanged;
 
-        // La copia temporal del equipo se abre para preparar un USB: se va directo a esa sección.
-        if (TemporaryCopy.IsRunningFromIt) Navigate(Sections.PrepareUsb);
+        // La copia temporal del equipo se abre para preparar un USB: se va directo a Ajustes › Preparar USB.
+        if (TemporaryCopy.IsRunningFromIt) OpenPrepareUsb();
     }
 
     public void Navigate(Section section) => NavList.SelectedItem = section;
+
+    /// <summary>Abre Ajustes en la pestaña Preparar USB.</summary>
+    public void OpenPrepareUsb()
+    {
+        SettingsView.ShowPrepareUsb();
+        Navigate(Sections.Settings);
+    }
 
     // ---- USB con Ventoy ----
 
@@ -110,17 +118,29 @@ public partial class MainWindow : Window
             return;
         }
         PageScroller?.ScrollToTop();
+        _pageOfflineNote = null; // La vista nueva pone el suyo, si lo tiene.
         UpdateOfflineBanner();
     }
 
     // ---- Conexión a internet ----
+
+    /// <summary>Lo que no funciona sin internet en la pestaña abierta de la sección (Ajustes › Preparar USB), o null.</summary>
+    private string? _pageOfflineNote;
+
+    /// <summary>Para las pestañas que necesitan internet dentro de una sección que no: su aviso, o null al dejarlas.</summary>
+    public void SetPageOfflineNote(string? note)
+    {
+        _pageOfflineNote = note;
+        UpdateOfflineBanner();
+    }
 
     /// <summary>En las secciones que necesitan internet, si no lo hay, se avisa arriba de qué no va a funcionar.</summary>
     private void UpdateOfflineBanner()
     {
         if (OfflineBanner is null) return;
         var network = NetworkStatus.Current;
-        if (NavList.SelectedItem is not Section { OfflineNote: { } note } || network.HasInternet)
+        var note = _pageOfflineNote ?? (NavList.SelectedItem as Section)?.OfflineNote;
+        if (note is null || network.HasInternet)
         {
             OfflineBanner.Visibility = Visibility.Collapsed;
             return;

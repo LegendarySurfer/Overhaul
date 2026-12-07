@@ -22,9 +22,6 @@
         <DataTemplate DataType="{x:Type local:EquipmentSection}">
             <views:EquipmentView />
         </DataTemplate>
-        <DataTemplate DataType="{x:Type local:PrepareUsbSection}">
-            <views:PrepareUsbView />
-        </DataTemplate>
         <DataTemplate DataType="{x:Type local:AppsSection}">
             <views:AppsView />
         </DataTemplate>
@@ -36,6 +33,9 @@
         </DataTemplate>
         <DataTemplate DataType="{x:Type local:EbookSection}">
             <views:EbookView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type local:MaintenanceSection}">
+            <views:MaintenanceView />
         </DataTemplate>
         <DataTemplate DataType="{x:Type local:Section}">
             <views:ComingSoonView />

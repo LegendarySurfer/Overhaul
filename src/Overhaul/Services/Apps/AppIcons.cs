@@ -13,14 +13,22 @@ public static partial class AppIcons
 {
     private static string Folder => Path.Combine(AppPaths.Tools, "iconos");
 
-    /// <summary>El logo ya preparado para mostrarse (en cualquier hilo), o null si no hay o no se puede abrir.</summary>
+    /// <summary>
+    /// El logo ya preparado para mostrarse (en cualquier hilo), o null si no hay o no se puede abrir.
+    /// Los WebP (los de ArtCraft) se guardan además en PNG la primera vez que se abren bien: Windows solo abre WebP con su
+    /// extensión de la Store («Extensiones de imagen WebP»), que no traen las ediciones N ni LTSC y que en un Windows recién
+    /// instalado puede fallar mientras la Store la actualiza. Con el PNG en el USB, el logo sale en cualquier equipo.
+    /// </summary>
     public static async Task<ImageSource?> GetAsync(CatalogApp app, CancellationToken token)
     {
         if (app.IconUrl.Length == 0) return null;
         var extension = Path.GetExtension(new Uri(app.IconUrl).AbsolutePath);
-        var file = Path.Combine(Folder, $"{app.Source.ToString().ToLowerInvariant()}-{UnsafeChars().Replace(app.Key, "_")}{extension}");
+        var name = $"{app.Source.ToString().ToLowerInvariant()}-{UnsafeChars().Replace(app.Key, "_")}";
+        var file = Path.Combine(Folder, name + extension);
+        var png = extension.Equals(".webp", StringComparison.OrdinalIgnoreCase) ? Path.Combine(Folder, name + ".png") : null;
         try
         {
+            if (png is not null && File.Exists(png) && Decode(png, DisplayWidth) is { } converted) return converted;
             if (!File.Exists(file))
             {
                 Directory.CreateDirectory(Folder);
@@ -30,7 +38,9 @@ public static partial class AppIcons
                 await Web.DownloadAsync(app.IconUrl, partial, null, timeout.Token).ConfigureAwait(false);
                 File.Move(partial, file, overwrite: true);
             }
-            return Decode(file);
+            var image = Decode(file, png is null ? DisplayWidth : PngWidth);
+            if (image is not null && png is not null) SavePng(image, png);
+            return image;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
         {
@@ -39,7 +49,13 @@ public static partial class AppIcons
         }
     }
 
-    private static ImageSource? Decode(string file)
+    /// <summary>Se muestran a 24 px: el doble, para pantallas con escalado.</summary>
+    private const int DisplayWidth = 48;
+
+    /// <summary>La copia en PNG de los WebP, algo mayor por si se muestran más grandes algún día (pesa unos 10 KB).</summary>
+    private const int PngWidth = 96;
+
+    private static BitmapSource? Decode(string file, int width)
     {
         try
         {
@@ -47,17 +63,55 @@ public static partial class AppIcons
             image.BeginInit();
             image.StreamSource = new MemoryStream(File.ReadAllBytes(file));
             image.CacheOption = BitmapCacheOption.OnLoad;
-            image.DecodePixelWidth = 48; // Se muestra a 24 px: el doble para pantallas con escalado.
+            image.DecodePixelWidth = width;
             image.EndInit();
             image.Freeze();
             return image;
         }
+        catch (NotSupportedException ex) when (IsWebp(file))
+        {
+            // Este Windows no sabe abrir WebP: el archivo está bien y se queda, para los equipos que sí saben (que lo pasarán a PNG).
+            Log.Debug($"Este Windows no puede abrir el logo {Path.GetFileName(file)} (le falta la extensión de imagen WebP): {ex.Message}");
+            return null;
+        }
         catch (Exception ex)
         {
-            // Archivo dañado o formato que este Windows no sabe abrir (WebP sin su extensión): se borra para reintentarlo.
+            // Archivo dañado: se borra para descargarlo otra vez.
             Log.Debug($"No se puede abrir el logo {Path.GetFileName(file)}: {ex.Message}");
             try { File.Delete(file); } catch (IOException) { }
             return null;
+        }
+    }
+
+    /// <summary>Si el archivo es un WebP de verdad (cabecera «RIFF····WEBP»), y no una descarga a medias o una página de error.</summary>
+    private static bool IsWebp(string file)
+    {
+        try
+        {
+            using var stream = File.OpenRead(file);
+            Span<byte> header = stackalloc byte[12];
+            return stream.Read(header) == 12 && header[..4].SequenceEqual("RIFF"u8) && header[8..].SequenceEqual("WEBP"u8);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
+    private static void SavePng(BitmapSource image, string file)
+    {
+        var partial = file + ".part";
+        try
+        {
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(image));
+            using (var stream = File.Create(partial)) encoder.Save(stream);
+            File.Move(partial, file, overwrite: true);
+        }
+        catch (Exception ex)
+        {
+            Log.Debug($"No se ha podido guardar el logo {Path.GetFileName(file)} en PNG: {ex.Message}");
+            try { File.Delete(partial); } catch (IOException) { }
         }
     }
 
