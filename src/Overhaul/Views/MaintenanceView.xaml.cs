@@ -55,6 +55,30 @@ public partial class MaintenanceView : UserControl
 
     private void Restart_Click(object sender, RoutedEventArgs e) => RestartPrompt.Ask(this, "para terminar los cambios pendientes de Windows");
 
+    // ---- Revisar discos ----
+
+    private async void DisksTab_Checked(object sender, RoutedEventArgs e) => await DiskCheckState.Current.LoadAsync();
+
+    private async void ScanDisks_Click(object sender, RoutedEventArgs e)
+    {
+        await DiskCheckState.Current.LoadAsync(force: true);
+        await DiskCheckState.Current.ScanAllAsync();
+    }
+
+    private async void RepairDisk_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not DiskCheckItem item) return;
+        var letter = $"{item.Volume.Letter}:";
+        var answer = MessageBox.Show(Window.GetWindow(this),
+            $"{letter} tiene errores. Para repararlos, Windows lo revisará la próxima vez que reinicies el equipo, antes de arrancar, " +
+            "cuando no hay nada abierto en él. Puede tardar unos minutos (más en discos duros grandes): no apagues el equipo mientras tanto.\n\n" +
+            $"¿Dejar {letter} preparado para repararlo al reiniciar?",
+            "Reparar el disco", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);
+        if (answer == MessageBoxResult.Yes) await DiskCheckState.Current.ScheduleRepairAsync(item);
+    }
+
+    private void RestartForDisks_Click(object sender, RoutedEventArgs e) => RestartPrompt.Ask(this, "para revisar y reparar los discos");
+
     // ---- Liberar espacio ----
 
     private async void SpaceTab_Checked(object sender, RoutedEventArgs e) => await FreeSpaceState.Current.ScanAsync();

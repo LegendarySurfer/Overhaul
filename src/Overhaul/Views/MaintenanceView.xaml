@@ -5,13 +5,140 @@
              xmlns:maintenance="clr-namespace:Overhaul.Services.Maintenance">
     <StackPanel>
     <!-- Pestañas -->
-    <StackPanel Orientation="Horizontal" Margin="0,-6,0,10">
+    <WrapPanel Margin="0,-6,0,10">
         <RadioButton x:Name="AppsTab" Style="{StaticResource PivotTab}" GroupName="MaintenanceTabs" IsChecked="True"
                      Content="Apps de Windows" />
         <RadioButton x:Name="SpaceTab" Style="{StaticResource PivotTab}" GroupName="MaintenanceTabs"
                      Content="Liberar espacio" Checked="SpaceTab_Checked" />
         <RadioButton x:Name="RepairTab" Style="{StaticResource PivotTab}" GroupName="MaintenanceTabs"
                      Content="Reparar Windows" Checked="RepairTab_Checked" />
+        <RadioButton x:Name="DisksTab" Style="{StaticResource PivotTab}" GroupName="MaintenanceTabs"
+                     Content="Revisar discos" Checked="DisksTab_Checked" />
+    </WrapPanel>
+
+    <!-- ===== Revisar discos: chkdsk con MSFT_Volume ===== -->
+    <StackPanel DataContext="{x:Static maintenance:DiskCheckState.Current}"
+                Visibility="{Binding IsChecked, ElementName=DisksTab, Converter={StaticResource BoolToVisibility}}">
+        <!-- Reinicio pendiente para reparar -->
+        <Border Style="{StaticResource Card}" Margin="0,0,0,12" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                Visibility="{Binding RestartPending, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Reiniciar ahora" Style="{StaticResource AccentButtonStyle}" VerticalAlignment="Center"
+                        Click="RestartForDisks_Click" IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
+                <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE7E8;" FontSize="20" VerticalAlignment="Top"
+                           Margin="0,2,14,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="Hay que reiniciar el equipo" FontWeight="SemiBold" />
+                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0" Text="{Binding RestartText}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Revisar" Style="{StaticResource AccentButtonStyle}" MinWidth="110"
+                            VerticalAlignment="Top" Click="ScanDisks_Click" IsEnabled="{Binding CanScan}" />
+                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                        <Border Style="{StaticResource IconBackdrop}" />
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE9D9;" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    </Grid>
+                    <StackPanel Margin="12,0,16,0">
+                        <TextBlock Text="Revisar los discos en busca de errores" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Text="{Binding SummaryText}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap"
+                                   Text="Busca errores en cómo están guardados los archivos (por ejemplo, después de un apagón o de un cuelgue), como chkdsk. La revisión se hace con el equipo funcionando y no cambia nada; si encuentra errores, los repara Windows al reiniciar, antes de arrancar." />
+                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
+                                   Text="Tarda de uno a varios minutos por disco. Cómo está el disco por dentro (su desgaste y sus fallos) lo ves en Equipo › Salud de los discos." />
+                        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                   Visibility="{Binding IsNotAdministrator, Converter={StaticResource BoolToVisibility}}"
+                                   Text="Para revisar y reparar los discos hace falta abrir Overhaul con permisos de administrador." />
+                    </StackPanel>
+                </DockPanel>
+
+                <TextBlock Text="{Binding Result}" Margin="44,12,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
+                           Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Succeeded}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </Border>
+
+        <!-- Los discos -->
+        <Border Style="{StaticResource Card}" Margin="0,12,0,12" Padding="20,16,20,4"
+                Visibility="{Binding IsLoaded, Converter={StaticResource BoolToVisibility}}">
+            <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="0,0,0,12">
+                            <StackPanel DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Top">
+                                <TextBlock Text="{Binding StatusText}" HorizontalAlignment="Right" FontWeight="SemiBold" Margin="0,1,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Status}" Value="Clean">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Status}" Value="FixedOnline">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Status}" Value="NeedsRepair">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Status}" Value="Retry">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Status}" Value="Scheduled">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Status}" Value="Failed">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <Button Content="Reparar al reiniciar" Margin="0,8,0,0" HorizontalAlignment="Right" Click="RepairDisk_Click"
+                                        IsEnabled="{Binding CanRepair, Source={x:Static maintenance:DiskCheckState.Current}}"
+                                        Visibility="{Binding NeedsRepair, Converter={StaticResource BoolToVisibility}}" />
+                            </StackPanel>
+                            <Grid DockPanel.Dock="Left" Width="20" Margin="0,2,12,0" VerticalAlignment="Top">
+                                <ProgressBar IsIndeterminate="True" Width="16" VerticalAlignment="Center"
+                                             Visibility="{Binding IsChecking, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock FontSize="16" HorizontalAlignment="Center" Text="&#xEDA2;"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource IconText}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsChecking}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Details}" FontSize="12" Margin="0,2,0,0"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                <TextBlock Text="{Binding MessageText}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
     </StackPanel>
 
     <!-- ===== Reparar Windows: DISM y SFC ===== -->

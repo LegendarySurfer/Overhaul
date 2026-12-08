@@ -31,7 +31,7 @@ public sealed record NetworkSection(string Title, string Description, string Gly
 public sealed record EbookSection(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
     : Section(Title, Description, Glyph, Features);
 
-/// <summary>La sección Mantenimiento (tiene su propia vista: quitar las apps de Windows, liberar espacio y reparar Windows; lo demás, próximamente).</summary>
+/// <summary>La sección Mantenimiento (tiene su propia vista: quitar las apps de Windows, liberar espacio, reparar Windows y revisar los discos; lo demás, próximamente).</summary>
 public sealed record MaintenanceSection(string Title, string Description, string Glyph, IReadOnlyList<string> Features)
     : Section(Title, Description, Glyph, Features);
 
@@ -72,10 +72,10 @@ public static class Sections
             "",
             ["Carpetas del usuario", "Lista de aplicaciones instaladas", "Perfiles Wi-Fi", "Clave OEM de Windows", "Marcadores de los navegadores"]),
         new MaintenanceSection("Mantenimiento",
-            "Quita las apps que trae Windows y no usas, libera espacio en el disco y repara los archivos dañados de Windows. Pronto, también revisión del sistema.",
+            "Quita las apps que trae Windows y no usas, libera espacio, repara los archivos dañados de Windows y revisa los discos en busca de errores.",
             "",
             // Lo que falta (sale en «Próximamente»).
-            ["Revisar el disco en busca de errores", "Analizar el equipo con Microsoft Defender",
+            ["Analizar el equipo con Microsoft Defender",
              "Elegir qué programas se abren al encender el ordenador", "Arreglar problemas de conexión reiniciando la red"]),
         new NetworkSection("Red e IoT",
             "Encuentra los aparatos de tu red (ordenadores, móviles, cámaras, placas ESP32…) y habla con las placas conectadas por USB.",
