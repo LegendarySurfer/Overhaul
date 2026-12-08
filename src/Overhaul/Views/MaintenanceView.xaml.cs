@@ -36,6 +36,25 @@ public partial class MaintenanceView : UserControl
 
     private async void Rescan_Click(object sender, RoutedEventArgs e) => await WindowsAppsState.Current.ScanAsync(force: true);
 
+    // ---- Reparar Windows ----
+
+    private void RepairTab_Checked(object sender, RoutedEventArgs e) => RepairState.Current.Refresh();
+
+    private async void Repair_Click(object sender, RoutedEventArgs e)
+    {
+        var state = RepairState.Current;
+        var before = state.RestartPending
+            ? "Windows tiene cambios pendientes de reiniciar: conviene reiniciar antes, porque si no SFC podría no poder terminar.\n\n"
+            : "";
+        var answer = MessageBox.Show(Window.GetWindow(this),
+            before + "Se comprobarán y repararán los archivos de Windows con DISM y SFC. Tarda de 10 a 30 minutos y puedes seguir " +
+            "usando el equipo mientras tanto; tus programas y tus archivos no se tocan.\n\n¿Reparar Windows ahora?",
+            "Reparar Windows", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);
+        if (answer == MessageBoxResult.Yes) await state.RepairAsync();
+    }
+
+    private void Restart_Click(object sender, RoutedEventArgs e) => RestartPrompt.Ask(this, "para terminar los cambios pendientes de Windows");
+
     // ---- Liberar espacio ----
 
     private async void SpaceTab_Checked(object sender, RoutedEventArgs e) => await FreeSpaceState.Current.ScanAsync();

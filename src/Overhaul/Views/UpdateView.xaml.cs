@@ -42,27 +42,7 @@ public partial class UpdateView : UserControl
         }
     }
 
-    private void Reboot_Click(object sender, RoutedEventArgs e)
-    {
-        var answer = MessageBox.Show(Window.GetWindow(this)!,
-            "El equipo se reiniciará en unos segundos. Guarda antes lo que tengas abierto en otros programas.\n\n¿Reiniciar ahora?",
-            "Overhaul", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (answer != MessageBoxResult.Yes) return;
-
-        try
-        {
-            Log.Info("Reiniciando el equipo para terminar de instalar las actualizaciones.");
-            Process.Start(new ProcessStartInfo("shutdown.exe", "/r /t 5 /c \"Overhaul: reinicio para terminar de instalar las actualizaciones.\"")
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            })?.Dispose();
-        }
-        catch (Exception ex)
-        {
-            Log.Error("No se ha podido reiniciar el equipo", ex);
-        }
-    }
+    private void Reboot_Click(object sender, RoutedEventArgs e) => RestartPrompt.Ask(this, "para terminar de instalar las actualizaciones");
 
     private void OpenSettings_Click(object sender, RoutedEventArgs e)
     {

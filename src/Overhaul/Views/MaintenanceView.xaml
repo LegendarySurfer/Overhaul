@@ -10,6 +10,140 @@
                      Content="Apps de Windows" />
         <RadioButton x:Name="SpaceTab" Style="{StaticResource PivotTab}" GroupName="MaintenanceTabs"
                      Content="Liberar espacio" Checked="SpaceTab_Checked" />
+        <RadioButton x:Name="RepairTab" Style="{StaticResource PivotTab}" GroupName="MaintenanceTabs"
+                     Content="Reparar Windows" Checked="RepairTab_Checked" />
+    </StackPanel>
+
+    <!-- ===== Reparar Windows: DISM y SFC ===== -->
+    <StackPanel DataContext="{x:Static maintenance:RepairState.Current}"
+                Visibility="{Binding IsChecked, ElementName=RepairTab, Converter={StaticResource BoolToVisibility}}">
+        <!-- Reinicio pendiente -->
+        <Border Style="{StaticResource Card}" Margin="0,0,0,12" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                Visibility="{Binding RestartPending, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Reiniciar ahora" Style="{StaticResource AccentButtonStyle}" VerticalAlignment="Center"
+                        Click="Restart_Click" IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
+                <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE7E8;" FontSize="20" VerticalAlignment="Top"
+                           Margin="0,2,14,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="Hay que reiniciar el equipo" FontWeight="SemiBold" />
+                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0" Text="{Binding RestartText}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Reparar" Style="{StaticResource AccentButtonStyle}" MinWidth="110"
+                            VerticalAlignment="Top" Click="Repair_Click" IsEnabled="{Binding CanRepair}" />
+                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                        <Border Style="{StaticResource IconBackdrop}" />
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE90F;" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    </Grid>
+                    <StackPanel Margin="12,0,16,0">
+                        <TextBlock Text="Reparar archivos dañados de Windows" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap"
+                                   Text="Si Windows da errores raros, se cuelga o algo dejó de funcionar sin motivo, puede que tenga archivos dañados. Esto los busca y los arregla con las herramientas del propio Windows, DISM y SFC, sin tocar tus programas ni tus archivos." />
+                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
+                                   Text="Tarda de 10 a 30 minutos según el equipo, y puedes seguir usándolo mientras tanto. Si Windows está dañado, DISM descarga lo que falte de Windows Update, así que conviene tener internet." />
+                        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                   Visibility="{Binding IsNotAdministrator, Converter={StaticResource BoolToVisibility}}"
+                                   Text="Para reparar Windows hace falta abrir Overhaul con permisos de administrador." />
+                        <TextBlock Text="{Binding LastRunText}" Margin="0,8,0,0" TextWrapping="Wrap" Style="{StaticResource SecondaryText}"
+                                   Visibility="{Binding ShowLastRun, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                </DockPanel>
+
+                <TextBlock Text="{Binding Result}" Margin="44,12,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
+                           Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Succeeded}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </Border>
+
+        <!-- Los dos pasos -->
+        <Border Style="{StaticResource Card}" Margin="0,12,0,12" Padding="20,16,20,4">
+            <ItemsControl ItemsSource="{Binding Steps}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="0,0,0,12">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding StateText}" Margin="16,1,0,0" VerticalAlignment="Top" FontWeight="SemiBold">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding State}" Value="Healthy">
+                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding State}" Value="Repaired">
+                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding State}" Value="NotRepaired">
+                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding State}" Value="Failed">
+                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <Grid DockPanel.Dock="Left" Width="20" Margin="0,2,12,0" VerticalAlignment="Top">
+                                <ProgressBar IsIndeterminate="True" Width="16" VerticalAlignment="Center"
+                                             Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock FontSize="16" HorizontalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource IconText}">
+                                            <Setter Property="Text" Value="&#xEA3A;" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding State}" Value="Running">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding State}" Value="Healthy">
+                                                    <Setter Property="Text" Value="&#xE73E;" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding State}" Value="Repaired">
+                                                    <Setter Property="Text" Value="&#xE73E;" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding State}" Value="NotRepaired">
+                                                    <Setter Property="Text" Value="&#xE7BA;" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding State}" Value="Failed">
+                                                    <Setter Property="Text" Value="&#xEA39;" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                           Visibility="{Binding HasDetail, Converter={StaticResource BoolToVisibility}}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
     </StackPanel>
 
     <!-- ===== Liberar espacio: se calcula al abrir la pestaña ===== -->
