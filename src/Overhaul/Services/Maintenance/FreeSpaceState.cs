@@ -1,0 +1,420 @@
+using System.ComponentModel;
+using System.Globalization;
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Json;
+using System.Windows;
+using Overhaul.Services.Usb;
+
+namespace Overhaul.Services.Maintenance;
+
+/// <summary>
+/// Una casilla de Liberar espacio. Cleaners son los limpiadores de Windows que la forman (claves de VolumeCaches);
+/// Slow, si tarda en calcularse (se calcula la última); Warning, lo que se pierde al borrarlo (sale al confirmar).
+/// </summary>
+public sealed record SpaceCleanup(string Id, string Name, string Description, bool Recommended, string[] Cleaners,
+    bool Slow = false, string? Warning = null);
+
+public static class SpaceCleanupCatalog
+{
+    /// <summary>
+    /// Lo que Overhaul ofrece borrar, en el orden en que sale. Se dejan fuera a propósito los limpiadores que borran cosas
+    /// que se pueden echar de menos: la carpeta Descargas (DownloadsFolder), los archivos para restablecer Windows
+    /// (Windows ESD installation files), los idiomas (Language Pack), los drivers anteriores (Device Driver Packages),
+    /// las versiones del Historial de archivos (User file versions) y otros que ya no sirven en Windows 10 y 11.
+    /// </summary>
+    public static IReadOnlyList<SpaceCleanup> All { get; } =
+    [
+        new("temporales", "Archivos temporales",
+            "Lo que dejan los programas y Windows en las carpetas temporales y nadie ha usado en la última semana.",
+            true, ["Temporary Files"]),
+        new("windows-old", "Instalación anterior de Windows (Windows.old)",
+            "La copia de la versión anterior que Windows guarda después de una actualización grande, por si quieres volver a ella.",
+            true, ["Previous Installations"],
+            Warning: "Después ya no se podrá volver a la versión anterior de Windows. Si desde la actualización te falta algún archivo, búscalo antes en C:\\Windows.old."),
+        new("windows-update", "Limpieza de Windows Update",
+            "Versiones antiguas de las actualizaciones que ya no hacen falta. Es lo que más tarda.",
+            true, ["Update Cleanup"], Slow: true,
+            Warning: "La limpieza de Windows Update puede tardar bastantes minutos."),
+        new("optimizacion-distribucion", "Optimización de distribución",
+            "Actualizaciones que el equipo guarda para pasárselas a otros equipos de la red.",
+            true, ["Delivery Optimization Files"]),
+        new("restos-instalacion", "Restos de instalar y actualizar Windows",
+            "Archivos temporales y registros que dejan la instalación, las actualizaciones y el restablecimiento de Windows.",
+            true, ["Temporary Setup Files", "Windows Upgrade Log Files", "Setup Log Files", "Upgrade Discarded Files",
+                "Windows Reset Log Files", "Active Setup Temp Folders", "Old ChkDsk Files"]),
+        new("informes-errores", "Informes de errores",
+            "Informes de fallos de programas que Windows guarda para enviarlos a Microsoft, y los registros del Centro de opiniones.",
+            true, ["Windows Error Reporting Files", "Feedback Hub Archive log files", "Diagnostic Data Viewer database files"]),
+        new("miniaturas", "Miniaturas",
+            "Las vistas previas de fotos y vídeos del Explorador de archivos. Se vuelven a crear solas.",
+            true, ["Thumbnail Cache"]),
+        new("sombreadores", "Caché de sombreadores de DirectX",
+            "Lo que guardan los juegos y la tarjeta gráfica para arrancar antes. Se vuelve a crear sola.",
+            true, ["D3D Shader Cache"]),
+        new("defender", "Archivos de Microsoft Defender",
+            "Archivos que deja el antivirus de Windows al analizar el equipo.",
+            true, ["Windows Defender"]),
+        new("otros", "Otros restos",
+            "Caché de Internet Explorer, controles descargados, páginas sin conexión, contenido de demostración de las tiendas y BranchCache.",
+            true, ["Internet Cache Files", "Downloaded Program Files", "Offline Pages Files", "RetailDemo Offline Content", "BranchCache"]),
+        new("papelera", "Papelera de reciclaje",
+            "Lo que has borrado y sigue en la papelera.",
+            false, ["Recycle Bin"],
+            Warning: "Lo que hay en la papelera ya no se podrá recuperar."),
+        new("volcados", "Volcados de memoria",
+            "Lo que guarda Windows cuando el equipo se cuelga con una pantalla azul. Solo sirve para averiguar el motivo.",
+            false, ["System error memory dump files", "System error minidump files"]),
+    ];
+}
+
+/// <summary>Una casilla de Liberar espacio en este equipo: cuánto ocupa lo suyo y si está marcada.</summary>
+public sealed class FreeSpaceItem(SpaceCleanup cleanup, IReadOnlyList<string> cleaners, bool isChecked, Action<FreeSpaceItem> changed)
+    : INotifyPropertyChanged
+{
+    private bool _isChecked = isChecked;
+    private readonly Dictionary<string, CleanerResult> _results = new(StringComparer.OrdinalIgnoreCase);
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public SpaceCleanup Cleanup { get; } = cleanup;
+
+    /// <summary>Los limpiadores de la casilla que hay en este Windows.</summary>
+    public IReadOnlyList<string> Cleaners { get; } = cleaners;
+
+    public string Name => Cleanup.Name;
+    public string Description => Cleanup.Description;
+
+    public bool IsMeasured => _results.Count == Cleaners.Count;
+    public long Bytes => _results.Values.Sum(r => r.Bytes);
+    public bool HasSomething => IsMeasured && Bytes > 0;
+
+    /// <summary>No se ha podido calcular ninguno de sus limpiadores.</summary>
+    public bool Failed => IsMeasured && _results.Values.All(r => r.Failed);
+
+    public string SizeText => !IsMeasured ? "Calculando…" : Failed ? "No se ha podido calcular" : Bytes > 0 ? FreeSpaceState.FormatSize(Bytes) : "Nada";
+
+    public string? Tooltip => Failed ? string.Join("\n", _results.Values.Select(r => $"{r.Key}: {r.Problem}")) : null;
+
+    public bool IsChecked
+    {
+        get => _isChecked;
+        set
+        {
+            if (_isChecked == value) return;
+            _isChecked = value;
+            Notify();
+            changed(this);
+        }
+    }
+
+    /// <summary>Lo que ocupa lo de uno de sus limpiadores.</summary>
+    internal long BytesOf(string key) => _results.TryGetValue(key, out var result) ? result.Bytes : 0;
+
+    internal void Reset()
+    {
+        _results.Clear();
+        NotifySize();
+    }
+
+    internal void Measured(CleanerResult result)
+    {
+        _results[result.Key] = result;
+        NotifySize();
+    }
+
+    private void NotifySize()
+    {
+        foreach (var name in new[] { nameof(IsMeasured), nameof(Bytes), nameof(HasSomething), nameof(Failed), nameof(SizeText), nameof(Tooltip) })
+        {
+            Notify(name);
+        }
+    }
+
+    public override string ToString() => Name;
+
+    private void Notify([CallerMemberName] string name = "") => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
+/// <summary>
+/// Estado de Mantenimiento › Liberar espacio: cuánto ocupa lo que se puede borrar de la unidad de Windows, qué borrar
+/// (se recuerda en config\liberar-espacio.json) y borrarlo con los limpiadores de Windows (ver WindowsCleaners).
+/// </summary>
+public sealed class FreeSpaceState : INotifyPropertyChanged
+{
+    public static FreeSpaceState Current { get; } = new();
+
+    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    private List<FreeSpaceItem> _items = [];
+    private Dictionary<string, bool>? _choices;
+    private bool _scanning;
+
+    private FreeSpaceState()
+    {
+        TaskManager.Current.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(TaskManager.IsBusy)) NotifySelection();
+        };
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public IReadOnlyList<FreeSpaceItem> Items => _items;
+    public bool IsScanning { get; private set; }
+    public bool IsScanned { get; private set; }
+    public string Error { get; private set; } = "";
+    public bool HasError => Error.Length > 0;
+    public string ScanStatus { get; private set; } = "";
+
+    public bool IsAdministrator { get; } = Elevation.IsAdministrator();
+    public bool IsNotAdministrator => !IsAdministrator;
+
+    // ---- La unidad de Windows ----
+
+    public string Drive { get; } = WindowsCleaners.SystemVolume.TrimEnd('\\');
+    public long FreeBytes { get; private set; }
+    public long TotalBytes { get; private set; }
+    public double UsedPercent => TotalBytes > 0 ? 100.0 * (TotalBytes - FreeBytes) / TotalBytes : 0;
+    public bool IsLow => TotalBytes > 0 && (FreeBytes < 10_000_000_000 || FreeBytes < TotalBytes / 10);
+
+    public string DriveText => TotalBytes > 0
+        ? $"{Drive} tiene {FormatSize(FreeBytes)} libres de {FormatSize(TotalBytes)}."
+        : $"No se ha podido ver cuánto espacio libre tiene {Drive}.";
+
+    // ---- Lo marcado ----
+
+    public long SelectedBytes => _items.Where(i => i.IsChecked && i.HasSomething).Sum(i => i.Bytes);
+    public long AvailableBytes => _items.Where(i => i.HasSomething).Sum(i => i.Bytes);
+    public bool CanClean => SelectedBytes > 0 && !IsScanning && TaskManager.Current.IsIdle;
+    public bool CanRescan => IsScanned && !IsScanning && TaskManager.Current.IsIdle;
+    public string CleanText => SelectedBytes > 0 ? $"Liberar {FormatSize(SelectedBytes)}" : "Liberar";
+
+    /// <summary>Las casillas que se van a borrar (marcadas y con algo).</summary>
+    public IReadOnlyList<FreeSpaceItem> Selected => _items.Where(i => i.IsChecked && i.HasSomething).ToList();
+
+    public string SummaryText =>
+        HasError && !IsScanning ? "No se ha podido calcular cuánto se puede liberar."
+        : IsScanning ? (ScanStatus.Length > 0 ? ScanStatus : "Calculando cuánto se puede liberar…")
+        : !IsScanned ? "Calculando cuánto se puede liberar…"
+        : AvailableBytes == 0 ? "No hay nada que liberar: está todo limpio."
+        : SelectedBytes == 0 ? $"Se pueden liberar hasta {FormatSize(AvailableBytes)}; marca lo que quieras borrar."
+        : SelectedBytes == AvailableBytes ? $"Con lo marcado se liberan {FormatSize(SelectedBytes)}."
+        : $"Con lo marcado se liberan {FormatSize(SelectedBytes)} (hasta {FormatSize(AvailableBytes)} marcándolo todo).";
+
+    // ---- Resultado de lo último que se ha hecho ----
+
+    public string Result { get; private set; } = "";
+    public bool HasResult => Result.Length > 0;
+    public bool Succeeded { get; private set; }
+
+    private static string ChoicesFile => Path.Combine(AppPaths.Config, "liberar-espacio.json");
+
+    /// <summary>Calcula cuánto ocupa cada cosa (la primera vez que se abre la pestaña, o siempre con force).</summary>
+    public async Task ScanAsync(bool force = false)
+    {
+        RefreshDrive();
+        if (_scanning || (IsScanned && !force)) return;
+        _scanning = true;
+        IsScanning = true;
+        Error = "";
+        ScanStatus = "";
+        NotifyAll();
+        try
+        {
+            if (_items.Count == 0)
+            {
+                var installed = await Task.Run(() => WindowsCleaners.Installed());
+                _choices ??= await Task.Run(LoadChoices);
+                _items = SpaceCleanupCatalog.All
+                    .Select(c => (Cleanup: c, Cleaners: c.Cleaners.Where(installed.Contains).ToList()))
+                    .Where(c => c.Cleaners.Count > 0)
+                    .Select(c => new FreeSpaceItem(c.Cleanup, c.Cleaners,
+                        _choices.TryGetValue(c.Cleanup.Id, out var clean) ? clean : c.Cleanup.Recommended, ItemChanged))
+                    .ToList();
+                Notify(nameof(Items));
+            }
+            foreach (var item in _items) item.Reset();
+            NotifySelection();
+
+            // Lo lento (la limpieza de Windows Update), al final, para que lo demás salga cuanto antes.
+            var order = _items.OrderBy(i => i.Cleanup.Slow).SelectMany(i => i.Cleaners.Select(key => (Item: i, Key: key))).ToList();
+            var owners = order.ToDictionary(o => o.Key, o => o.Item, StringComparer.OrdinalIgnoreCase);
+            var dispatcher = Application.Current.Dispatcher;
+            var started = DateTime.Now;
+            ScanStatus = order.Count > 0 ? $"Calculando: {order[0].Item.Name}…" : "";
+            NotifySelection();
+            await WindowsCleaners.Measure(order.Select(o => o.Key).ToList(), result => dispatcher.Invoke(() =>
+            {
+                var item = owners[result.Key];
+                item.Measured(result);
+                if (result.Failed) Log.Debug($"Liberar espacio: «{result.Key}» no se ha podido calcular: {result.Problem}.");
+                var next = order.FirstOrDefault(o => !o.Item.IsMeasured).Item;
+                ScanStatus = next is null ? "" : $"Calculando: {next.Name}…";
+                NotifySelection();
+            }));
+            IsScanned = true;
+            Log.Debug($"Liberar espacio: calculado en {(DateTime.Now - started).TotalSeconds:0} s; " +
+                      string.Join(", ", _items.Select(i => $"{i.Name} {i.SizeText}")) + ".");
+        }
+        catch (Exception ex)
+        {
+            Error = $"No se ha podido calcular cuánto se puede liberar: {ex.Message.TrimEnd('.')}.";
+            Log.Error(Error.TrimEnd('.'), ex);
+        }
+        finally
+        {
+            _scanning = false;
+            IsScanning = false;
+            ScanStatus = "";
+            NotifyAll();
+        }
+    }
+
+    /// <summary>Borra lo marcado con los limpiadores de Windows y vuelve a calcular.</summary>
+    public async Task CleanAsync()
+    {
+        var items = Selected.ToList();
+        if (items.Count == 0) return;
+        var keys = items.SelectMany(i => i.Cleaners.Select(key => (Item: i, Key: key))).ToList();
+        var results = new List<CleanerResult>();
+        RefreshDrive();
+        var before = FreeBytes;
+        SetResult("", true);
+
+        var outcome = await TaskManager.Current.RunAsync("Liberar espacio", async context =>
+        {
+            // El progreso se reparte según lo que ocupa cada limpiador (cada uno cuenta al menos un poco).
+            var weights = keys.Select(k => (double)Math.Max(k.Item.BytesOf(k.Key), 1_000_000)).ToList();
+            var total = weights.Sum();
+            await WindowsCleaners.Clean(keys.Select(k => k.Key).ToList(), results, (index, fraction) =>
+            {
+                var done = weights.Take(index).Sum() + weights[index] * fraction;
+                var item = keys[index].Item;
+                var position = items.IndexOf(item) + 1;
+                context.Report($"Borrando: {item.Name} ({position} de {items.Count})…", 100 * done / total);
+            }, context.Token);
+        });
+
+        if (outcome == TaskOutcome.Rejected) return;
+        RefreshDrive();
+        var freed = Math.Max(0, FreeBytes - before);
+        var failed = items.Where(i => results.Any(r => r.Failed && i.Cleaners.Contains(r.Key, StringComparer.OrdinalIgnoreCase)))
+            .Select(i => i.Name).ToList();
+        foreach (var result in results)
+        {
+            if (result.Failed) Log.Warning($"Liberar espacio: «{result.Key}» no se ha podido limpiar: {result.Problem}.");
+            else Log.Debug($"Liberar espacio: «{result.Key}» ha liberado {FormatSize(result.Bytes)}.");
+        }
+
+        var freedText = freed >= 1_000_000 ? $"se han liberado {FormatSize(freed)}" : "apenas ha cambiado el espacio libre";
+        var text = outcome switch
+        {
+            TaskOutcome.Cancelled => $"Cancelado; hasta entonces {freedText}.",
+            TaskOutcome.Failed => "Algo ha fallado al liberar espacio; el motivo está en el registro.",
+            _ when failed.Count > 0 => $"Hecho: {freedText}. No se ha podido limpiar del todo: {string.Join(", ", failed)} (el motivo está en el registro).",
+            _ => $"Listo: {freedText}. {DriveText}",
+        };
+        SetResult(text, outcome == TaskOutcome.Completed && failed.Count == 0);
+        if (outcome == TaskOutcome.Completed) Log.Success($"Liberar espacio: {text}");
+        await ScanAsync(force: true);
+    }
+
+    private void RefreshDrive()
+    {
+        try
+        {
+            var drive = new DriveInfo(WindowsCleaners.SystemVolume);
+            FreeBytes = drive.AvailableFreeSpace;
+            TotalBytes = drive.TotalSize;
+        }
+        catch (Exception ex)
+        {
+            Log.Debug($"No se ha podido ver el espacio libre de {Drive}: {ex.Message}");
+            FreeBytes = TotalBytes = 0;
+        }
+        foreach (var name in new[] { nameof(FreeBytes), nameof(TotalBytes), nameof(UsedPercent), nameof(IsLow), nameof(DriveText) }) Notify(name);
+    }
+
+    private void ItemChanged(FreeSpaceItem item)
+    {
+        if (_choices is null) return;
+        _choices[item.Cleanup.Id] = item.IsChecked;
+        SaveChoices();
+        NotifySelection();
+    }
+
+    private void SetResult(string text, bool good)
+    {
+        void Apply()
+        {
+            Result = text;
+            Succeeded = good;
+            foreach (var name in new[] { nameof(Result), nameof(HasResult), nameof(Succeeded) }) Notify(name);
+        }
+        if (Application.Current.Dispatcher.CheckAccess()) Apply();
+        else Application.Current.Dispatcher.Invoke(Apply);
+    }
+
+    /// <summary>Tamaño para la lista: en GB a partir de 1 GB, en MB por debajo y en KB si no llega a 1 MB.</summary>
+    public static string FormatSize(long bytes) => bytes >= 1_000_000
+        ? UsbDisks.FormatSize(bytes)
+        : Math.Max(1, bytes / 1000).ToString(Spanish) + " KB";
+
+    // ---- Lo marcado y desmarcado, en config\liberar-espacio.json ----
+
+    /// <summary>Las casillas que se han marcado para borrar y las que se han desmarcado (las demás, como venga en la lista).</summary>
+    private sealed record SavedChoices(List<string> Clean, List<string> Keep);
+
+    private static Dictionary<string, bool> LoadChoices()
+    {
+        var choices = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            if (!File.Exists(ChoicesFile)) return choices;
+            var saved = JsonSerializer.Deserialize<SavedChoices>(File.ReadAllText(ChoicesFile), Json);
+            foreach (var id in saved?.Clean ?? []) choices[id] = true;
+            foreach (var id in saved?.Keep ?? []) choices[id] = false;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning($"No se ha podido leer qué borrar al liberar espacio: {ex.Message}");
+        }
+        return choices;
+    }
+
+    private void SaveChoices()
+    {
+        if (_choices is null) return;
+        try
+        {
+            AppPaths.Ensure(AppPaths.Config);
+            var saved = new SavedChoices(
+                _choices.Where(c => c.Value).Select(c => c.Key).Order(StringComparer.Ordinal).ToList(),
+                _choices.Where(c => !c.Value).Select(c => c.Key).Order(StringComparer.Ordinal).ToList());
+            File.WriteAllText(ChoicesFile, JsonSerializer.Serialize(saved, Json), new UTF8Encoding(false));
+        }
+        catch (Exception ex)
+        {
+            Log.Debug($"No se ha podido guardar qué borrar al liberar espacio: {ex.Message}");
+        }
+    }
+
+    private void NotifySelection()
+    {
+        foreach (var name in new[] { nameof(SelectedBytes), nameof(AvailableBytes), nameof(CanClean), nameof(CanRescan), nameof(CleanText),
+                     nameof(SummaryText), nameof(ScanStatus) })
+        {
+            Notify(name);
+        }
+    }
+
+    private void NotifyAll()
+    {
+        foreach (var name in new[] { nameof(Items), nameof(IsScanning), nameof(IsScanned), nameof(Error), nameof(HasError) }) Notify(name);
+        NotifySelection();
+    }
+
+    private void Notify([CallerMemberName] string name = "") => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}

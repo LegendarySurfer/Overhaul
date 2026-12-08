@@ -47,7 +47,7 @@ Ese mismo USB sirve también para **instalar Windows o Linux**: Overhaul lo prep
 | 📋 | **Ficha y licencia** | Todo el hardware del equipo (placa, memoria ranura por ranura, pantallas, discos, red…), **si Windows está activado y la clave que trae la placa**. La guarda como una página web **sin datos personales** (ni claves, ni números de serie, ni datos de red), lista para enseñarla si vendes el equipo, imprimirla o pasarla a PDF. |
 | 📦 | **Apps** | Marca las aplicaciones que quieres (Chrome, Discord, VLC, 7-Zip, LibreOffice, las de ArtCraft, la de los drivers de tu gráfica…) y se instalan solas. Recuerda tu selección para la próxima vez y no te deja reinstalar lo que ya tienes. |
 | 🔄 | **Actualizar** | Busca e instala las actualizaciones de **Windows Update**, también drivers y el antivirus, y te avisa cuando hay que reiniciar. Pone al día **todas tus aplicaciones** de una vez, sin ventanas, y las de la **Microsoft Store**, viendo el progreso de cada una. En **Drivers** ves el de cada pieza del equipo, las que no tienen driver y los nuevos que hay, y en los HP, Dell y Lenovo profesionales instalas los drivers, la BIOS y el firmware de su fabricante con su herramienta oficial. |
-| 🧹 | **Mantenimiento** | **Quita las apps que trae Windows y no usas** (Candy Crush, Xbox, Clipchamp, Noticias, las que Microsoft ya ha retirado…) para todos los usuarios del equipo y **sin que vuelvan** con las actualizaciones. Vienen marcadas las que casi nadie usa, cada una dice para qué sirve y recuerda lo que eliges. También impide que Windows instale por su cuenta juegos y apps de publicidad. |
+| 🧹 | **Mantenimiento** | **Quita las apps que trae Windows y no usas** (Candy Crush, Xbox, Clipchamp, Noticias, las que Microsoft ya ha retirado…) para todos los usuarios del equipo y **sin que vuelvan** con las actualizaciones. Vienen marcadas las que casi nadie usa, cada una dice para qué sirve y recuerda lo que eliges. También impide que Windows instale por su cuenta juegos y apps de publicidad. **Libera espacio** en el disco de Windows con los mismos limpiadores que el Liberador de espacio de Windows: archivos temporales, la carpeta `Windows.old`, la limpieza de Windows Update, la optimización de distribución, informes de errores, miniaturas… Dice cuánto ocupa cada cosa y vienen marcadas las que se pueden borrar sin perder nada (la papelera y los volcados de memoria, solo si los marcas). |
 | 📡 | **Red e IoT** | Encuentra en unos segundos **todos los aparatos de tu red** con su nombre, su fabricante y sus servicios (web, MQTT, escritorio remoto, cámaras…), con un botón para abrir su web. Te avisa de los **aparatos nuevos**, **enciende tus PC a distancia** y tiene un **monitor serie** para tus placas ESP32 y Arduino. |
 | 📚 | **Ebook** | Detecta tu lector (**Kindle**, también los de 2024 en adelante, **Kobo**, **PocketBook** o **Tolino**) y te enseña **sus libros con portada**, para buscarlos, ordenarlos y borrarlos. **Arrastra tus libros** (EPUB, Word, PDF, AZW3, MOBI, FB2, TXT o HTML) y se convierten **sin Calibre** al formato que mejor lee tu lector, con su índice y su portada, eligiendo el formato con un consejo de cuál te conviene. Arregla las portadas que el Kindle enseña en gris. Una barra te dice **cuánto espacio le queda** y con «Ver qué ocupa más» borras lo que sobra. En los Kindle, reconoce el modelo y **lo actualiza** con la versión oficial de Amazon. Sin lector, guarda los libros convertidos en una carpeta. |
 | 💾 | **Preparar USB** | En *Ajustes*, en su propia pestaña. Muestra los USB conectados y si tienen Ventoy y qué versión. Con un botón prepara un USB: instala o actualiza Ventoy, crea las carpetas para las ISOs y copia Overhaul. También el USB desde el que se ejecuta: Overhaul se abre un momento desde el equipo y vuelve al USB con todos sus datos. Al instalar Ventoy de cero puede guardar antes lo que había en el USB y devolverlo después. Si un USB tiene un Ventoy antiguo, lo actualiza con un clic sin borrar nada. Descarga las ISO de Windows y Linux en cualquier USB sin formatearlo. Expulsa los USB con seguridad y, el suyo, cerrándose antes y avisando de cuándo se puede retirar. |
@@ -84,7 +84,7 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 | 📡 | Red e IoT | Encontrar los aparatos de tu red (sensores, cámaras, placas ESP32…) y hablar con tus placas por USB, sin instalar nada | 0.4 | ✅ |
 | 🗄️ | Copia de seguridad | Guardar tus cosas antes de formatear y recuperarlas después | 0.5 | ⏳ |
 | 🧹 | Mantenimiento | Limpiar, reparar y acelerar Windows | 0.6 | 🔨 |
-| 📚 | Libros electrónicos | Ver los libros de tu Kindle, Kobo o PocketBook y añadir nuevos, convertidos para que se lean bien y con su portada | 0.7 | 🧪 |
+| 📚 | Libros electrónicos | Ver los libros de tu Kindle, Kobo o PocketBook y añadir nuevos, convertidos para que se lean bien y con su portada | 0.7 | ✅ |
 | ⚙️ | Ajustes | Preferencias de Overhaul: siempre visible, transparencia y tema | 1.0 | ✅ |
 | 🪄 | Modo automático | Un solo botón que deja el equipo listo después de formatear | 1.0 | ⏳ |
 
@@ -186,9 +186,14 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
   que hay en el equipo, por grupos (retiradas por Microsoft, juegos y apps de otras empresas, apps de Microsoft, Xbox), cada una con
   para qué sirve y marcadas las que casi nadie usa. Se quitan para todos los usuarios, dejan de prepararse para los usuarios nuevos y
   se apuntan como quitadas para que las actualizaciones grandes de Windows no las reinstalen. Lo marcado se recuerda en
-  `configpps-de-windows.json`
+  `config\apps-de-windows.json`
 - [x] Impedir que Windows instale por su cuenta juegos y apps de publicidad (para tu usuario y los que se creen después)
-- [ ] Liberar espacio: archivos temporales y la carpeta `Windows.old`
+- [x] Liberar espacio en el disco de Windows con los limpiadores del propio Windows (los del Liberador de espacio): archivos
+  temporales, la instalación anterior (`Windows.old`), la limpieza de Windows Update, la optimización de distribución, restos de
+  instalar y actualizar Windows, informes de errores, miniaturas, la caché de DirectX, Microsoft Defender y otros restos; la
+  papelera y los volcados de memoria, sin marcar. Dice cuánto ocupa cada cosa y cuánto espacio libre queda, avisa de lo que no se
+  puede deshacer y recuerda lo marcado en `config\liberar-espacio.json`. Nunca toca la carpeta Descargas, los archivos para
+  restablecer Windows ni los idiomas
 - [ ] Reparar archivos dañados de Windows (SFC y DISM)
 - [ ] Revisar el disco en busca de errores
 - [ ] Analizar el equipo con Microsoft Defender
@@ -247,10 +252,15 @@ administrador. Si dices que no, Overhaul se cierra sin tocar nada.
 <details>
 <summary><b>¿Puede borrar mis datos?</b></summary>
 
-Solo una herramienta borra algo: <i>Preparar USB</i> (en <i>Ajustes</i>), al instalar Ventoy en un USB. Te pedirá confirmación de forma
+Tus documentos, no. <i>Preparar USB</i> (en <i>Ajustes</i>) borra el USB al instalar Ventoy: te pedirá confirmación de forma
 muy clara antes de hacerlo y <b>nunca</b> trabaja con los discos internos del ordenador, solo con USB. Si caben en el
 ordenador, puede guardar antes lo que tiene el USB y devolverlo después: si algo no pudiera volver, se queda guardado en
 <code>C:\Overhaul-respaldo-USB</code>.
+
+<i>Mantenimiento › Liberar espacio</i> borra archivos que Windows ya no necesita (temporales, restos de actualizaciones…),
+siempre con los limpiadores del propio Windows y después de enseñarte la lista y pedirte confirmación. Solo dos cosas pueden
+contener algo tuyo y lo avisa: la papelera (sin marcar si no la marcas tú) y <code>Windows.old</code>, donde puede quedar algún
+archivo de antes de una actualización grande de Windows.
 </details>
 
 <details>
@@ -374,7 +384,7 @@ rellena y la carpeta con los dos archivos, para arrastrarlos y pulsar *Publish r
 | `Services\Sheet` | La ficha del equipo, la licencia de Windows y el informe en HTML |
 | `Services\Apps` | Catálogo, logos e instalación de apps |
 | `Services\Usb` | Discos USB, Ventoy, descarga de ISOs y expulsión segura |
-| `Services\Maintenance` | Mantenimiento: las apps de serie de Windows que se pueden quitar, quitarlas sin que vuelvan y las apps sugeridas |
+| `Services\Maintenance` | Mantenimiento: las apps de serie de Windows que se pueden quitar, quitarlas sin que vuelvan y las apps sugeridas; liberar espacio con los limpiadores de Windows |
 | `Services\Drivers` | Los drivers del equipo por pieza, los nuevos que hay para ellos y los del fabricante (HP Image Assistant, Dell Command \| Update y Lenovo System Update) |
 | `Services\Network` | Escáner de red: ping y ARP, nombres (NetBIOS, DNS y mDNS), fabricantes, servicios, aparatos recordados y Wake-on-LAN |
 | `Services\Serial` | Placas USB y monitor serie |

@@ -35,4 +35,24 @@ public partial class MaintenanceView : UserControl
     private void SelectNone_Click(object sender, RoutedEventArgs e) => WindowsAppsState.Current.SelectNone();
 
     private async void Rescan_Click(object sender, RoutedEventArgs e) => await WindowsAppsState.Current.ScanAsync(force: true);
+
+    // ---- Liberar espacio ----
+
+    private async void SpaceTab_Checked(object sender, RoutedEventArgs e) => await FreeSpaceState.Current.ScanAsync();
+
+    private async void Rescan_Space_Click(object sender, RoutedEventArgs e) => await FreeSpaceState.Current.ScanAsync(force: true);
+
+    private async void Clean_Click(object sender, RoutedEventArgs e)
+    {
+        var state = FreeSpaceState.Current;
+        var items = state.Selected;
+        if (items.Count == 0) return;
+        var list = string.Join("\n", items.Select(i => $"   • {i.Name} ({FreeSpaceState.FormatSize(i.Bytes)})"));
+        var warnings = string.Join("\n", items.Select(i => i.Cleanup.Warning).OfType<string>().Select(w => $"   ⚠ {w}"));
+        var answer = MessageBox.Show(Window.GetWindow(this),
+            $"{list}\n\n" + (warnings.Length > 0 ? $"{warnings}\n\n" : "") +
+            $"Lo borrado no va a la papelera. ¿Liberar {FreeSpaceState.FormatSize(state.SelectedBytes)}?",
+            "Liberar espacio", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        if (answer == MessageBoxResult.Yes) await state.CleanAsync();
+    }
 }

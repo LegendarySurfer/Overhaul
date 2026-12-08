@@ -4,7 +4,125 @@
              xmlns:services="clr-namespace:Overhaul.Services"
              xmlns:maintenance="clr-namespace:Overhaul.Services.Maintenance">
     <StackPanel>
-    <StackPanel DataContext="{x:Static maintenance:WindowsAppsState.Current}">
+    <!-- Pestañas -->
+    <StackPanel Orientation="Horizontal" Margin="0,-6,0,10">
+        <RadioButton x:Name="AppsTab" Style="{StaticResource PivotTab}" GroupName="MaintenanceTabs" IsChecked="True"
+                     Content="Apps de Windows" />
+        <RadioButton x:Name="SpaceTab" Style="{StaticResource PivotTab}" GroupName="MaintenanceTabs"
+                     Content="Liberar espacio" Checked="SpaceTab_Checked" />
+    </StackPanel>
+
+    <!-- ===== Liberar espacio: se calcula al abrir la pestaña ===== -->
+    <StackPanel DataContext="{x:Static maintenance:FreeSpaceState.Current}"
+                Visibility="{Binding IsChecked, ElementName=SpaceTab, Converter={StaticResource BoolToVisibility}}">
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="{Binding CleanText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110"
+                            VerticalAlignment="Top" Click="Clean_Click" IsEnabled="{Binding CanClean}" />
+                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                        <Border Style="{StaticResource IconBackdrop}" />
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xEDA2;" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    </Grid>
+                    <StackPanel Margin="12,0,16,0">
+                        <TextBlock Style="{StaticResource SubtitleTextBlockStyle}">
+                            <Run Text="Liberar espacio en" /> <Run Text="{Binding Drive, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Text="{Binding DriveText}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        <ProgressBar Value="{Binding UsedPercent, Mode=OneWay}" Maximum="100" Height="4" MaxWidth="360"
+                                     HorizontalAlignment="Left" Width="360" Margin="0,8,0,4">
+                            <ProgressBar.Style>
+                                <Style TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsLow}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ProgressBar.Style>
+                        </ProgressBar>
+                        <TextBlock Text="{Binding SummaryText}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
+                                   Text="Lo borran los mismos limpiadores que usa el Liberador de espacio de Windows. Vienen marcadas las cosas que se pueden borrar sin perder nada; lo que marques se recuerda para la próxima vez." />
+                        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                   Visibility="{Binding IsNotAdministrator, Converter={StaticResource BoolToVisibility}}"
+                                   Text="Sin permisos de administrador solo se puede limpiar lo de tu usuario: Windows.old y las actualizaciones necesitan permisos." />
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                            <Button Content="Volver a calcular" Click="Rescan_Space_Click" IsEnabled="{Binding CanRescan}" />
+                            <ProgressBar IsIndeterminate="True" Width="120" Margin="16,0,0,0" VerticalAlignment="Center"
+                                         Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                    </StackPanel>
+                </DockPanel>
+
+                <TextBlock Text="{Binding Result}" Margin="44,12,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
+                           Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Succeeded}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0"
+                Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Reintentar" Click="Rescan_Space_Click" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Margin="0,0,16,0"
+                           Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+            </DockPanel>
+        </Border>
+
+        <!-- Qué se puede borrar y cuánto ocupa -->
+        <Border Style="{StaticResource Card}" Margin="0,12,0,12" Padding="20,16,20,4">
+            <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="0,0,0,12">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" ToolTip="{Binding Tooltip}" MinWidth="90"
+                                       TextAlignment="Right" Margin="16,7,0,0" VerticalAlignment="Top">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasSomething}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Failed}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <CheckBox VerticalContentAlignment="Top" VerticalAlignment="Top" IsChecked="{Binding IsChecked}"
+                                      AutomationProperties.Name="{Binding Name}"
+                                      IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                </StackPanel>
+                            </CheckBox>
+                        </DockPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+    </StackPanel>
+
+    <!-- ===== Apps de Windows ===== -->
+    <StackPanel DataContext="{x:Static maintenance:WindowsAppsState.Current}"
+                Visibility="{Binding IsChecked, ElementName=AppsTab, Converter={StaticResource BoolToVisibility}}">
 
         <!-- Cabecera: qué hay, quitar, apps sugeridas y resultado -->
         <Border Style="{StaticResource Card}">
@@ -107,6 +225,7 @@
                                     <DataTemplate>
                                         <CheckBox Margin="0,0,16,12" VerticalContentAlignment="Top" VerticalAlignment="Top"
                                                   IsChecked="{Binding IsChecked}" ToolTip="{Binding Tooltip}"
+                                                  AutomationProperties.Name="{Binding Name}"
                                                   IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
