@@ -53,9 +53,6 @@ internal static partial class DriverScanner
         "RDCAMERA_BUS", "SWC",
     };
 
-    // Tipos de caja de un portátil (Win32_SystemEnclosure.ChassisTypes): portátil, notebook, convertible, tableta…
-    private static readonly HashSet<ushort> LaptopChassis = [8, 9, 10, 11, 14, 30, 31, 32];
-
     public static DriverInventory Scan()
     {
         var drivers = new Dictionary<string, WmiRow>(StringComparer.OrdinalIgnoreCase);
@@ -129,8 +126,7 @@ internal static partial class DriverScanner
     {
         var system = Wmi.First("SELECT Manufacturer, Model, PCSystemType FROM Win32_ComputerSystem");
         var bios = Wmi.First("SELECT SMBIOSBIOSVersion, ReleaseDate FROM Win32_BIOS");
-        var chassis = Wmi.First("SELECT ChassisTypes FROM Win32_SystemEnclosure").Value("ChassisTypes") as ushort[] ?? [];
-        var isLaptop = system.Number("PCSystemType") == 2 || chassis.Any(LaptopChassis.Contains);
+        var isLaptop = MachineInfo.DetectIsLaptop(system);
 
         // En un equipo montado por piezas no hay modelo («System Product Name»): se muestra la placa base.
         var name = MachineInfo.Clean(system.Text("Model")).Length > 0 ? MachineInfo.DetectManufacturerModel(system) : "";

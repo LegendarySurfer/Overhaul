@@ -42,7 +42,7 @@ public static class CheckResults
     /// <summary>Avisa (en cualquier hilo) de que ha cambiado el resultado de una comprobación.</summary>
     public static event Action<string>? Changed;
 
-    /// <summary>La carpeta de este equipo en informes (la del ID que identifica el equipo).</summary>
+    /// <summary>La carpeta de este equipo: datos\equipos\&lt;ID del equipo&gt;.</summary>
     public static async Task<string> MachineFolderAsync() =>
         AppPaths.Machine((await MachineInfo.GetMachineIdAsync()).Id);
 
@@ -98,11 +98,16 @@ public static class CheckResults
                 WriteGate.Release();
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex)
         {
+            // Nadie espera esta tarea: cualquier fallo se apunta aquí para que no se pierda.
             Log.Warning($"No se ha podido guardar el resultado de «{id}»: {ex.Message}");
         }
-        Changed?.Invoke(id);
+        finally
+        {
+            // También si no se ha podido guardar: Inicio vuelve a leer lo que haya (en memoria, el resultado nuevo).
+            Changed?.Invoke(id);
+        }
     }
 
     private static string FilePath(string machineId) => Path.Combine(AppPaths.Machine(machineId), "comprobaciones.json");

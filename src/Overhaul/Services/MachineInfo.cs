@@ -44,13 +44,28 @@ public sealed partial record MachineInfo(
             ManufacturerModel: DetectManufacturerModel(system),
             SerialNumber: OrNotAvailable(Clean(bios.Text("SerialNumber"))),
             IsAdministrator: Elevation.IsAdministrator(),
-            IsLaptop: system.Number("PCSystemType") == 2, // 2 = Mobile
+            IsLaptop: DetectIsLaptop(system),
             Windows: DetectWindows(),
             Processor: DetectProcessor(),
             Memory: DetectMemory(),
             Graphics: DetectGraphics(),
             Storage: DetectStorage(),
             Motherboard: DetectMotherboard(bios));
+    }
+
+    // Tipos de caja de un portátil (Win32_SystemEnclosure.ChassisTypes): portátil, notebook, de mano, subnotebook,
+    // tableta, convertible y desmontable.
+    private static readonly HashSet<ushort> LaptopChassis = [8, 9, 10, 11, 14, 30, 31, 32];
+
+    /// <summary>
+    /// Si es un portátil (o una tableta o un 2 en 1): PCSystemType 2 (móvil) u 8 (pizarra), o una caja de portátil. Muchas
+    /// tabletas y convertibles solo lo dicen en la caja.
+    /// </summary>
+    internal static bool DetectIsLaptop(WmiRow system)
+    {
+        if (system.Number("PCSystemType") is 2 or 8) return true;
+        var chassis = Wmi.First("SELECT ChassisTypes FROM Win32_SystemEnclosure").Value("ChassisTypes") as ushort[] ?? [];
+        return chassis.Any(LaptopChassis.Contains);
     }
 
     internal static string DetectManufacturerModel(WmiRow system)

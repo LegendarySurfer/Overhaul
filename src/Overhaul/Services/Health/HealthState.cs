@@ -49,7 +49,6 @@ public sealed class HealthState : INotifyPropertyChanged
     public IReadOnlyList<ComponentView> Components { get; private set; } = [];
     public IReadOnlyList<HistoryItemView> HistoryItems { get; private set; } = [];
     public bool HasReport => Latest is not null;
-    public bool HasNoReport => Latest is null;
     public bool HasHistory => History.Count > 1;
 
     public string LastCheckText => Latest is { } report
@@ -145,7 +144,7 @@ public sealed class HealthState : INotifyPropertyChanged
         HistoryItems = history.Select(ToHistoryItem).ToList();
 
         foreach (var name in new[] { nameof(History), nameof(Latest), nameof(Components), nameof(HistoryItems),
-                     nameof(HasReport), nameof(HasNoReport), nameof(HasHistory), nameof(LastCheckText) })
+                     nameof(HasReport), nameof(HasHistory), nameof(LastCheckText) })
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }

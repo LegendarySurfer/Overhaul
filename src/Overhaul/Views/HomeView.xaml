@@ -101,14 +101,19 @@
 
     <StackPanel>
 
-        <!-- Cabecera: el equipo -->
-        <Border x:Name="HeroCard" Style="{StaticResource Card}" Padding="24">
+        <!-- Cabecera: el equipo. Sin DataContext hasta que termina la detección (así los enlaces no buscan datos que no hay).
+             Con poco ancho, los botones pasan debajo del nombre (HeroCard_SizeChanged). -->
+        <Border x:Name="HeroCard" Style="{StaticResource Card}" Padding="24" DataContext="{x:Null}" SizeChanged="HeroCard_SizeChanged">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
                 <Grid Width="72" Height="72" VerticalAlignment="Top">
                     <Border Style="{StaticResource IconBackdrop}" CornerRadius="12" />
@@ -170,25 +175,26 @@
                     </WrapPanel>
                 </StackPanel>
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
-                    <Button Margin="0,0,8,0" Click="OpenSheet_Click" AutomationProperties.Name="Ver ficha completa">
+                <WrapPanel x:Name="HeroButtons" Grid.Column="2" VerticalAlignment="Top">
+                    <Button Margin="0,0,8,8" Click="OpenSheet_Click" AutomationProperties.Name="Ver ficha completa">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource IconText}" Text="&#xE9F9;" FontSize="14" />
                             <TextBlock Text="Ver ficha completa" Margin="8,0,0,0" />
                         </StackPanel>
                     </Button>
-                    <Button Click="OpenFolder_Click">
+                    <Button Margin="0,0,0,8" Click="OpenData_Click" AutomationProperties.Name="Abrir carpeta de datos"
+                            ToolTip="La carpeta oculta datos, junto a Overhaul.exe: ajustes, descargas, copias y lo guardado de cada equipo.">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource IconText}" Text="&#xE838;" FontSize="14" />
-                            <TextBlock Text="Abrir carpeta de Overhaul" Margin="8,0,0,0" />
+                            <TextBlock Text="Abrir carpeta de datos" Margin="8,0,0,0" />
                         </StackPanel>
                     </Button>
-                </StackPanel>
+                </WrapPanel>
             </Grid>
         </Border>
 
         <!-- Fichas de hardware (se rellenan al terminar la detección) -->
-        <Grid x:Name="SpecGrid" Margin="0,12,0,0" Visibility="Collapsed">
+        <Grid x:Name="SpecGrid" Margin="0,12,0,0" Visibility="Collapsed" DataContext="{x:Null}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="12" />
@@ -218,25 +224,34 @@
                         <TextBlock Style="{StaticResource IconText}" Text="&#xE9D5;" HorizontalAlignment="Center"
                                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                     </Grid>
-                    <!-- Leyenda -->
-                    <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Top" Margin="16,6,0,0">
-                        <TextBlock Style="{StaticResource IconText}" Text="&#xE930;" FontSize="13" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
-                        <TextBlock Text="Bien" Style="{StaticResource SecondaryText}" FontSize="12" Margin="5,0,14,0" />
-                        <TextBlock Style="{StaticResource IconText}" Text="&#xE7BA;" FontSize="13" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
-                        <TextBlock Text="Con avisos" Style="{StaticResource SecondaryText}" FontSize="12" Margin="5,0,14,0" />
-                        <TextBlock Style="{StaticResource IconText}" Text="&#xEA39;" FontSize="13" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
-                        <TextBlock Text="Con problemas" Style="{StaticResource SecondaryText}" FontSize="12" Margin="5,0,14,0" />
-                        <TextBlock Style="{StaticResource IconText}" Text="&#xEA3A;" FontSize="13" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                        <TextBlock Text="Sin comprobar" Style="{StaticResource SecondaryText}" FontSize="12" Margin="5,0,0,0" />
-                    </WrapPanel>
                     <StackPanel Margin="12,0,0,0">
                         <TextBlock Text="Comprobaciones" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Text="{Binding SummaryText}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" />
+                        <TextBlock Text="{Binding SummaryText}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" TextWrapping="Wrap" />
                     </StackPanel>
                 </DockPanel>
 
                 <TextBlock Style="{StaticResource SecondaryText}" Margin="44,10,0,0" TextWrapping="Wrap"
                            Text="Lo que Overhaul puede comprobar en este equipo y cómo salió la última vez. Pulsa una fila para ir a donde se comprueba." />
+
+                <!-- Leyenda: debajo de la explicación, para que con poco ancho no apriete el resumen -->
+                <WrapPanel Margin="44,8,0,0">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE930;" FontSize="13" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
+                        <TextBlock Text="Bien" Style="{StaticResource SecondaryText}" FontSize="12" Margin="5,0,0,0" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE7BA;" FontSize="13" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                        <TextBlock Text="Con avisos" Style="{StaticResource SecondaryText}" FontSize="12" Margin="5,0,0,0" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xEA39;" FontSize="13" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                        <TextBlock Text="Con problemas" Style="{StaticResource SecondaryText}" FontSize="12" Margin="5,0,0,0" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xEA3A;" FontSize="13" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                        <TextBlock Text="Sin comprobar" Style="{StaticResource SecondaryText}" FontSize="12" Margin="5,0,0,0" />
+                    </StackPanel>
+                </WrapPanel>
 
                 <ProgressBar IsIndeterminate="True" Width="320" HorizontalAlignment="Left" Margin="44,16,0,0"
                              Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" />
@@ -245,14 +260,16 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Margin="0,12,0,0">
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                    <TextBlock Style="{StaticResource IconText}" Text="{Binding Glyph}" FontSize="14"
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="{Binding Glyph}" FontSize="14"
+                                               VerticalAlignment="Top" Margin="0,3,0,0"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                    <TextBlock Text="{Binding Title}" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="8,0,0,0" />
-                                    <TextBlock Text="{Binding Note, StringFormat='· {0}'}" Style="{StaticResource SecondaryText}" Margin="6,0,0,0"
-                                               VerticalAlignment="Center"
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Title}" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="8,0,0,0" />
+                                    <!-- La nota se parte en líneas si no cabe (con poco ancho o el texto de Windows más grande) -->
+                                    <TextBlock Text="{Binding Note, StringFormat='· {0}'}" Style="{StaticResource SecondaryText}" Margin="6,1,0,0"
+                                               TextWrapping="Wrap"
                                                Visibility="{Binding HasNote, Converter={StaticResource BoolToVisibility}}" />
-                                </StackPanel>
+                                </DockPanel>
                                 <ItemsControl ItemsSource="{Binding Items}" Focusable="False" Margin="-8,0,-8,0">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
@@ -262,8 +279,8 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Button Style="{StaticResource CheckRow}" Click="Check_Click" ToolTip="{Binding ToolTip}"
-                                                    AutomationProperties.Name="{Binding Title}"
-                                                    AutomationProperties.HelpText="{Binding StatusText}">
+                                                    AutomationProperties.Name="{Binding AutomationName}"
+                                                    AutomationProperties.HelpText="{Binding Summary}">
                                                 <DockPanel>
                                                     <TextBlock DockPanel.Dock="Left" Style="{StaticResource CheckStatusIcon}" FontSize="18"
                                                                VerticalAlignment="Top" Margin="0,1,10,0" />
@@ -272,7 +289,8 @@
                                                     <StackPanel>
                                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
                                                         <TextBlock Text="{Binding Summary}" Style="{StaticResource SecondaryText}"
-                                                                   TextWrapping="Wrap" Margin="0,2,0,0" />
+                                                                   TextWrapping="Wrap" Margin="0,2,0,0"
+                                                                   Visibility="{Binding HasSummary, Converter={StaticResource BoolToVisibility}}" />
                                                     </StackPanel>
                                                 </DockPanel>
                                             </Button>

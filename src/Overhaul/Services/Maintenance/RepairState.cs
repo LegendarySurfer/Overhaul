@@ -199,7 +199,10 @@ public sealed class RepairState : INotifyPropertyChanged
                 ("Quedan archivos dañados. Reinicia el equipo y vuelve a repararlo: a veces hacen falta dos o tres pasadas.", false),
             _ when states.Contains(RepairStepState.Repaired) =>
                 (RestartPending ? "Listo: se ha reparado lo que estaba dañado. Reinicia el equipo para terminar." : "Listo: se ha reparado lo que estaba dañado.", true),
-            _ => ("Windows está bien: no había ningún archivo dañado.", true),
+            // El reinicio pendiente puede ser de otra cosa (una actualización de Windows): se avisa igualmente.
+            _ => (RestartPending
+                ? "No había ningún archivo dañado, pero Windows tiene un reinicio pendiente (de una actualización): reinicia el equipo cuando puedas."
+                : "Windows está bien: no había ningún archivo dañado.", true),
         };
         SetResult(text, good);
         if (outcome == TaskOutcome.Completed)

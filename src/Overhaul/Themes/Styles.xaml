@@ -42,9 +42,11 @@
         <Setter Property="CornerRadius" Value="6" />
     </Style>
 
-    <!-- Texto de solo lectura que se puede seleccionar y copiar -->
+    <!-- Texto de solo lectura que se puede seleccionar con el ratón y copiar. Fuera del orden del tabulador: no tiene
+         indicador de foco y, si no, Tab pararía en cada dato antes de llegar a los botones. -->
     <Style x:Key="SelectableText" TargetType="TextBox">
         <Setter Property="IsReadOnly" Value="True" />
+        <Setter Property="IsTabStop" Value="False" />
         <Setter Property="IsUndoEnabled" Value="False" />
         <Setter Property="TextWrapping" Value="Wrap" />
         <!-- El TextBox deja 2 px a la izquierda; así queda alineado con los TextBlock. -->
@@ -273,33 +275,6 @@
                 <Setter Property="Opacity" Value="0.5" />
             </Trigger>
         </Style.Triggers>
-    </Style>
-
-    <!-- Tarjeta clicable de la página de inicio -->
-    <Style x:Key="TileButton" TargetType="Button">
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <Setter Property="VerticalContentAlignment" Value="Top" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Padding="16" CornerRadius="8" BorderThickness="1"
-                            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
-                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardBackgroundFillColorSecondaryBrush}" />
-                        </Trigger>
-                        <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Bd" Property="Opacity" Value="0.8" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
     </Style>
 
 </ResourceDictionary>

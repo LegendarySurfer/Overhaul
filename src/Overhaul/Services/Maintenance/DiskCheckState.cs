@@ -160,6 +160,7 @@ public sealed class DiskCheckState : INotifyPropertyChanged
             if (!IsLoaded) _saved = await Task.Run(LoadSaved);
             var boot = await Task.Run(DiskCheck.BootTime);
             var items = new List<DiskCheckItem>();
+            var unconfirmed = new List<DiskCheckItem>();
             var changed = false;
             foreach (var volume in volumes)
             {
@@ -188,6 +189,7 @@ public sealed class DiskCheckState : INotifyPropertyChanged
                         };
                         _saved[volume.Path] = saved;
                         changed = true;
+                        if (checks.Count == 0) unconfirmed.Add(item);
                     }
                     item.Status = saved.Status;
                     item.Message = saved.Message;
@@ -216,7 +218,7 @@ public sealed class DiskCheckState : INotifyPropertyChanged
             if (changed)
             {
                 SaveAll();
-                RecordCheck(); // Después del reinicio para reparar: Inicio lo sabe sin abrir esta pestaña.
+                RecordCheck(unconfirmed); // Después del reinicio para reparar: Inicio lo sabe sin abrir esta pestaña.
             }
             Log.Debug($"Revisar discos: {string.Join(", ", items.Select(i => $"{i.Volume.Letter}: {i.Volume.Condition}/{i.Status}"))}.");
         }
@@ -290,20 +292,32 @@ public sealed class DiskCheckState : INotifyPropertyChanged
         RecordCheck();
     }
 
-    /// <summary>Apunta para Inicio cómo están los discos (si se ha revisado alguno).</summary>
-    private void RecordCheck()
+    /// <summary>
+    /// Apunta para Inicio cómo están los discos (si se ha revisado alguno). unconfirmed: los que se marcaron para reparar
+    /// y, tras reiniciar, Windows no ha dejado constancia de revisar (vuelven a «sin revisar», pero Inicio tiene que saberlo).
+    /// </summary>
+    private void RecordCheck(IReadOnlyList<DiskCheckItem>? unconfirmed = null)
     {
         static string Letters(IEnumerable<DiskCheckItem> items) => string.Join(", ", items.Select(i => $"{i.Volume.Letter}:"));
+        static string Pick(IReadOnlyCollection<DiskCheckItem> items, string one, string many) => items.Count == 1 ? one : many;
         var items = Items;
-        if (items.Count == 0 || items.All(i => i.Status == DiskCheckStatus.NotChecked)) return;
+        unconfirmed ??= [];
+        if (items.Count == 0 || (items.All(i => i.Status == DiskCheckStatus.NotChecked) && unconfirmed.Count == 0)) return;
         var repair = items.Where(i => i.NeedsRepair).ToList();
-        var scheduled = items.Where(i => i.Status is DiskCheckStatus.Scheduled or DiskCheckStatus.CheckedAtBoot).ToList();
+        var scheduled = items.Where(i => i.Status == DiskCheckStatus.Scheduled).ToList();
+        var checkedAtBoot = items.Where(i => i.Status == DiskCheckStatus.CheckedAtBoot).ToList();
         var failed = items.Where(i => i.Status is DiskCheckStatus.Failed or DiskCheckStatus.Retry).ToList();
-        var pending = items.Where(i => i.Status == DiskCheckStatus.NotChecked).ToList();
+        var pending = items.Where(i => i.Status == DiskCheckStatus.NotChecked && !unconfirmed.Contains(i)).ToList();
         var (status, summary) =
-            repair.Count > 0 ? (Checks.CheckStatus.Bad, $"{Letters(repair)} {(repair.Count == 1 ? "tiene" : "tienen")} errores: hay que repararlo al reiniciar.")
-            : scheduled.Any(i => i.Status == DiskCheckStatus.Scheduled) ? (Checks.CheckStatus.Warning, $"{Letters(scheduled)} se reparará al reiniciar el equipo.")
-            : scheduled.Count > 0 ? (Checks.CheckStatus.Warning, $"Windows reparó {Letters(scheduled)} al arrancar: vuelve a revisarlo.")
+            repair.Count > 0 ? (Checks.CheckStatus.Bad,
+                $"{Letters(repair)} {Pick(repair, "tiene errores: hay que repararlo", "tienen errores: hay que repararlos")} al reiniciar.")
+            : scheduled.Count > 0 ? (Checks.CheckStatus.Warning,
+                $"{Letters(scheduled)} {Pick(scheduled, "se reparará", "se repararán")} al reiniciar el equipo.")
+            : checkedAtBoot.Count > 0 ? (Checks.CheckStatus.Warning,
+                $"Windows reparó {Letters(checkedAtBoot)} al arrancar: {Pick(checkedAtBoot, "vuelve a revisarlo", "vuelve a revisarlos")}.")
+            : unconfirmed.Count > 0 ? (Checks.CheckStatus.Warning,
+                $"El equipo se reinició, pero no consta que Windows revisara {Letters(unconfirmed)}: " +
+                $"{Pick(unconfirmed, "vuelve a revisarlo", "vuelve a revisarlos")}.")
             : failed.Count > 0 ? (Checks.CheckStatus.Warning, $"No se ha podido revisar {Letters(failed)}.")
             : pending.Count > 0 ? (Checks.CheckStatus.Warning, $"Sin errores, pero falta revisar {Letters(pending)}.")
             : (Checks.CheckStatus.Good, items.Count == 1 ? "El disco no tiene errores." : "Ningún disco tiene errores.");

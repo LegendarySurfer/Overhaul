@@ -51,7 +51,7 @@ Ese mismo USB sirve también para **instalar Windows o Linux**: Overhaul lo prep
 | 📡 | **Red e IoT** | Encuentra en unos segundos **todos los aparatos de tu red** con su nombre, su fabricante y sus servicios (web, MQTT, escritorio remoto, cámaras…), con un botón para abrir su web. Te avisa de los **aparatos nuevos**, **enciende tus PC a distancia** y tiene un **monitor serie** para tus placas ESP32 y Arduino. |
 | 📚 | **Ebook** | Detecta tu lector (**Kindle**, también los de 2024 en adelante, **Kobo**, **PocketBook** o **Tolino**) y te enseña **sus libros con portada**, para buscarlos, ordenarlos y borrarlos. **Arrastra tus libros** (EPUB, Word, PDF, AZW3, MOBI, FB2, TXT o HTML) y se convierten **sin Calibre** al formato que mejor lee tu lector, con su índice y su portada, eligiendo el formato con un consejo de cuál te conviene. Arregla las portadas que el Kindle enseña en gris. Una barra te dice **cuánto espacio le queda** y con «Ver qué ocupa más» borras lo que sobra. En los Kindle, reconoce el modelo y **lo actualiza** con la versión oficial de Amazon. Sin lector, guarda los libros convertidos en una carpeta. |
 | 💾 | **Preparar USB** | En *Ajustes*, en su propia pestaña. Muestra los USB conectados y si tienen Ventoy y qué versión. Con un botón prepara un USB: instala o actualiza Ventoy, crea las carpetas para las ISOs y copia Overhaul. También el USB desde el que se ejecuta: Overhaul se abre un momento desde el equipo y vuelve al USB con todos sus datos. Al instalar Ventoy de cero puede guardar antes lo que había en el USB y devolverlo después. Si un USB tiene un Ventoy antiguo, lo actualiza con un clic sin borrar nada. Descarga las ISO de Windows y Linux en cualquier USB sin formatearlo. Expulsa los USB con seguridad y, el suyo, cerrándose antes y avisando de cuándo se puede retirar. |
-| 🖥️ | **Inicio** | Ficha rápida de tu ordenador: modelo, número de serie, Windows, procesador, memoria, gráfica y discos. Debajo, **todas las comprobaciones que hace Overhaul** con cómo salieron la última vez en ese equipo (✅ bien, ⚠️ con avisos, ❌ con problemas o ⚪ sin comprobar), para ver de un vistazo **qué falta por revisar**; pulsando una vas a donde se comprueba. |
+| 🖥️ | **Inicio** | Ficha rápida de tu ordenador: modelo, número de serie, Windows, procesador, memoria, gráfica y discos. Debajo, **todas las comprobaciones que hace Overhaul** con cómo salieron la última vez en ese equipo (✅ bien, ⚠️ con avisos, ❌ con problemas o ⚪ sin comprobar), para ver de un vistazo **qué falta por revisar**; pulsando una vas a donde se comprueba. Lo que salió bien hace más de un mes pasa a aviso, para que lo vuelvas a comprobar. |
 | 🟢 | **Indicador de red** | Un LED en la barra inferior te dice si hay internet (🟢), si hay red pero no internet (🟡, también cuando una Wi-Fi pide iniciar sesión) o si no hay red (🔴), y si vas por cable o por Wi-Fi. Sin internet, lo que descarga algo se desactiva y la sección te explica por qué. |
 | ⚙️ | **Ajustes** | **Siempre visible**: Overhaul queda por encima de las demás ventanas para seguir una tarea mientras haces otra cosa (también con la chincheta 📌 de la barra inferior), y los programas que abre salen delante igualmente. Opcionalmente, **transparente mientras usas otra ventana** *(experimental)*. **Tema claro, oscuro o el de Windows**. Se guardan en el USB. **Se actualiza solo**: cuando hay una versión nueva en GitHub te avisa abajo y la instala con un clic, comprobando antes su firma; tus ajustes, registros e informes no se tocan. |
 
@@ -115,7 +115,8 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 - [x] Lista de comprobaciones en Inicio: el estado del equipo (pieza por pieza), revisar discos, archivos de Windows, espacio
   libre, Windows Update, aplicaciones, Microsoft Store, drivers (también los del fabricante), licencia de Windows, antivirus
   e internet, cada una con ✅ bien, ⚠️ avisos, ❌ problemas o ⚪ sin comprobar y la fecha de la última vez. Los resultados se
-  guardan por equipo en `datos\equipos\<ID del equipo>\comprobaciones.json`; licencia, antivirus, internet y espacio se miran al momento
+  guardan por equipo en `datos\equipos\<ID del equipo>\comprobaciones.json`; licencia, antivirus, internet y espacio se miran al momento.
+  Un resultado bueno de hace más de un mes pasa a ⚠️ aviso: el equipo puede haber cambiado desde entonces
 - [x] Salud de los discos, la batería y los dispositivos sin driver (dentro de *Estado del equipo*)
 - [x] Ficha completa: placa, BIOS, arranque UEFI, Secure Boot y TPM, memoria ranura por ranura, pantallas, discos, red, sonido y batería
 - [x] Licencia de Windows: si está activado, qué tipo de licencia es, qué clave trae la placa y qué edición instalar al formatear
@@ -324,8 +325,8 @@ En el USB, junto a `Overhaul.exe`, en la carpeta `datos`, que está oculta para 
   comprobaciones y sus registros (`registros`).
 - `descargas`: lo que Overhaul descarga y puede volver a descargar (Ventoy, logos de apps…).
 
-Los botones <i>Abrir carpeta de registros</i> (abajo, junto al registro) y <i>Abrir carpeta del equipo</i> (en *Equipo › Ficha
-y licencia*) te llevan directamente. Si vienes de una versión anterior, las carpetas antiguas (`config`, `logs`, `informes` y
+Los botones <i>Abrir carpeta de datos</i> (en *Inicio*), <i>Abrir carpeta de registros</i> (abajo, junto al registro) y
+<i>Abrir carpeta del equipo</i> (en *Equipo › Ficha y licencia*) te llevan directamente. Si vienes de una versión anterior, las carpetas antiguas (`config`, `logs`, `informes` y
 `tools`) pasan solas a `datos` la primera vez que la abres.
 </details>
 
