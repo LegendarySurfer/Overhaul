@@ -159,7 +159,7 @@
                             <Button DockPanel.Dock="Right" Click="OpenLogs_Click">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource IconText}" Text="&#xE838;" FontSize="14" />
-                                    <TextBlock Text="Abrir carpeta de logs" Margin="8,0,0,0" />
+                                    <TextBlock Text="Abrir carpeta de registros" Margin="8,0,0,0" />
                                 </StackPanel>
                             </Button>
                             <TextBlock Text="Registro" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />

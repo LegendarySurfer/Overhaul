@@ -189,7 +189,7 @@ public static class UsbPreparer
     // ---- Ventoy ----
 
     /// <summary>
-    /// La versión de Ventoy que se va a usar: la última publicada, descargándola si aún no está en tools\ventoy. Sin conexión,
+    /// La versión de Ventoy que se va a usar: la última publicada, descargándola si aún no está en datos\descargas\ventoy. Sin conexión,
     /// la que ya esté descargada.
     /// </summary>
     private static async Task<LocalVentoy> EnsureVentoyAsync(VentoyRelease? latest, TaskContext context, double start, double share)
@@ -327,13 +327,14 @@ public static class UsbPreparer
     // ---- Copiar Overhaul ----
 
     /// <summary>
-    /// Copia la carpeta de Overhaul entera (programa, config, tools, logs, informes…) al USB. Si algún archivo no se puede
-    /// leer, se avisa y se sigue. Devuelve si se ha copiado entera.
+    /// Copia la carpeta de Overhaul entera (el programa y su carpeta datos) al USB. Si algún archivo no se puede leer, se
+    /// avisa y se sigue. Devuelve si se ha copiado entera.
     /// </summary>
     private static bool CopyOverhaul(string target, TaskContext context, double start, double share)
     {
         var failed = CopyOverhaulFiles(AppPaths.Root, target, "el USB", context, start, share);
         HideFromVentoy(target);
+        HideData(target);
 
         if (failed.Count > 0)
         {
@@ -394,7 +395,7 @@ public static class UsbPreparer
 
     /// <summary>
     /// Ventoy busca imágenes de arranque (.iso, .img, .wim…) en todas las carpetas del USB, también en la de Overhaul, y
-    /// tools\ventoy trae un boot.img que saldría en su menú. Con un archivo .ventoyignore (oculto) se salta esa carpeta
+    /// datos\descargas\ventoy trae un boot.img que saldría en su menú. Con un archivo .ventoyignore (oculto) se salta esa carpeta
     /// y todo lo que tiene dentro.
     /// </summary>
     internal static void HideFromVentoy(string folder)
@@ -408,6 +409,19 @@ public static class UsbPreparer
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.Warning($"No se ha podido crear {VentoyIgnore} en {folder}: en el menú de Ventoy puede salir algún archivo de Overhaul ({ex.Message}).");
+        }
+    }
+
+    /// <summary>Deja oculta la carpeta datos de una copia de Overhaul (copiar archivo a archivo no conserva el atributo).</summary>
+    internal static void HideData(string folder)
+    {
+        try
+        {
+            AppPaths.HideData(folder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Debug($"No se ha podido ocultar la carpeta datos en {folder}: {ex.Message}");
         }
     }
 

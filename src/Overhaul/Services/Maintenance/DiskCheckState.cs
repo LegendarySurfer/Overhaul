@@ -145,7 +145,9 @@ public sealed class DiskCheckState : INotifyPropertyChanged
     public bool HasResult => Result.Length > 0;
     public bool Succeeded { get; private set; }
 
-    private static string SavedFile => Path.Combine(AppPaths.Config, "revisar-discos.json");
+    /// <summary>Por equipo: datos\equipos\&lt;ID&gt;\revisar-discos.json.</summary>
+    private static string SavedFile =>
+        Path.Combine(AppPaths.Machine(MachineInfo.GetMachineIdAsync().GetAwaiter().GetResult().Id), "revisar-discos.json");
 
     /// <summary>Mira qué discos hay y cómo los ve Windows (rápido y sin permisos). La primera vez, o siempre con force.</summary>
     public async Task LoadAsync(bool force = false)
@@ -381,7 +383,7 @@ public sealed class DiskCheckState : INotifyPropertyChanged
     {
         try
         {
-            AppPaths.Ensure(AppPaths.Config);
+            Directory.CreateDirectory(Path.GetDirectoryName(SavedFile)!);
             File.WriteAllText(SavedFile, JsonSerializer.Serialize(_saved, Json), new UTF8Encoding(false));
         }
         catch (Exception ex)

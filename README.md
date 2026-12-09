@@ -64,7 +64,7 @@ Ese mismo USB sirve también para **instalar Windows o Linux**: Overhaul lo prep
 4. **Elige una herramienta** en el menú de la izquierda. Abajo verás el progreso y, si quieres, el registro con todo lo que hace.
 
 > 💡 Todo lo que Overhaul guarda (registros, revisiones del equipo, tu selección de apps, descargas) se queda
-> **en el propio USB**, junto a `Overhaul.exe`. Nada se queda en el ordenador.
+> **en el propio USB**, en una sola carpeta oculta (`datos`) junto a `Overhaul.exe`. Nada se queda en el ordenador.
 
 ## 🗺️ Hoja de ruta
 
@@ -115,7 +115,7 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 - [x] Lista de comprobaciones en Inicio: el estado del equipo (pieza por pieza), revisar discos, archivos de Windows, espacio
   libre, Windows Update, aplicaciones, Microsoft Store, drivers (también los del fabricante), licencia de Windows, antivirus
   e internet, cada una con ✅ bien, ⚠️ avisos, ❌ problemas o ⚪ sin comprobar y la fecha de la última vez. Los resultados se
-  guardan por equipo en `informes\<ID del equipo>\comprobaciones.json`; licencia, antivirus, internet y espacio se miran al momento
+  guardan por equipo en `datos\equipos\<ID del equipo>\comprobaciones.json`; licencia, antivirus, internet y espacio se miran al momento
 - [x] Salud de los discos, la batería y los dispositivos sin driver (dentro de *Estado del equipo*)
 - [x] Ficha completa: placa, BIOS, arranque UEFI, Secure Boot y TPM, memoria ranura por ranura, pantallas, discos, red, sonido y batería
 - [x] Licencia de Windows: si está activado, qué tipo de licencia es, qué clave trae la placa y qué edición instalar al formatear
@@ -153,7 +153,7 @@ Una categoría nueva dentro de *Apps* para trabajar con placas y aparatos conect
 - [x] Actualizar las aplicaciones de la Microsoft Store con la propia Store, viendo el progreso de cada app
 - [x] Drivers: los de cada pieza del equipo (gráfica, chipset, red, sonido, discos, BIOS…), las piezas sin driver y los drivers nuevos de Windows Update, también los opcionales
 - [ ] Drivers de la gráfica: el último de NVIDIA, AMD o Intel
-- [x] Drivers, BIOS y firmware de los equipos de marca con la herramienta oficial del fabricante, sin ventanas: HP Image Assistant en los HP profesionales (portable, en `tools`), Dell Command | Update en los Dell profesionales y Lenovo System Update en los ThinkPad, ThinkCentre y ThinkStation. La BIOS y el firmware salen sin marcar. En los domésticos de esas marcas dice qué app del fabricante instalar desde Apps *(falta probarlo en un equipo profesional de cada marca)*
+- [x] Drivers, BIOS y firmware de los equipos de marca con la herramienta oficial del fabricante, sin ventanas: HP Image Assistant en los HP profesionales (portable, en `datos\descargas`), Dell Command | Update en los Dell profesionales y Lenovo System Update en los ThinkPad, ThinkCentre y ThinkStation. La BIOS y el firmware salen sin marcar. En los domésticos de esas marcas dice qué app del fabricante instalar desde Apps *(falta probarlo en un equipo profesional de cada marca)*
 - [ ] Drivers del chipset en los equipos montados por piezas
 
 > 💡 La BIOS nunca se marca sola: si se va la luz mientras se actualiza, la placa puede quedar inservible. En los portátiles
@@ -169,7 +169,7 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 - [x] Sus servicios (web, MQTT, escritorio remoto, cámaras…) y un botón para abrir su web
 - [x] Ponerles nombre, avisar de los aparatos nuevos, encender un PC a distancia y los nombres `.local`
 - [x] Placas conectadas por USB (ESP32, Arduino…) y su monitor serie
-- [ ] Grabar en un ESP32 un firmware ya hecho (WLED, Tasmota, ESPHome…) con esptool, la herramienta oficial de Espressif, portable en `tools`
+- [ ] Grabar en un ESP32 un firmware ya hecho (WLED, Tasmota, ESPHome…) con esptool, la herramienta oficial de Espressif, portable en `datos\descargas`
 - [ ] Grabar el tráfico de la red con pktmon (viene con Windows, sin instalar nada) en un archivo `.pcapng` para abrirlo en Wireshark, con un resumen de con qué servidores habla cada aparato. Límite: el PC solo ve su propio tráfico, salvo el de los aparatos conectados a la zona Wi-Fi que crea el propio PC
 
 > 💡 Para saber qué servicios tiene cada aparato, Overhaul prueba unos 25 puertos conocidos, como hace Advanced IP Scanner.
@@ -190,24 +190,24 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
   que hay en el equipo, por grupos (retiradas por Microsoft, juegos y apps de otras empresas, apps de Microsoft, Xbox), cada una con
   para qué sirve y marcadas las que casi nadie usa. Se quitan para todos los usuarios, dejan de prepararse para los usuarios nuevos y
   se apuntan como quitadas para que las actualizaciones grandes de Windows no las reinstalen. Lo marcado se recuerda en
-  `config\apps-de-windows.json`
+  `datos\ajustes\apps-de-windows.json`
 - [x] Impedir que Windows instale por su cuenta juegos y apps de publicidad (para tu usuario y los que se creen después)
 - [x] Liberar espacio en el disco de Windows con los limpiadores del propio Windows (los del Liberador de espacio): archivos
   temporales, la instalación anterior (`Windows.old`), la limpieza de Windows Update, la optimización de distribución, restos de
   instalar y actualizar Windows, informes de errores, miniaturas, la caché de DirectX, Microsoft Defender y otros restos; la
   papelera y los volcados de memoria, sin marcar. Dice cuánto ocupa cada cosa y cuánto espacio libre queda, avisa de lo que no se
-  puede deshacer y recuerda lo marcado en `config\liberar-espacio.json`. Nunca toca la carpeta Descargas, los archivos para
+  puede deshacer y recuerda lo marcado en `datos\ajustes\liberar-espacio.json`. Nunca toca la carpeta Descargas, los archivos para
   restablecer Windows ni los idiomas
 - [x] Reparar archivos dañados de Windows: primero DISM comprueba la imagen de Windows y, solo si está dañada, la repara
   descargando lo que falte de Windows Update (con la API de DISM: progreso y cancelación limpia); después SFC repara los
   archivos del sistema. Dice qué ha encontrado cada paso (el mensaje de SFC, en el idioma de Windows), apunta en el registro
   los archivos reparados y los que no, avisa si hay que reiniciar antes o después y recuerda la última reparación de cada
-  equipo en `informes\<ID del equipo>\reparar-windows.json`
+  equipo en `datos\equipos\<ID del equipo>\reparar-windows.json`
 - [x] Revisar los discos en busca de errores (los NTFS fijos con letra; ni USB ni tarjetas) con Windows en marcha, como
   `chkdsk /scan`, mediante la clase `MSFT_Volume` de Windows (sus resultados no dependen del idioma). Los errores se reparan
   al reiniciar, antes de arrancar, también en los discos que no son C:, para no desconectar un disco con archivos abiertos.
   Después del reinicio dice si Windows lo revisó (y lo que apuntó va al registro). Lo último de cada disco se guarda en
-  `config\revisar-discos.json`
+  `datos\equipos\<ID del equipo>\revisar-discos.json`
 - [x] Elegir qué programas se abren al encender el ordenador: lo mismo que la pestaña «Aplicaciones de arranque» del
   Administrador de tareas (las claves `Run` del registro, las carpetas Inicio y las apps de la Store con tarea de inicio),
   con un interruptor para cada uno que se aplica al momento y se guarda igual que lo hace él, así que se ve igual en los dos
@@ -239,7 +239,7 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 - [x] Siempre visible: Overhaul queda por encima de las demás ventanas (también con la chincheta de la barra inferior). Los programas que abre (instaladores, el Administrador de dispositivos, el navegador…) salen delante igualmente, y Overhaul vuelve a quedar encima al volver a él
 - [x] Experimental: con «Siempre visible», transparente (al 70 %) mientras usas otra ventana; se ve entero al volver a él o al pasar el ratón por encima
 - [x] Tema claro, oscuro o el de Windows, que cambia al momento
-- [x] Se guardan en el USB, en `config\ajustes.json`
+- [x] Se guardan en el USB, en `datos\ajustes\ajustes.json`
 - [x] Actualizaciones de Overhaul: al abrir mira en GitHub si hay una versión nueva (como mucho dos veces al día, se puede desactivar), avisa en la barra inferior y la instala con un clic tras comprobar su firma; Overhaul se reinicia solo con ella
 
 ### 🪄 Modo automático y versión 1.0
@@ -254,7 +254,7 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 <summary><b>¿Tengo que instalar algo en el ordenador?</b></summary>
 
 No. Overhaul funciona directamente desde el USB y no deja nada instalado en el equipo. Las herramientas que
-necesita (como Ventoy) las descarga la primera vez a la carpeta `tools` del propio USB.
+necesita (como Ventoy) las descarga la primera vez a la carpeta `datos\descargas` del propio USB.
 </details>
 
 <details>
@@ -316,9 +316,17 @@ nada sin que lo pidas, y si no quieres que mire al abrir, se desactiva en <i>Aju
 <details>
 <summary><b>¿Dónde están los registros y las revisiones?</b></summary>
 
-En el USB, junto a `Overhaul.exe`: los registros en `logs`, las revisiones y las fichas del equipo en `informes`, tus ajustes, tu selección de
-apps y los nombres que pones a los aparatos de tu red en `config`, y las descargas en `tools`. El botón <i>Abrir carpeta de logs</i>
-te lleva directamente.
+En el USB, junto a `Overhaul.exe`, en la carpeta `datos`, que está oculta para que solo se vea el programa (en el Explorador,
+*Vista › Mostrar › Elementos ocultos*). Dentro hay tres carpetas:
+
+- `ajustes`: tus preferencias, tu selección de apps y los nombres que pones a los aparatos de tu red.
+- `equipos\<ID del equipo>`: todo lo de cada ordenador por el que pasa el USB: sus revisiones (`estado`), sus fichas, sus
+  comprobaciones y sus registros (`registros`).
+- `descargas`: lo que Overhaul descarga y puede volver a descargar (Ventoy, logos de apps…).
+
+Los botones <i>Abrir carpeta de registros</i> (abajo, junto al registro) y <i>Abrir carpeta del equipo</i> (en *Equipo › Ficha
+y licencia*) te llevan directamente. Si vienes de una versión anterior, las carpetas antiguas (`config`, `logs`, `informes` y
+`tools`) pasan solas a `datos` la primera vez que la abres.
 </details>
 
 ---

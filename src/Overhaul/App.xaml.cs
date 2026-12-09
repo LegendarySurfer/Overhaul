@@ -63,6 +63,8 @@ public partial class App : Application
         Log.AttachTo(Dispatcher);
         Log.Info($"Overhaul {AppInfo.Version}: sesión iniciada.");
         if (!Elevation.IsAdministrator()) Log.Warning("Ejecutando sin permisos de administrador (modo de desarrollo).");
+        // Antes de leer ningún ajuste: las carpetas de las versiones anteriores pasan a la carpeta datos (oculta).
+        AppPaths.MigrateOldFolders();
         // Antes de nada más: si Overhaul acaba de volver al USB, trae lo último de la copia temporal y la borra.
         TemporaryCopy.CleanUpIfAsked();
         UsbBackup.WarnLeftovers();
@@ -114,7 +116,7 @@ public partial class App : Application
         try
         {
             var machine = await MachineInfo.GetMachineIdAsync();
-            Log.OpenFile(AppPaths.Logs, machine.Id);
+            Log.OpenFile(AppPaths.LogsOf(machine.Id), machine.Id);
             _ = HealthState.Current.LoadAsync(machine.Id);
 
             var origin = machine.FromBios ? "número de serie de la BIOS" : "nombre del equipo; la BIOS no trae un número de serie válido";

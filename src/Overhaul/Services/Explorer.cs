@@ -41,7 +41,7 @@ public static class Explorer
         }
     }
 
-    /// <summary>Abre la carpeta de logs con el log de esta sesión seleccionado.</summary>
+    /// <summary>Abre la carpeta de registros de este equipo con el log de esta sesión seleccionado.</summary>
     public static void ShowLogs()
     {
         try
@@ -54,7 +54,7 @@ public static class Explorer
         }
         catch (Exception ex)
         {
-            Log.Warning($"No se ha podido abrir la carpeta de logs: {ex.Message}");
+            Log.Warning($"No se ha podido abrir la carpeta de registros: {ex.Message}");
         }
     }
 }

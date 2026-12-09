@@ -200,7 +200,7 @@
                     <Button Content="Lanzar tarea de prueba" Style="{StaticResource AccentButtonStyle}" Margin="0,0,8,0"
                             Click="RunTest_Click"
                             IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
-                    <Button Content="Abrir carpeta de logs" Click="OpenLogs_Click" />
+                    <Button Content="Abrir carpeta de registros" Click="OpenLogs_Click" />
                 </WrapPanel>
             </StackPanel>
         </Border>

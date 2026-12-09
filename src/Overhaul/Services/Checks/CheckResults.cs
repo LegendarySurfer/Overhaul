@@ -13,7 +13,7 @@ public sealed record CheckResult(CheckStatus Status, string Summary, DateTime Da
 
 /// <summary>
 /// El último resultado de cada comprobación (Windows Update, drivers, revisar discos…), guardado por equipo en
-/// informes\&lt;ID del equipo&gt;\comprobaciones.json: así Inicio sabe qué se ha comprobado en este equipo, aunque se cierre
+/// datos\equipos\&lt;ID del equipo&gt;\comprobaciones.json: así Inicio sabe qué se ha comprobado en este equipo, aunque se cierre
 /// Overhaul, y en otro equipo no se mezcla. El Estado del equipo no pasa por aquí: tiene su propio historial.
 /// </summary>
 public static class CheckResults
@@ -44,7 +44,7 @@ public static class CheckResults
 
     /// <summary>La carpeta de este equipo en informes (la del ID que identifica el equipo).</summary>
     public static async Task<string> MachineFolderAsync() =>
-        Path.Combine(AppPaths.Reports, (await MachineInfo.GetMachineIdAsync()).Id);
+        AppPaths.Machine((await MachineInfo.GetMachineIdAsync()).Id);
 
     /// <summary>El último resultado de cada comprobación de este equipo.</summary>
     public static async Task<IReadOnlyDictionary<string, CheckResult>> LoadAsync()
@@ -105,7 +105,7 @@ public static class CheckResults
         Changed?.Invoke(id);
     }
 
-    private static string FilePath(string machineId) => Path.Combine(AppPaths.Reports, machineId, "comprobaciones.json");
+    private static string FilePath(string machineId) => Path.Combine(AppPaths.Machine(machineId), "comprobaciones.json");
 
     private static Dictionary<string, CheckResult> Read(string machineId)
     {

@@ -14,12 +14,12 @@ namespace Overhaul.Services.Usb;
 /// <summary>Una versión de Ventoy publicada en GitHub.</summary>
 public sealed record VentoyRelease(string Version, DateTime Published, string ZipName, string ZipUrl, long Size, string Sha256);
 
-/// <summary>Una versión de Ventoy ya descargada en tools\ventoy\&lt;versión&gt;.</summary>
+/// <summary>Una versión de Ventoy ya descargada en datos\descargas\ventoy\&lt;versión&gt;.</summary>
 public sealed record LocalVentoy(string Version, string Folder, string Exe);
 
 /// <summary>
 /// Descarga de Ventoy desde su fuente oficial (las versiones publicadas en GitHub), comprobando la huella SHA-256.
-/// Se guarda en tools\ventoy del USB para no descargarlo cada vez; nunca se instala en el equipo.
+/// Se guarda en datos\descargas\ventoy del USB para no descargarlo cada vez; nunca se instala en el equipo.
 /// </summary>
 public static class VentoyDownloads
 {
@@ -113,7 +113,7 @@ public static class VentoyDownloads
             ZipFile.ExtractToDirectory(zipPath, staging);
             token.ThrowIfCancellationRequested();
 
-            // El zip trae todo dentro de una carpeta ventoy-x.y.z: esa carpeta pasa a ser tools\ventoy\x.y.z.
+            // El zip trae todo dentro de una carpeta ventoy-x.y.z: esa carpeta pasa a ser datos\descargas\ventoy\x.y.z.
             var exe = Directory.EnumerateFiles(staging, "Ventoy2Disk.exe", SearchOption.AllDirectories).FirstOrDefault()
                       ?? throw new InvalidDataException("El paquete de Ventoy no contiene Ventoy2Disk.exe.");
             if (Directory.Exists(target)) Directory.Delete(target, recursive: true);

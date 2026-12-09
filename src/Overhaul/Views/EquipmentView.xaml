@@ -274,10 +274,10 @@
                                 AutomationProperties.Name="Volver a leer el equipo">
                             <TextBlock Style="{StaticResource IconText}" Text="&#xE72C;" FontSize="14" />
                         </Button>
-                        <Button Margin="0,0,8,0" Click="OpenReports_Click" AutomationProperties.Name="Abrir carpeta de informes">
+                        <Button Margin="0,0,8,0" Click="OpenReports_Click" AutomationProperties.Name="Abrir carpeta del equipo">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource IconText}" Text="&#xE838;" FontSize="14" />
-                                <TextBlock Text="Abrir carpeta de informes" Margin="8,0,0,0" />
+                                <TextBlock Text="Abrir carpeta del equipo" Margin="8,0,0,0" />
                             </StackPanel>
                         </Button>
                         <Button x:Name="SaveReportButton" Style="{StaticResource AccentButtonStyle}" Click="SaveReport_Click"

@@ -1,20 +1,38 @@
 using System.IO;
+using System.Text.RegularExpressions;
 
 namespace Overhaul.Services;
 
 /// <summary>
-/// Carpetas de trabajo, siempre relativas a la carpeta del ejecutable (en el USB, X:\Overhaul),
-/// porque la letra del USB cambia en cada equipo.
+/// Carpetas de trabajo, siempre relativas a la carpeta del ejecutable (en el USB, X:\Overhaul), porque la letra del USB
+/// cambia en cada equipo. Junto a Overhaul.exe solo hay una carpeta, datos, oculta:
+/// <code>
+/// datos\ajustes            preferencias y selecciones (ajustes.json, apps.json, red.json…)
+/// datos\equipos\&lt;ID&gt;      todo lo de cada equipo: estado\, fichas HTML, comprobaciones, reparaciones y registros\
+/// datos\descargas          lo que se descarga y se puede volver a descargar (Ventoy, HPIA, logos, fabricantes)
+/// </code>
 /// </summary>
-public static class AppPaths
+public static partial class AppPaths
 {
     public static string Root { get; } = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
 
-    public static string Config => Path.Combine(Root, "config");
-    public static string Tools => Path.Combine(Root, "tools");
-    public static string Logs => Path.Combine(Root, "logs");
-    public static string Reports => Path.Combine(Root, "informes");
-    public static string Backups => Path.Combine(Root, "backups");
+    /// <summary>La única carpeta junto al ejecutable, oculta para que en el USB solo se vea Overhaul.exe.</summary>
+    public static string Data => Path.Combine(Root, DataName);
+    public static string Config => Path.Combine(Data, "ajustes");
+    public static string Tools => Path.Combine(Data, "descargas");
+    public static string Machines => Path.Combine(Data, "equipos");
+    public static string Backups => Path.Combine(Data, "copias");
+
+    /// <summary>La carpeta de un equipo: datos\equipos\&lt;ID del equipo&gt;.</summary>
+    public static string Machine(string machineId) => Path.Combine(Machines, machineId);
+
+    /// <summary>Los registros de un equipo: datos\equipos\&lt;ID del equipo&gt;\registros.</summary>
+    public static string LogsOf(string machineId) => Path.Combine(Machine(machineId), "registros");
+
+    /// <summary>Los registros de este equipo (el ID se detecta una vez al arrancar y queda guardado).</summary>
+    public static string Logs => LogsOf(MachineInfo.GetMachineIdAsync().GetAwaiter().GetResult().Id);
+
+    private const string DataName = "datos";
 
     /// <summary>Devuelve la carpeta y la crea si no existe.</summary>
     public static string Ensure(string folder)
@@ -22,4 +40,152 @@ public static class AppPaths
         Directory.CreateDirectory(folder);
         return folder;
     }
+
+    /// <summary>
+    /// Crea la carpeta datos de una carpeta de Overhaul (si no está) y la deja oculta. Se llama al arrancar y después de
+    /// copiar Overhaul a otro sitio (las copias no conservan el atributo).
+    /// </summary>
+    public static void HideData(string overhaulFolder)
+    {
+        var data = new DirectoryInfo(Path.Combine(overhaulFolder, DataName));
+        if (!data.Exists) data.Create();
+        if (!data.Attributes.HasFlag(FileAttributes.Hidden)) data.Attributes |= FileAttributes.Hidden;
+    }
+
+    // ---- Carpetas de las versiones anteriores (hasta la 0.2) ----
+
+    /// <summary>
+    /// Pasa las carpetas de antes (config, tools, informes, logs y backups, sueltas junto al exe) a datos. Se llama al
+    /// arrancar, antes de leer ningún ajuste. Si algo no se puede mover, se queda donde estaba y se avisa en el registro.
+    /// </summary>
+    public static void MigrateOldFolders()
+    {
+        try
+        {
+            HideData(Root);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning($"No se ha podido crear la carpeta {Data}: {ex.Message}");
+            return;
+        }
+
+        var config = Path.Combine(Root, "config");
+        var tools = Path.Combine(Root, "tools");
+        var reports = Path.Combine(Root, "informes");
+        var logs = Path.Combine(Root, "logs");
+        var backups = Path.Combine(Root, "backups");
+        if (!new[] { config, tools, reports, logs, backups }.Any(Directory.Exists)) return;
+
+        Log.Info("Primera vez con esta versión: las carpetas de Overhaul pasan a la carpeta datos (oculta).");
+        var failed = 0;
+        // Ya no se usa: la última reparación se guarda por equipo.
+        TryDelete(Path.Combine(config, "reparar-windows.json"), ref failed);
+
+        Merge(config, Config, ref failed);
+        Merge(tools, Tools, ref failed);
+        Merge(reports, Machines, ref failed);
+        Merge(backups, Backups, ref failed);
+
+        // Los registros de cada sesión empiezan por el ID de su equipo; los de los instaladores (msi_, ventoy_, dell-…)
+        // no dicen de qué equipo son y van con los de este.
+        string? thisMachine = null;
+        string ThisMachine() => thisMachine ??= MachineInfo.GetMachineIdAsync().GetAwaiter().GetResult().Id;
+        // La revisión de los discos estaba en config, pero es de un equipo (el último en el que se usó; casi seguro, este).
+        var diskCheck = Path.Combine(Config, "revisar-discos.json");
+        if (File.Exists(diskCheck)) MoveFile(diskCheck, Path.Combine(Machine(ThisMachine()), "revisar-discos.json"), ref failed);
+        if (Directory.Exists(logs))
+        {
+            foreach (var entry in new DirectoryInfo(logs).EnumerateFileSystemInfos())
+            {
+                var owner = SessionLog().Match(entry.Name) is { Success: true } m && !ToolLogPrefix().IsMatch(entry.Name)
+                    ? m.Groups["id"].Value
+                    : ThisMachine();
+                var target = Path.Combine(LogsOf(owner), entry.Name);
+                if (entry is DirectoryInfo folder) Merge(folder.FullName, target, ref failed);
+                else MoveFile(entry.FullName, target, ref failed);
+            }
+            DeleteIfEmpty(logs);
+        }
+
+        if (failed > 0) Log.Warning($"{failed} archivos de las carpetas antiguas no se han podido mover a {Data}: siguen donde estaban.");
+        else Log.Success($"Carpetas pasadas a {Data}.");
+    }
+
+    /// <summary>Mueve una carpeta dentro de otra: entera si el destino no existe; si existe, archivo a archivo.</summary>
+    private static void Merge(string source, string target, ref int failed)
+    {
+        if (!Directory.Exists(source)) return;
+        try
+        {
+            if (!Directory.Exists(target))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                Directory.Move(source, target);
+                return;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Debug($"No se ha podido mover {source} de una vez ({ex.Message}): se mueve archivo a archivo.");
+        }
+        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories).ToList())
+        {
+            MoveFile(file, Path.Combine(target, Path.GetRelativePath(source, file)), ref failed);
+        }
+        DeleteIfEmpty(source);
+    }
+
+    /// <summary>Mueve un archivo; si en el destino ya hay uno, se queda el más reciente.</summary>
+    private static void MoveFile(string source, string target, ref int failed)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            if (File.Exists(target) && File.GetLastWriteTimeUtc(target) >= File.GetLastWriteTimeUtc(source)) File.Delete(source);
+            else File.Move(source, target, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            failed++;
+            Log.Debug($"No se ha podido mover {source}: {ex.Message}");
+        }
+    }
+
+    private static void TryDelete(string file, ref int failed)
+    {
+        try
+        {
+            if (File.Exists(file)) File.Delete(file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            failed++;
+            Log.Debug($"No se ha podido borrar {file}: {ex.Message}");
+        }
+    }
+
+    /// <summary>Borra la carpeta y sus subcarpetas si no queda ningún archivo dentro.</summary>
+    private static void DeleteIfEmpty(string folder)
+    {
+        try
+        {
+            if (Directory.Exists(folder) && !Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Any())
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Debug($"No se ha podido borrar {folder}: {ex.Message}");
+        }
+    }
+
+    /// <summary>El registro de una sesión: «&lt;ID del equipo&gt;_2026-12-09_10-30-00.log».</summary>
+    [GeneratedRegex(@"^(?<id>.+)_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.log$", RegexOptions.IgnoreCase)]
+    private static partial Regex SessionLog();
+
+    /// <summary>Los registros guardados de los instaladores y de las herramientas de los fabricantes.</summary>
+    [GeneratedRegex(@"^(msi_|ventoy_|hpia-|dell-|lenovo-|hp-)", RegexOptions.IgnoreCase)]
+    private static partial Regex ToolLogPrefix();
 }

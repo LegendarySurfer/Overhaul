@@ -12,8 +12,8 @@ namespace Overhaul.Services.Sheet;
 /// </summary>
 internal static class SheetReport
 {
-    /// <summary>Carpeta de informes de este equipo en el USB: informes\&lt;ID del equipo&gt;.</summary>
-    public static string Folder(string machineId) => Path.Combine(AppPaths.Reports, machineId);
+    /// <summary>Carpeta de este equipo en el USB: datos\equipos\&lt;ID del equipo&gt;.</summary>
+    public static string Folder(string machineId) => AppPaths.Machine(machineId);
 
     public static string Save(MachineSheet sheet, HealthReport? health)
     {

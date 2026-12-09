@@ -86,7 +86,7 @@ public partial class EquipmentView : UserControl
             var path = await Task.Run(() => SheetReport.Save(sheet, health));
             Log.Success($"Ficha del equipo guardada en {path}.");
 
-            ReportStatus.Text = $"Guardada en informes\\{sheet.MachineId}\\{Path.GetFileName(path)}";
+            ReportStatus.Text = $"Guardada en datos\\equipos\\{sheet.MachineId}\\{Path.GetFileName(path)}";
             ReportStatus.Visibility = Visibility.Visible;
             WindowPin.LetOthersInFront();
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
@@ -114,7 +114,7 @@ public partial class EquipmentView : UserControl
         }
         catch (Exception ex)
         {
-            Log.Warning($"No se ha podido abrir la carpeta de informes: {ex.Message}");
+            Log.Warning($"No se ha podido abrir la carpeta del equipo: {ex.Message}");
         }
     }
 }

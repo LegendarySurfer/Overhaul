@@ -91,6 +91,7 @@ public static class TemporaryCopy
     public static Task CopyAsync(TaskContext context) => Task.Run(() =>
     {
         var failed = UsbPreparer.CopyOverhaulFiles(AppPaths.Root, Folder, "este equipo", context, 0, 100);
+        UsbPreparer.HideData(Folder);
         if (failed.Count > 0)
         {
             throw new InvalidOperationException($"No se han podido copiar {failed.Count} archivos de Overhaul a {Folder} " +

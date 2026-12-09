@@ -24,7 +24,7 @@ public sealed record HistoryItemView(string DateText, HealthStatus Status, strin
 
 /// <summary>
 /// Estado del equipo para la interfaz: el último chequeo y el historial de chequeos de este equipo,
-/// guardado en el USB (informes\&lt;ID del equipo&gt;\estado) para que sobreviva a los formateos.
+/// guardado en el USB (datos\equipos\&lt;ID del equipo&gt;\estado) para que sobreviva a los formateos.
 /// </summary>
 public sealed class HealthState : INotifyPropertyChanged
 {
@@ -103,7 +103,7 @@ public sealed class HealthState : INotifyPropertyChanged
 
     // ---- Historial en disco ----
 
-    private static string Folder(string machineId) => Path.Combine(AppPaths.Reports, machineId, "estado");
+    private static string Folder(string machineId) => Path.Combine(AppPaths.Machine(machineId), "estado");
 
     private static string Save(HealthReport report)
     {
@@ -123,7 +123,9 @@ public sealed class HealthState : INotifyPropertyChanged
         {
             try
             {
-                if (JsonSerializer.Deserialize<HealthReport>(File.ReadAllText(file), Json) is { } report) reports.Add(report);
+                // Uno a medias o dañado (sin componentes) se salta, como los que no se pueden leer.
+                if (JsonSerializer.Deserialize<HealthReport>(File.ReadAllText(file), Json) is { Components: not null } report) reports.Add(report);
+                else Log.Warning($"El chequeo {Path.GetFileName(file)} está vacío o dañado: no se tiene en cuenta.");
             }
             catch (Exception ex)
             {

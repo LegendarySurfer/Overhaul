@@ -251,7 +251,7 @@ internal sealed partial class HpImageAssistant : IOemTool
         }
     }
 
-    /// <summary>Copia el informe que no se ha podido leer a la carpeta de logs. Devuelve dónde, o vacío.</summary>
+    /// <summary>Copia el informe que no se ha podido leer a la carpeta de registros de este equipo. Devuelve dónde, o vacío.</summary>
     private static string KeepReport(string report)
     {
         try

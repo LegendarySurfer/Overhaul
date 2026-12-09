@@ -76,7 +76,7 @@ public sealed class RepairStep(string title, string description) : INotifyProper
 
 /// <summary>
 /// Estado de Mantenimiento › Reparar Windows: los dos pasos (DISM y SFC), el resultado y si hay que reiniciar. La última
-/// reparación de cada equipo se guarda en informes\&lt;ID del equipo&gt;\reparar-windows.json para verla al volver a abrir Overhaul.
+/// reparación de cada equipo se guarda en datos\equipos\&lt;ID del equipo&gt;\reparar-windows.json para verla al volver a abrir Overhaul.
 /// </summary>
 public sealed class RepairState : INotifyPropertyChanged
 {
@@ -126,7 +126,7 @@ public sealed class RepairState : INotifyPropertyChanged
     public bool HasResult => Result.Length > 0;
     public bool Succeeded { get; private set; }
 
-    /// <summary>Por equipo (informes\&lt;ID&gt;\reparar-windows.json): la carpeta de Overhaul va en un USB que pasa por muchos equipos.</summary>
+    /// <summary>Por equipo (datos\equipos\&lt;ID&gt;\reparar-windows.json): la carpeta de Overhaul va en un USB que pasa por muchos equipos.</summary>
     private static async Task<string> LastRunFileAsync() => Path.Combine(await Checks.CheckResults.MachineFolderAsync(), "reparar-windows.json");
 
     /// <summary>Al abrir la pestaña: si hay un reinicio pendiente y cómo fue la última reparación.</summary>
@@ -223,7 +223,7 @@ public sealed class RepairState : INotifyPropertyChanged
         else Application.Current.Dispatcher.Invoke(Apply);
     }
 
-    // ---- La última reparación de este equipo, en informes\<ID>\reparar-windows.json ----
+    // ---- La última reparación de este equipo, en datos\equipos\<ID>\reparar-windows.json ----
 
     private sealed record SavedStep(RepairStepState State, string Detail);
 
