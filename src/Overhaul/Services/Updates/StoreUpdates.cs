@@ -260,10 +260,14 @@ public sealed class StoreUpdatesState : INotifyPropertyChanged
             case TaskOutcome.Completed when Items.Count == 0:
                 SetResult("Todas las apps de la Microsoft Store están al día.", true);
                 Log.Success("Todas las apps de la Microsoft Store están al día.");
+                Checks.CheckResults.Record(Checks.CheckResults.Store, Checks.CheckStatus.Good, "Todas las apps de la Store están al día.");
                 break;
             case TaskOutcome.Completed:
                 var summary = $"{Plural(updated, "app actualizada", "apps actualizadas")}" + (failed > 0 ? $", {failed} con error" : "") + ".";
                 SetResult(warning.Length > 0 ? $"{summary} {warning}" : summary, failed == 0 && warning.Length == 0);
+                Checks.CheckResults.Record(Checks.CheckResults.Store,
+                    failed == 0 && warning.Length == 0 ? Checks.CheckStatus.Good : Checks.CheckStatus.Warning,
+                    failed == 0 && warning.Length == 0 ? $"Al día ({summary.TrimEnd('.')})." : $"{summary} {warning}".Trim());
                 if (failed > 0 || warning.Length > 0) Log.Warning($"Microsoft Store: {summary} {warning}".Trim());
                 else Log.Success($"Microsoft Store: {summary}");
                 break;

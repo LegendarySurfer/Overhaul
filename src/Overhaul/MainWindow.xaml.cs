@@ -22,7 +22,6 @@ public partial class MainWindow : Window
         InitializeComponent();
         LogList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(LogList_ScrollChanged));
         Log.Entries.CollectionChanged += LogEntries_CollectionChanged;
-        TaskManager.Current.PropertyChanged += TaskManager_PropertyChanged;
 
         // La copia temporal del equipo se abre para preparar un USB: se va directo a Ajustes › Preparar USB.
         if (TemporaryCopy.IsRunningFromIt) OpenPrepareUsb();
@@ -156,12 +155,6 @@ public partial class MainWindow : Window
     private void NetworkIndicator_Click(object sender, RoutedEventArgs e) => NetworkStatus.Current.OpenSettings();
 
     // ---- Tareas ----
-
-    private void TaskManager_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        // Al empezar una tarea se abre el registro para ver lo que va haciendo.
-        if (e.PropertyName == nameof(TaskManager.IsBusy) && TaskManager.Current.IsBusy) LogToggle.IsChecked = true;
-    }
 
     private void CancelTask_Click(object sender, RoutedEventArgs e) => TaskManager.Current.Cancel();
 

@@ -10,11 +10,122 @@
                      Content="Apps de Windows" />
         <RadioButton x:Name="SpaceTab" Style="{StaticResource PivotTab}" GroupName="MaintenanceTabs"
                      Content="Liberar espacio" Checked="SpaceTab_Checked" />
+        <RadioButton x:Name="StartupTab" Style="{StaticResource PivotTab}" GroupName="MaintenanceTabs"
+                     Content="Programas al iniciar" Checked="StartupTab_Checked" />
         <RadioButton x:Name="RepairTab" Style="{StaticResource PivotTab}" GroupName="MaintenanceTabs"
                      Content="Reparar Windows" Checked="RepairTab_Checked" />
         <RadioButton x:Name="DisksTab" Style="{StaticResource PivotTab}" GroupName="MaintenanceTabs"
                      Content="Revisar discos" Checked="DisksTab_Checked" />
     </WrapPanel>
+
+    <!-- ===== Programas al iniciar: lo mismo que el Administrador de tareas ===== -->
+    <StackPanel DataContext="{x:Static maintenance:StartupState.Current}"
+                Visibility="{Binding IsChecked, ElementName=StartupTab, Converter={StaticResource BoolToVisibility}}">
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Click="Rescan_Startup_Click"
+                            IsEnabled="{Binding IsLoaded}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xE72C;" FontSize="14" />
+                            <TextBlock Text="Actualizar" Margin="8,0,0,0" />
+                        </StackPanel>
+                    </Button>
+                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                        <Border Style="{StaticResource IconBackdrop}" />
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE7E8;" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    </Grid>
+                    <StackPanel Margin="12,0,16,0">
+                        <TextBlock Text="Programas que se abren al encender el ordenador" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Text="{Binding SummaryText}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
+                                   Text="Desactivar un programa no lo desinstala ni lo borra: solo deja de abrirse solo al iniciar sesión, y lo puedes volver a activar cuando quieras. Es lo mismo que la pestaña «Aplicaciones de arranque» del Administrador de tareas. Los cambios se notan la próxima vez que enciendas el ordenador." />
+                        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                   Visibility="{Binding IsNotAdministrator, Converter={StaticResource BoolToVisibility}}"
+                                   Text="Sin permisos de administrador solo se pueden cambiar los que son solo para tu usuario." />
+                    </StackPanel>
+                </DockPanel>
+
+                <TextBlock Text="{Binding Result}" Margin="44,12,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
+                           Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Succeeded}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" Margin="4,16,0,0"
+                    Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}">
+            <ProgressBar IsIndeterminate="True" Width="120" VerticalAlignment="Center" />
+            <TextBlock Text="Mirando qué programas se abren al iniciar…" Style="{StaticResource SecondaryText}" Margin="12,0,0,0" />
+        </StackPanel>
+
+        <!-- Los programas -->
+        <Border Style="{StaticResource Card}" Margin="0,12,0,12" Padding="20,16,20,4"
+                Visibility="{Binding HasItems, Converter={StaticResource BoolToVisibility}}">
+            <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="0,0,0,14" ToolTip="{Binding Tooltip}">
+                            <StackPanel DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Top">
+                                <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding IsEnabled}" IsEnabled="{Binding CanChange}"
+                                          AutomationProperties.Name="{Binding Name}"
+                                          Visibility="{Binding ShowSwitch, Converter={StaticResource BoolToVisibility}}" />
+                                <Button Content="Quitar" Click="RemoveStartup_Click"
+                                        Visibility="{Binding IsBroken, Converter={StaticResource BoolToVisibility}}" />
+                            </StackPanel>
+                            <Grid DockPanel.Dock="Left" Width="32" Height="32" Margin="0,0,12,0" VerticalAlignment="Top">
+                                <Image Source="{Binding Icon}" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality"
+                                       Visibility="{Binding HasIcon, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE7AC;" FontSize="20" HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Visibility="{Binding HasNoIcon, Converter={StaticResource BoolToVisibility}}" />
+                            </Grid>
+                            <StackPanel>
+                                <WrapPanel>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                    <Border Visibility="{Binding CanDisableAdvice, Converter={StaticResource BoolToVisibility}}">
+                                        <Border.Style>
+                                            <Style TargetType="Border" BasedOn="{StaticResource Chip}">
+                                                <Setter Property="Background" Value="{DynamicResource SystemFillColorSuccessBackgroundBrush}" />
+                                                <Setter Property="TextElement.Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Style="{StaticResource ChipText}" Text="Se puede desactivar" />
+                                    </Border>
+                                    <Border Visibility="{Binding KeepAdvice, Converter={StaticResource BoolToVisibility}}">
+                                        <Border.Style>
+                                            <Style TargetType="Border" BasedOn="{StaticResource Chip}">
+                                                <Setter Property="Background" Value="{DynamicResource SystemFillColorCautionBackgroundBrush}" />
+                                                <Setter Property="TextElement.Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Style="{StaticResource ChipText}" Text="Mejor dejarlo" />
+                                    </Border>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Visibility="{Binding HasDescription, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="{Binding Details}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                <TextBlock Text="{Binding BrokenText}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                           Visibility="{Binding IsBroken, Converter={StaticResource BoolToVisibility}}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+    </StackPanel>
 
     <!-- ===== Revisar discos: chkdsk con MSFT_Volume ===== -->
     <StackPanel DataContext="{x:Static maintenance:DiskCheckState.Current}"

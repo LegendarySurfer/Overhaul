@@ -42,6 +42,7 @@ public sealed record SettingsSection(string Title, string Description, string Gl
 public static class Sections
 {
     // Iconos: códigos de Segoe Fluent Icons / Segoe MDL2 Assets.
+    // Inicio: la ficha rápida del equipo y la lista de comprobaciones (Services\Checks).
     public static HomeSection Home { get; } = new(
         "Inicio",
         "Deja a punto este equipo desde el USB: aplicaciones, actualizaciones, copias de seguridad y mantenimiento.",
@@ -72,11 +73,10 @@ public static class Sections
             "",
             ["Carpetas del usuario", "Lista de aplicaciones instaladas", "Perfiles Wi-Fi", "Clave OEM de Windows", "Marcadores de los navegadores"]),
         new MaintenanceSection("Mantenimiento",
-            "Quita las apps que trae Windows y no usas, libera espacio, repara los archivos dañados de Windows y revisa los discos en busca de errores.",
+            "Quita las apps que trae Windows y no usas, libera espacio, elige qué programas se abren al encender el ordenador, repara los archivos dañados de Windows y revisa los discos en busca de errores.",
             "",
             // Lo que falta (sale en «Próximamente»).
-            ["Analizar el equipo con Microsoft Defender",
-             "Elegir qué programas se abren al encender el ordenador", "Arreglar problemas de conexión reiniciando la red"]),
+            ["Analizar el equipo con Microsoft Defender", "Arreglar problemas de conexión reiniciando la red"]),
         new NetworkSection("Red e IoT",
             "Encuentra los aparatos de tu red (ordenadores, móviles, cámaras, placas ESP32…) y habla con las placas conectadas por USB.",
             "",

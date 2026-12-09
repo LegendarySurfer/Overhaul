@@ -179,6 +179,22 @@ public sealed class DriversState : INotifyPropertyChanged
             Error = error.Length > 0 ? error : "No se ha podido buscar drivers nuevos. El detalle está en el registro.";
         }
         Rebuild();
+        if (outcome == TaskOutcome.Completed && offers is not null) RecordCheck();
+    }
+
+    /// <summary>Guarda el resultado para la lista de comprobaciones de Inicio.</summary>
+    private void RecordCheck()
+    {
+        var pending = _items.Count(i => i.CanSelect);
+        var missing = _inventory?.Devices.Count(d => d.Category == DriverCategory.Missing) ?? 0;
+        var problems = new List<string>();
+        if (pending > 0) problems.Add($"{Plural(pending, "driver nuevo", "drivers nuevos")} sin instalar");
+        if (missing > 0) problems.Add($"{Plural(missing, "pieza", "piezas")} sin driver");
+        if (pending == 0 && _rebootNeeded) problems.Add("falta reiniciar para terminar de instalarlos");
+        Checks.CheckResults.Record(Checks.CheckResults.Drivers,
+            problems.Count > 0 ? Checks.CheckStatus.Warning : Checks.CheckStatus.Good,
+            problems.Count > 0 ? char.ToUpper(string.Join(", ", problems)[0]) + string.Join(", ", problems)[1..] + "."
+                               : "Windows Update no tiene drivers nuevos.");
     }
 
     public async Task InstallAsync()
@@ -211,6 +227,7 @@ public sealed class DriversState : INotifyPropertyChanged
         }
         if (_rebootNeeded) Log.Info("Hay que reiniciar el equipo para terminar de instalar los drivers.");
         NotifyAll();
+        if (results.Count > 0) RecordCheck();
     }
 
     private void Apply(UpdateInstallResult result)

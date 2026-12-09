@@ -47,11 +47,11 @@ Ese mismo USB sirve también para **instalar Windows o Linux**: Overhaul lo prep
 | 📋 | **Ficha y licencia** | Todo el hardware del equipo (placa, memoria ranura por ranura, pantallas, discos, red…), **si Windows está activado y la clave que trae la placa**. La guarda como una página web **sin datos personales** (ni claves, ni números de serie, ni datos de red), lista para enseñarla si vendes el equipo, imprimirla o pasarla a PDF. |
 | 📦 | **Apps** | Marca las aplicaciones que quieres (Chrome, Discord, VLC, 7-Zip, LibreOffice, las de ArtCraft, la de los drivers de tu gráfica…) y se instalan solas. Recuerda tu selección para la próxima vez y no te deja reinstalar lo que ya tienes. |
 | 🔄 | **Actualizar** | Busca e instala las actualizaciones de **Windows Update**, también drivers y el antivirus, y te avisa cuando hay que reiniciar. Pone al día **todas tus aplicaciones** de una vez, sin ventanas, y las de la **Microsoft Store**, viendo el progreso de cada una. En **Drivers** ves el de cada pieza del equipo, las que no tienen driver y los nuevos que hay, y en los HP, Dell y Lenovo profesionales instalas los drivers, la BIOS y el firmware de su fabricante con su herramienta oficial. |
-| 🧹 | **Mantenimiento** | **Quita las apps que trae Windows y no usas** (Candy Crush, Xbox, Clipchamp, Noticias, las que Microsoft ya ha retirado…) para todos los usuarios del equipo y **sin que vuelvan** con las actualizaciones. Vienen marcadas las que casi nadie usa, cada una dice para qué sirve y recuerda lo que eliges. También impide que Windows instale por su cuenta juegos y apps de publicidad. **Libera espacio** en el disco de Windows con los mismos limpiadores que el Liberador de espacio de Windows: archivos temporales, la carpeta `Windows.old`, la limpieza de Windows Update, la optimización de distribución, informes de errores, miniaturas… Dice cuánto ocupa cada cosa y vienen marcadas las que se pueden borrar sin perder nada (la papelera y los volcados de memoria, solo si los marcas). **Repara los archivos dañados de Windows** con DISM y SFC, las herramientas del propio Windows, sin abrir la consola: con su progreso, lo que ha encontrado cada una en palabras normales y un aviso si hay que reiniciar. **Revisa los discos en busca de errores**, como chkdsk, con el equipo funcionando; si alguno tiene errores, lo deja listo para que Windows lo repare al reiniciar y después te dice si se revisó. |
+| 🧹 | **Mantenimiento** | **Quita las apps que trae Windows y no usas** (Candy Crush, Xbox, Clipchamp, Noticias, las que Microsoft ya ha retirado…) para todos los usuarios del equipo y **sin que vuelvan** con las actualizaciones. Vienen marcadas las que casi nadie usa, cada una dice para qué sirve y recuerda lo que eliges. También impide que Windows instale por su cuenta juegos y apps de publicidad. **Libera espacio** en el disco de Windows con los mismos limpiadores que el Liberador de espacio de Windows: archivos temporales, la carpeta `Windows.old`, la limpieza de Windows Update, la optimización de distribución, informes de errores, miniaturas… Dice cuánto ocupa cada cosa y vienen marcadas las que se pueden borrar sin perder nada (la papelera y los volcados de memoria, solo si los marcas). **Repara los archivos dañados de Windows** con DISM y SFC, las herramientas del propio Windows, sin abrir la consola: con su progreso, lo que ha encontrado cada una en palabras normales y un aviso si hay que reiniciar. **Revisa los discos en busca de errores**, como chkdsk, con el equipo funcionando; si alguno tiene errores, lo deja listo para que Windows lo repare al reiniciar y después te dice si se revisó. **Elige qué programas se abren al encender el ordenador**, con un interruptor para cada uno y una recomendación para los conocidos (qué se puede desactivar y qué conviene dejar). |
 | 📡 | **Red e IoT** | Encuentra en unos segundos **todos los aparatos de tu red** con su nombre, su fabricante y sus servicios (web, MQTT, escritorio remoto, cámaras…), con un botón para abrir su web. Te avisa de los **aparatos nuevos**, **enciende tus PC a distancia** y tiene un **monitor serie** para tus placas ESP32 y Arduino. |
 | 📚 | **Ebook** | Detecta tu lector (**Kindle**, también los de 2024 en adelante, **Kobo**, **PocketBook** o **Tolino**) y te enseña **sus libros con portada**, para buscarlos, ordenarlos y borrarlos. **Arrastra tus libros** (EPUB, Word, PDF, AZW3, MOBI, FB2, TXT o HTML) y se convierten **sin Calibre** al formato que mejor lee tu lector, con su índice y su portada, eligiendo el formato con un consejo de cuál te conviene. Arregla las portadas que el Kindle enseña en gris. Una barra te dice **cuánto espacio le queda** y con «Ver qué ocupa más» borras lo que sobra. En los Kindle, reconoce el modelo y **lo actualiza** con la versión oficial de Amazon. Sin lector, guarda los libros convertidos en una carpeta. |
 | 💾 | **Preparar USB** | En *Ajustes*, en su propia pestaña. Muestra los USB conectados y si tienen Ventoy y qué versión. Con un botón prepara un USB: instala o actualiza Ventoy, crea las carpetas para las ISOs y copia Overhaul. También el USB desde el que se ejecuta: Overhaul se abre un momento desde el equipo y vuelve al USB con todos sus datos. Al instalar Ventoy de cero puede guardar antes lo que había en el USB y devolverlo después. Si un USB tiene un Ventoy antiguo, lo actualiza con un clic sin borrar nada. Descarga las ISO de Windows y Linux en cualquier USB sin formatearlo. Expulsa los USB con seguridad y, el suyo, cerrándose antes y avisando de cuándo se puede retirar. |
-| 🖥️ | **Inicio** | Ficha rápida de tu ordenador: modelo, número de serie, Windows, procesador, memoria, gráfica y discos. |
+| 🖥️ | **Inicio** | Ficha rápida de tu ordenador: modelo, número de serie, Windows, procesador, memoria, gráfica y discos. Debajo, **todas las comprobaciones que hace Overhaul** con cómo salieron la última vez en ese equipo (✅ bien, ⚠️ con avisos, ❌ con problemas o ⚪ sin comprobar), para ver de un vistazo **qué falta por revisar**; pulsando una vas a donde se comprueba. |
 | 🟢 | **Indicador de red** | Un LED en la barra inferior te dice si hay internet (🟢), si hay red pero no internet (🟡, también cuando una Wi-Fi pide iniciar sesión) o si no hay red (🔴), y si vas por cable o por Wi-Fi. Sin internet, lo que descarga algo se desactiva y la sección te explica por qué. |
 | ⚙️ | **Ajustes** | **Siempre visible**: Overhaul queda por encima de las demás ventanas para seguir una tarea mientras haces otra cosa (también con la chincheta 📌 de la barra inferior), y los programas que abre salen delante igualmente. Opcionalmente, **transparente mientras usas otra ventana** *(experimental)*. **Tema claro, oscuro o el de Windows**. Se guardan en el USB. **Se actualiza solo**: cuando hay una versión nueva en GitHub te avisa abajo y la instala con un clic, comprobando antes su firma; tus ajustes, registros e informes no se tocan. |
 
@@ -112,6 +112,10 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 ### 🖥️ Ficha del equipo · versión 0.3
 
 - [x] Resumen del hardware en la pantalla de Inicio
+- [x] Lista de comprobaciones en Inicio: el estado del equipo (pieza por pieza), revisar discos, archivos de Windows, espacio
+  libre, Windows Update, aplicaciones, Microsoft Store, drivers (también los del fabricante), licencia de Windows, antivirus
+  e internet, cada una con ✅ bien, ⚠️ avisos, ❌ problemas o ⚪ sin comprobar y la fecha de la última vez. Los resultados se
+  guardan por equipo en `informes\<ID del equipo>\comprobaciones.json`; licencia, antivirus, internet y espacio se miran al momento
 - [x] Salud de los discos, la batería y los dispositivos sin driver (dentro de *Estado del equipo*)
 - [x] Ficha completa: placa, BIOS, arranque UEFI, Secure Boot y TPM, memoria ranura por ranura, pantallas, discos, red, sonido y batería
 - [x] Licencia de Windows: si está activado, qué tipo de licencia es, qué clave trae la placa y qué edición instalar al formatear
@@ -197,17 +201,20 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 - [x] Reparar archivos dañados de Windows: primero DISM comprueba la imagen de Windows y, solo si está dañada, la repara
   descargando lo que falte de Windows Update (con la API de DISM: progreso y cancelación limpia); después SFC repara los
   archivos del sistema. Dice qué ha encontrado cada paso (el mensaje de SFC, en el idioma de Windows), apunta en el registro
-  los archivos reparados y los que no, avisa si hay que reiniciar antes o después y recuerda la última reparación en
-  `config\reparar-windows.json`
+  los archivos reparados y los que no, avisa si hay que reiniciar antes o después y recuerda la última reparación de cada
+  equipo en `informes\<ID del equipo>\reparar-windows.json`
 - [x] Revisar los discos en busca de errores (los NTFS fijos con letra; ni USB ni tarjetas) con Windows en marcha, como
   `chkdsk /scan`, mediante la clase `MSFT_Volume` de Windows (sus resultados no dependen del idioma). Los errores se reparan
   al reiniciar, antes de arrancar, también en los discos que no son C:, para no desconectar un disco con archivos abiertos.
   Después del reinicio dice si Windows lo revisó (y lo que apuntó va al registro). Lo último de cada disco se guarda en
   `config\revisar-discos.json`
-- [ ] Analizar el equipo con Microsoft Defender
-- [ ] Elegir qué programas se abren al encender el ordenador
-- [ ] Arreglar problemas de conexión reiniciando la red
-- [ ] Programar la prueba completa de memoria *(ya disponible en Equipo)*
+- [x] Elegir qué programas se abren al encender el ordenador: lo mismo que la pestaña «Aplicaciones de arranque» del
+  Administrador de tareas (las claves `Run` del registro, las carpetas Inicio y las apps de la Store con tarea de inicio),
+  con un interruptor para cada uno que se aplica al momento y se guarda igual que lo hace él, así que se ve igual en los dos
+  sitios. Desactivar no borra ni desinstala nada. Cada programa dice qué es, quién lo hace y si está firmado, y los conocidos
+  llevan una recomendación: «se puede desactivar» (Teams, Spotify, la precarga de Edge…) o «mejor dejarlo» (antivirus,
+  audio, touchpad, lo que instalan los drivers), que pide confirmación antes de desactivarlo. Las entradas cuyo programa ya
+  no existe se pueden quitar
 
 ### 📚 Libros electrónicos · versión 0.7
 
@@ -389,10 +396,11 @@ rellena y la carpeta con los dos archivos, para arrastrarlos y pulsar *Publish r
 | `Views` | Pantallas de cada sección |
 | `Services` | Registro, tareas en segundo plano, rutas, permisos, descargas y acceso a disco |
 | `Services\Health` | Las comprobaciones de *Estado del equipo* |
+| `Services\Checks` | La lista de comprobaciones de Inicio y el último resultado de cada una, guardado por equipo |
 | `Services\Sheet` | La ficha del equipo, la licencia de Windows y el informe en HTML |
 | `Services\Apps` | Catálogo, logos e instalación de apps |
 | `Services\Usb` | Discos USB, Ventoy, descarga de ISOs y expulsión segura |
-| `Services\Maintenance` | Mantenimiento: las apps de serie de Windows que se pueden quitar, quitarlas sin que vuelvan y las apps sugeridas; liberar espacio con los limpiadores de Windows; reparar Windows con DISM y SFC; revisar los discos |
+| `Services\Maintenance` | Mantenimiento: las apps de serie de Windows que se pueden quitar, quitarlas sin que vuelvan y las apps sugeridas; liberar espacio con los limpiadores de Windows; reparar Windows con DISM y SFC; revisar los discos; los programas que se abren al iniciar |
 | `Services\Drivers` | Los drivers del equipo por pieza, los nuevos que hay para ellos y los del fabricante (HP Image Assistant, Dell Command \| Update y Lenovo System Update) |
 | `Services\Network` | Escáner de red: ping y ARP, nombres (NetBIOS, DNS y mDNS), fabricantes, servicios, aparatos recordados y Wake-on-LAN |
 | `Services\Serial` | Placas USB y monitor serie |

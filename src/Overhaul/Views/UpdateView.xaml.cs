@@ -11,6 +11,7 @@ public partial class UpdateView : UserControl
     public UpdateView()
     {
         InitializeComponent();
+        TabRequest.Apply(this);
         Loaded += async (_, _) => await UpdatesState.Current.LoadStatusAsync();
     }
 
@@ -57,9 +58,5 @@ public partial class UpdateView : UserControl
         }
     }
 
-    private void OpenSheet_Click(object sender, RoutedEventArgs e)
-    {
-        EquipmentView.OpenSheetNext = true;
-        if (Window.GetWindow(this) is MainWindow window) window.Navigate(Sections.Equipment);
-    }
+    private void OpenSheet_Click(object sender, RoutedEventArgs e) => TabRequest.Open(this, Sections.Equipment, nameof(EquipmentView.SheetTab));
 }

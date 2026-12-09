@@ -10,19 +10,12 @@ namespace Overhaul.Views;
 
 public partial class EquipmentView : UserControl
 {
-    /// <summary>Si es true, la próxima vez que se abra Equipo empieza en la pestaña de la ficha (botón de Inicio).</summary>
-    public static bool OpenSheetNext { get; set; }
-
     private MachineSheet? _sheet;
 
     public EquipmentView()
     {
         InitializeComponent();
-        if (OpenSheetNext)
-        {
-            OpenSheetNext = false;
-            SheetTab.IsChecked = true;
-        }
+        TabRequest.Apply(this);
     }
 
     private async void CheckHealth_Click(object sender, RoutedEventArgs e) => await HealthState.Current.RunAsync();

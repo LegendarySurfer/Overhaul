@@ -76,7 +76,7 @@ public sealed class RepairStep(string title, string description) : INotifyProper
 
 /// <summary>
 /// Estado de Mantenimiento › Reparar Windows: los dos pasos (DISM y SFC), el resultado y si hay que reiniciar. La última
-/// reparación se guarda en config\reparar-windows.json para verla al volver a abrir Overhaul.
+/// reparación de cada equipo se guarda en informes\&lt;ID del equipo&gt;\reparar-windows.json para verla al volver a abrir Overhaul.
 /// </summary>
 public sealed class RepairState : INotifyPropertyChanged
 {
@@ -126,7 +126,8 @@ public sealed class RepairState : INotifyPropertyChanged
     public bool HasResult => Result.Length > 0;
     public bool Succeeded { get; private set; }
 
-    private static string LastRunFile => Path.Combine(AppPaths.Config, "reparar-windows.json");
+    /// <summary>Por equipo (informes\&lt;ID&gt;\reparar-windows.json): la carpeta de Overhaul va en un USB que pasa por muchos equipos.</summary>
+    private static async Task<string> LastRunFileAsync() => Path.Combine(await Checks.CheckResults.MachineFolderAsync(), "reparar-windows.json");
 
     /// <summary>Al abrir la pestaña: si hay un reinicio pendiente y cómo fue la última reparación.</summary>
     public void Refresh()
@@ -135,7 +136,7 @@ public sealed class RepairState : INotifyPropertyChanged
         Notify(nameof(RestartPending));
         if (_loaded) return;
         _loaded = true;
-        LoadLastRun();
+        _ = LoadLastRunAsync();
     }
 
     /// <summary>DISM y después SFC (SFC repara con lo que DISM deja bien, así que va siempre después).</summary>
@@ -204,7 +205,9 @@ public sealed class RepairState : INotifyPropertyChanged
         if (outcome == TaskOutcome.Completed)
         {
             Log.Success($"Reparar Windows: {text}");
-            SaveLastRun(text, good);
+            _ = SaveLastRunAsync(text, good);
+            Checks.CheckResults.Record(Checks.CheckResults.Repair,
+                !good ? Checks.CheckStatus.Bad : RestartPending ? Checks.CheckStatus.Warning : Checks.CheckStatus.Good, text);
         }
     }
 
@@ -220,18 +223,19 @@ public sealed class RepairState : INotifyPropertyChanged
         else Application.Current.Dispatcher.Invoke(Apply);
     }
 
-    // ---- La última reparación, en config\reparar-windows.json ----
+    // ---- La última reparación de este equipo, en informes\<ID>\reparar-windows.json ----
 
     private sealed record SavedStep(RepairStepState State, string Detail);
 
     private sealed record SavedRun(DateTime Date, string Result, bool Succeeded, SavedStep Dism, SavedStep Sfc);
 
-    private void LoadLastRun()
+    private async Task LoadLastRunAsync()
     {
         try
         {
-            if (!File.Exists(LastRunFile)) return;
-            var saved = JsonSerializer.Deserialize<SavedRun>(File.ReadAllText(LastRunFile), Json);
+            var file = await LastRunFileAsync();
+            if (!File.Exists(file)) return;
+            var saved = JsonSerializer.Deserialize<SavedRun>(await File.ReadAllTextAsync(file), Json);
             if (saved is null) return;
             Dism.State = saved.Dism.State;
             Dism.Detail = saved.Dism.Detail;
@@ -245,15 +249,16 @@ public sealed class RepairState : INotifyPropertyChanged
         }
     }
 
-    private void SaveLastRun(string result, bool good)
+    private async Task SaveLastRunAsync(string result, bool good)
     {
         var now = DateTime.Now;
         SetLastRun(now, result);
         try
         {
-            AppPaths.Ensure(AppPaths.Config);
+            var file = await LastRunFileAsync();
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             var saved = new SavedRun(now, result, good, new SavedStep(Dism.State, Dism.Detail), new SavedStep(Sfc.State, Sfc.Detail));
-            File.WriteAllText(LastRunFile, JsonSerializer.Serialize(saved, Json), new UTF8Encoding(false));
+            await File.WriteAllTextAsync(file, JsonSerializer.Serialize(saved, Json), new UTF8Encoding(false));
         }
         catch (Exception ex)
         {

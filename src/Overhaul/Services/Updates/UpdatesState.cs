@@ -195,6 +195,19 @@ public sealed class UpdatesState : INotifyPropertyChanged
             Error = error.Length > 0 ? error : "No se ha podido buscar actualizaciones. El detalle está en el registro.";
         }
         await LoadStatusAsync();
+        if (outcome == TaskOutcome.Completed) RecordCheck();
+    }
+
+    /// <summary>Apunta para Inicio lo que queda pendiente (después de buscar o de instalar).</summary>
+    private void RecordCheck()
+    {
+        if (!HasSearched) return;
+        var pending = _items.Count(i => i.CanSelect);
+        Checks.CheckResults.Record(Checks.CheckResults.WindowsUpdate,
+            pending > 0 || RebootPending ? Checks.CheckStatus.Warning : Checks.CheckStatus.Good,
+            pending > 0 ? $"{Plural(pending, "actualización pendiente", "actualizaciones pendientes")}."
+            : RebootPending ? "Falta reiniciar el equipo para terminar de instalar."
+            : "Windows está al día.");
     }
 
     public async Task InstallAsync()
@@ -227,6 +240,7 @@ public sealed class UpdatesState : INotifyPropertyChanged
         }
         await LoadStatusAsync();
         if (RebootPending) Log.Info("Hay que reiniciar el equipo para terminar de instalar. Después, vuelve a buscar actualizaciones.");
+        if (results.Count > 0) RecordCheck();
     }
 
     private void Apply(UpdateInstallResult result)

@@ -9,7 +9,11 @@ public partial class MaintenanceView : UserControl
     public MaintenanceView()
     {
         InitializeComponent();
+        TabRequest.Apply(this);
         Loaded += async (_, _) => await WindowsAppsState.Current.ScanAsync();
+        StartupState.Current.ConfirmDisable = item => MessageBox.Show(Window.GetWindow(this),
+            $"{item.Description}\n\n«{item.Name}» es mejor dejarlo activado. ¿Desactivarlo igualmente? Lo puedes volver a activar cuando quieras.",
+            "Programas al iniciar", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
     }
 
     private async void Remove_Click(object sender, RoutedEventArgs e)
@@ -78,6 +82,21 @@ public partial class MaintenanceView : UserControl
     }
 
     private void RestartForDisks_Click(object sender, RoutedEventArgs e) => RestartPrompt.Ask(this, "para revisar y reparar los discos");
+
+    // ---- Programas al iniciar ----
+
+    private async void StartupTab_Checked(object sender, RoutedEventArgs e) => await StartupState.Current.ScanAsync();
+
+    private async void Rescan_Startup_Click(object sender, RoutedEventArgs e) => await StartupState.Current.ScanAsync(force: true);
+
+    private async void RemoveStartup_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not StartupItem item) return;
+        var answer = MessageBox.Show(Window.GetWindow(this),
+            $"{item.BrokenText}\n\n¿Quitar la entrada de «{item.Name}»?",
+            "Programas al iniciar", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);
+        if (answer == MessageBoxResult.Yes) await StartupState.Current.RemoveAsync(item);
+    }
 
     // ---- Liberar espacio ----
 

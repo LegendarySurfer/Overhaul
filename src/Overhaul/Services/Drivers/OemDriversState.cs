@@ -167,6 +167,26 @@ public sealed class OemDriversState : INotifyPropertyChanged
         }
         Notes = BaseNotes();
         NotifyAll();
+        if (outcome == TaskOutcome.Completed && found is not null && unsupported.Length == 0) RecordCheck(0);
+    }
+
+    /// <summary>Si la herramienta del fabricante sirve en este equipo (para la lista de comprobaciones de Inicio).</summary>
+    public bool CanCheck => CanUseTool;
+
+    /// <summary>Guarda el resultado para la lista de comprobaciones de Inicio.</summary>
+    private void RecordCheck(int failed)
+    {
+        if (Tool is not { } tool) return;
+        var pending = tool.ListsUpdates ? _items.Count(i => i.CanSelect) : 0;
+        var problems = new List<string>();
+        if (pending > 0) problems.Add($"{Plural(pending, "actualización", "actualizaciones")} de {Brand} sin instalar");
+        if (failed > 0) problems.Add($"{Plural(failed, "instalación", "instalaciones")} con error");
+        if (_rebootNeeded) problems.Add("falta reiniciar para terminar");
+        var text = string.Join(", ", problems);
+        Checks.CheckResults.Record(Checks.CheckResults.OemDrivers,
+            problems.Count > 0 ? Checks.CheckStatus.Warning : Checks.CheckStatus.Good,
+            problems.Count > 0 ? char.ToUpper(text[0]) + text[1..] + "."
+            : tool.ListsUpdates ? $"{Brand} no tiene nada nuevo para este equipo." : $"Instalado con {tool.Name}.");
     }
 
     public async Task InstallAsync()
@@ -217,6 +237,7 @@ public sealed class OemDriversState : INotifyPropertyChanged
             else Log.Success(summary + ".");
             if (_rebootNeeded) Log.Info($"Hay que reiniciar el equipo para terminar de instalar lo de {Brand}.");
             Notes = BaseNotes().Concat(done.Notes).ToList();
+            if (done.Results.Count > 0) RecordCheck(failed);
         }
         else if (outcome == TaskOutcome.Failed)
         {

@@ -211,7 +211,11 @@ public sealed class DiskCheckState : INotifyPropertyChanged
             }
             Items = items;
             IsLoaded = true;
-            if (changed) SaveAll();
+            if (changed)
+            {
+                SaveAll();
+                RecordCheck(); // Después del reinicio para reparar: Inicio lo sabe sin abrir esta pestaña.
+            }
             Log.Debug($"Revisar discos: {string.Join(", ", items.Select(i => $"{i.Volume.Letter}: {i.Volume.Condition}/{i.Status}"))}.");
         }
         finally
@@ -281,6 +285,27 @@ public sealed class DiskCheckState : INotifyPropertyChanged
         };
         SetResult(text, good);
         NotifyActions();
+        RecordCheck();
+    }
+
+    /// <summary>Apunta para Inicio cómo están los discos (si se ha revisado alguno).</summary>
+    private void RecordCheck()
+    {
+        static string Letters(IEnumerable<DiskCheckItem> items) => string.Join(", ", items.Select(i => $"{i.Volume.Letter}:"));
+        var items = Items;
+        if (items.Count == 0 || items.All(i => i.Status == DiskCheckStatus.NotChecked)) return;
+        var repair = items.Where(i => i.NeedsRepair).ToList();
+        var scheduled = items.Where(i => i.Status is DiskCheckStatus.Scheduled or DiskCheckStatus.CheckedAtBoot).ToList();
+        var failed = items.Where(i => i.Status is DiskCheckStatus.Failed or DiskCheckStatus.Retry).ToList();
+        var pending = items.Where(i => i.Status == DiskCheckStatus.NotChecked).ToList();
+        var (status, summary) =
+            repair.Count > 0 ? (Checks.CheckStatus.Bad, $"{Letters(repair)} {(repair.Count == 1 ? "tiene" : "tienen")} errores: hay que repararlo al reiniciar.")
+            : scheduled.Any(i => i.Status == DiskCheckStatus.Scheduled) ? (Checks.CheckStatus.Warning, $"{Letters(scheduled)} se reparará al reiniciar el equipo.")
+            : scheduled.Count > 0 ? (Checks.CheckStatus.Warning, $"Windows reparó {Letters(scheduled)} al arrancar: vuelve a revisarlo.")
+            : failed.Count > 0 ? (Checks.CheckStatus.Warning, $"No se ha podido revisar {Letters(failed)}.")
+            : pending.Count > 0 ? (Checks.CheckStatus.Warning, $"Sin errores, pero falta revisar {Letters(pending)}.")
+            : (Checks.CheckStatus.Good, items.Count == 1 ? "El disco no tiene errores." : "Ningún disco tiene errores.");
+        Checks.CheckResults.Record(Checks.CheckResults.DiskCheck, status, summary);
     }
 
     /// <summary>Deja el disco marcado para que Windows lo repare al reiniciar.</summary>
@@ -308,6 +333,7 @@ public sealed class DiskCheckState : INotifyPropertyChanged
             item.Message = "Windows lo revisará y reparará la próxima vez que reinicies el equipo, antes de arrancar.";
             Save(item, scheduledAt: DateTime.Now);
             SetResult($"{item.Volume.Letter}: se reparará al reiniciar el equipo.", true);
+            RecordCheck();
         }
         else
         {

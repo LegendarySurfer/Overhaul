@@ -54,6 +54,29 @@ internal static class Authenticode
         return false;
     }
 
+    /// <summary>
+    /// Quién firma el archivo (el «O=» del certificado o, si no lo tiene, su «CN=»), o null si no tiene una firma válida
+    /// dentro. Los archivos de Windows van firmados en catálogos aparte: para ellos también devuelve null.
+    /// </summary>
+    public static string? SignerOf(string file)
+    {
+        if (Verify(file) != 0) return null;
+        try
+        {
+#pragma warning disable SYSLIB0057 // Leer el certificado de un archivo firmado no tiene sustituto en X509CertificateLoader.
+            using var certificate = X509Certificate.CreateFromSignedFile(file);
+#pragma warning restore SYSLIB0057
+            var parts = certificate.Subject.Split(',').Select(p => p.Trim()).ToList();
+            var name = parts.FirstOrDefault(p => p.StartsWith("O=", StringComparison.OrdinalIgnoreCase))
+                       ?? parts.FirstOrDefault(p => p.StartsWith("CN=", StringComparison.OrdinalIgnoreCase));
+            return name is null ? certificate.Subject : name[(name.IndexOf('=') + 1)..].Trim('"');
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     /// <summary>WinVerifyTrust sin ventanas ni consulta de revocación: 0 si la firma es válida.</summary>
     private static int Verify(string file)
     {

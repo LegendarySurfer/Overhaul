@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using Overhaul.Services;
-using Overhaul.Services.Health;
+using Overhaul.Services.Checks;
 
 namespace Overhaul.Views;
 
@@ -16,6 +16,7 @@ public partial class HomeView : UserControl
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _ = ChecksState.Current.LoadAsync();
         try
         {
             var info = await MachineInfo.GetAsync();
@@ -49,16 +50,13 @@ public partial class HomeView : UserControl
         Process.Start(new ProcessStartInfo(AppContext.BaseDirectory) { UseShellExecute = true });
     }
 
-    private async void CheckHealth_Click(object sender, RoutedEventArgs e) => await HealthState.Current.RunAsync();
+    private void OpenSheet_Click(object sender, RoutedEventArgs e) => TabRequest.Open(this, Sections.Equipment, nameof(EquipmentView.SheetTab));
 
-    private void OpenEquipment_Click(object sender, RoutedEventArgs e)
+    /// <summary>Una fila de la lista de comprobaciones: lleva a donde se hace esa comprobación.</summary>
+    private void Check_Click(object sender, RoutedEventArgs e)
     {
-        if (Window.GetWindow(this) is MainWindow window) window.Navigate(Sections.Equipment);
-    }
-
-    private void OpenSheet_Click(object sender, RoutedEventArgs e)
-    {
-        EquipmentView.OpenSheetNext = true;
-        OpenEquipment_Click(sender, e);
+        if ((sender as FrameworkElement)?.DataContext is not CheckItem { Target: var target }) return;
+        if (target.Open is { } open) open();
+        else if (target.Section is { } section) TabRequest.Open(this, section, target.Tab);
     }
 }

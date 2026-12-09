@@ -104,6 +104,19 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
             Error = error.Length > 0 ? error : "No se ha podido buscar. El detalle está en el registro.";
         }
         NotifyAll();
+        if (outcome == TaskOutcome.Completed) RecordCheck();
+    }
+
+    /// <summary>Apunta para Inicio qué aplicaciones tienen versión nueva (después de buscar o de actualizar).</summary>
+    private void RecordCheck()
+    {
+        if (!HasSearched) return;
+        var pending = _items.Count(i => i.CanSelect);
+        Checks.CheckResults.Record(Checks.CheckResults.Apps,
+            pending > 0 || !WingetAvailable ? Checks.CheckStatus.Warning : Checks.CheckStatus.Good,
+            pending > 0 ? $"{Plural(pending, "aplicación con versión nueva", "aplicaciones con versión nueva")}."
+            : !WingetAvailable ? "Sin winget no se han podido revisar todas las aplicaciones."
+            : "Todas las aplicaciones están al día.");
     }
 
     public async Task UpdateAsync()
@@ -136,6 +149,7 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
             var summary = $"Aplicaciones: {Plural(succeeded, "actualizada", "actualizadas")}" + (failed > 0 ? $", {failed} con error" : "");
             if (failed > 0) Log.Warning(summary + ".");
             else Log.Success(summary + ".");
+            RecordCheck();
         }
     }
 
