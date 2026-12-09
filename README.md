@@ -383,7 +383,8 @@ $env:OVERHAUL_ACTUALIZACION_CLAVE = 'C:\pruebas\clave-publica-de-pruebas.pem'
 están firmadas con la clave de las actualizaciones (ECDSA P-256; la pública va dentro del exe, en
 `Services\SelfUpdate\clave-publica.pem`). La privada **no está en el repositorio**: vive en
 `%USERPROFILE%\.overhaul\clave-actualizaciones.pem` y hay que guardar una copia en lugar seguro; sin ella no se pueden
-publicar versiones que los Overhaul instalados acepten. Firmar necesita PowerShell 7 (`winget install Microsoft.PowerShell`).
+publicar versiones que los Overhaul instalados acepten. Para publicar desde otro equipo, copia allí esa misma clave (por un
+USB, nunca por correo ni a GitHub) en vez de generar otra: con una clave nueva, los Overhaul instalados rechazan la versión. Firmar necesita PowerShell 7 (`winget install Microsoft.PowerShell`).
 
 ```powershell
 .\Publicar.ps1 -GenerarClave   # solo la primera vez: crea las dos claves (nunca sobrescribe una que ya exista)

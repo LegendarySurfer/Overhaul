@@ -69,8 +69,10 @@ if ($GenerarClave) {
         throw "Ya hay una clave en $Clave. No se genera otra: las versiones firmadas con otra clave no se podrían instalar desde Overhaul."
     }
     if (Test-Path -LiteralPath $clavePublica) {
-        throw "Ya hay una clave pública en $clavePublica, pero no está su clave privada ($Clave). Si la tienes guardada, ponla ahí; " +
-              'si se ha perdido, borra la pública y vuelve a generarlas (los Overhaul ya instalados tendrán que actualizarse a mano una vez).'
+        throw "Ya hay una clave pública en $clavePublica, pero no está su clave privada ($Clave). Antes de nada, búscala en el " +
+              'equipo desde el que publicaste la última versión (en %USERPROFILE%\.overhaul) o en tu copia de seguridad, y cópiala aquí. ' +
+              'Solo si de verdad se ha perdido, borra la pública y vuelve a generarlas: los Overhaul ya instalados no aceptarán las ' +
+              'versiones nuevas y habrá que actualizarlos a mano una vez.'
     }
     $ecdsa = [System.Security.Cryptography.ECDsa]::Create([System.Security.Cryptography.ECCurve+NamedCurves]::nistP256)
     New-Item -ItemType Directory -Path (Split-Path $Clave) -Force | Out-Null
