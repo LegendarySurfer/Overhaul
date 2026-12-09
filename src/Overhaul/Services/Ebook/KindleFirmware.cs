@@ -63,7 +63,7 @@ public static partial class KindleFirmware
         return update;
     }
 
-    // ---- La última consulta a Amazon de cada modelo, para cuando no responde o no hay internet (config\kindle-versiones.json) ----
+    // ---- La última consulta a Amazon de cada modelo, para cuando no responde o no hay internet (datos\ajustes\kindle-versiones.json) ----
 
     private sealed record Saved(string Version, string Url, long Size, DateTime Checked);
 

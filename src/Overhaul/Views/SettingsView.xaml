@@ -123,13 +123,13 @@
                     <StackPanel>
                         <TextBlock Text="Buscar versiones nuevas al abrir" />
                         <TextBlock Style="{StaticResource SecondaryText}" Margin="0,2,0,0"
-                                   Text="Al abrir Overhaul se mira en GitHub si hay una versión nueva (como mucho dos veces al día) y se avisa abajo. Nunca se instala sin que lo pidas. Antes de instalarla se comprueba su firma: solo se instala la que se publicó. Tus ajustes, registros e informes no se tocan." />
+                                   Text="Al abrir Overhaul se mira en GitHub si hay una versión nueva (como mucho dos veces al día) y se avisa abajo. Nunca se instala sin que lo pidas. Antes de instalarla se comprueba su firma: solo se instala la que se publicó. Tus datos (ajustes, equipos y descargas) no se tocan." />
                     </StackPanel>
                 </DockPanel>
             </StackPanel>
         </Border>
 
-        <!-- Preferencias: se guardan en config\ajustes.json (ver Preferences) -->
+        <!-- Preferencias: se guardan en datos\ajustes\ajustes.json (ver Preferences) -->
         <Border Style="{StaticResource Card}" Margin="0,16,0,0" DataContext="{x:Static services:Preferences.Current}">
             <StackPanel>
                 <StackPanel Orientation="Horizontal">
@@ -138,7 +138,7 @@
                     <TextBlock Text="Preferencias" Style="{StaticResource SubtitleTextBlockStyle}" Margin="12,0,0,0" />
                 </StackPanel>
                 <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                           Text="Se guardan junto a Overhaul (en config\ajustes.json), así que viajan con el USB." />
+                           Text="Se guardan junto a Overhaul (en datos\ajustes\ajustes.json), así que viajan con el USB." />
 
                 <DockPanel Style="{StaticResource SettingRow}">
                     <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Center" Margin="24,0,0,0"
@@ -183,25 +183,6 @@
                                    Text="Claro u oscuro. «Como Windows» sigue el modo de color de Windows y cambia con él." />
                     </StackPanel>
                 </DockPanel>
-            </StackPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}" Margin="0,16,0,0">
-            <StackPanel>
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Style="{StaticResource IconText}" Text="&#xEBE8;" FontSize="20"
-                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                    <TextBlock Text="Diagnóstico" Style="{StaticResource SubtitleTextBlockStyle}" Margin="12,0,0,0" />
-                </StackPanel>
-                <TextBlock Style="{StaticResource SecondaryText}" Margin="0,12,0,16"
-                           Text="Lanza una tarea larga simulada para comprobar que la ventana no se congela, que la barra inferior y el registro se actualizan y que se puede cancelar." />
-                <CheckBox x:Name="FailCheck" Content="Provocar un error a mitad de la tarea" Margin="0,0,0,16" />
-                <WrapPanel>
-                    <Button Content="Lanzar tarea de prueba" Style="{StaticResource AccentButtonStyle}" Margin="0,0,8,0"
-                            Click="RunTest_Click"
-                            IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
-                    <Button Content="Abrir carpeta de registros" Click="OpenLogs_Click" />
-                </WrapPanel>
             </StackPanel>
         </Border>
     </StackPanel>

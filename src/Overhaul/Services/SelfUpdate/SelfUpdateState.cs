@@ -1,7 +1,5 @@
 using System.ComponentModel;
-using System.Globalization;
 using System.IO;
-using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -13,7 +11,7 @@ public enum SelfUpdateStatus { NotChecked, Checking, UpToDate, Available, NoRele
 
 /// <summary>
 /// Las actualizaciones de Overhaul en Ajustes y en la barra de abajo. Al abrir se busca una versión nueva si hace más de
-/// unas horas de la última vez (se recuerda en config\actualizaciones.json); instalarla la descarga, la comprueba y
+/// unas horas de la última vez (se recuerda en datos\ajustes\actualizaciones.json); instalarla la descarga, la comprueba y
 /// reinicia Overhaul con ella (ver SelfUpdater).
 /// </summary>
 public sealed partial class SelfUpdateState : INotifyPropertyChanged
@@ -23,7 +21,6 @@ public sealed partial class SelfUpdateState : INotifyPropertyChanged
     /// <summary>Cada cuánto se vuelve a preguntar a GitHub al abrir Overhaul.</summary>
     private static readonly TimeSpan CheckEvery = TimeSpan.FromHours(12);
 
-    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
 
     private bool _started;
     private SelfUpdateStatus _status;
@@ -83,7 +80,7 @@ public sealed partial class SelfUpdateState : INotifyPropertyChanged
     {
         SelfUpdateStatus.Checking => "Preguntando a GitHub…",
         SelfUpdateStatus.UpToDate => $"Tienes la última versión. Comprobado {When(_checked)}.",
-        SelfUpdateStatus.Available => (_latest?.Published is { } date ? $"Publicada el {date.ToString("d 'de' MMMM 'de' yyyy", Spanish)}. " : "") +
+        SelfUpdateStatus.Available => (_latest?.Published is { } date ? $"Publicada el {date.ToString("d 'de' MMMM 'de' yyyy", MachineInfo.Spanish)}. " : "") +
                                       $"Tienes la {CurrentVersion}. Se descarga de GitHub, se comprueba su firma y Overhaul se reinicia con ella.",
         SelfUpdateStatus.NoReleases => "Cuando se publique una en GitHub, aparecerá aquí.",
         SelfUpdateStatus.Offline => "Se buscará cuando vuelva la conexión.",
@@ -166,9 +163,9 @@ public sealed partial class SelfUpdateState : INotifyPropertyChanged
                 Show(release is null ? SelfUpdateStatus.NoReleases : SelfUpdateStatus.UpToDate);
             }
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or JsonException or KeyNotFoundException
-                                       or InvalidOperationException)
+        catch (Exception ex)
         {
+            // Cualquier fallo (también uno inesperado, como una respuesta de GitHub con otra forma): nunca se queda en «Buscando…».
             Log.Debug($"No se ha podido buscar una versión nueva de Overhaul: {ex.Message}");
             _error = ex is TaskCanceledException ? "GitHub no ha contestado a tiempo." : ex.Message;
             Show(NetworkStatus.Current.HasInternet ? SelfUpdateStatus.Failed : SelfUpdateStatus.Offline);
@@ -215,13 +212,13 @@ public sealed partial class SelfUpdateState : INotifyPropertyChanged
     private static string When(DateTime? moment)
     {
         if (moment is not { } at) return "hace un momento";
-        var time = at.ToString("H:mm", Spanish);
+        var time = at.ToString("H:mm", MachineInfo.Spanish);
         return at.Date == DateTime.Today ? $"hoy a las {time}"
             : at.Date == DateTime.Today.AddDays(-1) ? $"ayer a las {time}"
-            : $"el {at.ToString("d 'de' MMMM", Spanish)}";
+            : $"el {at.ToString("d 'de' MMMM", MachineInfo.Spanish)}";
     }
 
-    // ---- Lo último que se supo (config\actualizaciones.json) ----
+    // ---- Lo último que se supo (datos\ajustes\actualizaciones.json) ----
 
     private sealed record Saved(DateTime Checked, string? Version, string? Notes, DateTime? Published, string? Page, string? ExeUrl, long ExeSize,
         string? SignatureUrl);

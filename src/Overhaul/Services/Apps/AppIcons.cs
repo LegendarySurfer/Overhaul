@@ -6,7 +6,7 @@ using System.Windows.Media.Imaging;
 namespace Overhaul.Services.Apps;
 
 /// <summary>
-/// Logos de las apps. Se descargan la primera vez de su web oficial y se guardan en tools\iconos (junto al exe,
+/// Logos de las apps. Se descargan la primera vez de su web oficial y se guardan en datos\descargas\iconos (junto al exe,
 /// en el USB): las siguientes veces salen al momento y sin conexión.
 /// </summary>
 public static partial class AppIcons

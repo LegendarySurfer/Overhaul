@@ -42,7 +42,7 @@ public sealed record WindowsAppGroup(string Name, string Description, IReadOnlyL
 
 /// <summary>
 /// Estado de Mantenimiento › Apps de Windows: qué apps de serie hay en el equipo, cuáles quitar (lo que se marca o
-/// desmarca se recuerda en config\apps-de-windows.json para la próxima vez, también tras formatear) y quitarlas.
+/// desmarca se recuerda en datos\ajustes\apps-de-windows.json para la próxima vez, también tras formatear) y quitarlas.
 /// </summary>
 public sealed class WindowsAppsState : INotifyPropertyChanged
 {
@@ -280,7 +280,7 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
         else Application.Current.Dispatcher.Invoke(Apply);
     }
 
-    // ---- Lo marcado y desmarcado, en config\apps-de-windows.json ----
+    // ---- Lo marcado y desmarcado, en datos\ajustes\apps-de-windows.json ----
 
     /// <summary>Las apps que se han marcado para quitar y las que se han desmarcado para dejar (las demás, como recomiende la lista).</summary>
     private sealed record SavedChoices(List<string> Remove, List<string> Keep);

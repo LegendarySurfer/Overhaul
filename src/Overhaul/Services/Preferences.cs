@@ -10,7 +10,7 @@ namespace Overhaul.Services;
 public enum AppTheme { System, Light, Dark }
 
 /// <summary>
-/// Preferencias de Overhaul, en config\ajustes.json junto al programa (viajan con el USB). Se guardan en cuanto cambian.
+/// Preferencias de Overhaul, en datos\ajustes\ajustes.json junto al programa (viajan con el USB). Se guardan en cuanto cambian.
 /// </summary>
 public sealed class Preferences : INotifyPropertyChanged
 {

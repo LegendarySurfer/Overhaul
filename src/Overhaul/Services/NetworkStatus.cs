@@ -334,6 +334,7 @@ public sealed class NetworkStatus : INotifyPropertyChanged
     private void Apply(Snapshot now)
     {
         var before = State;
+        var hadInternet = HasInternet;
         var changed = now.State != State || now.Kind != Kind || now.Name != NetworkName || now.NeedsSignIn != NeedsSignIn;
         var barsChanged = now.Bars != SignalBars;
         if (!changed && !barsChanged) return;
@@ -344,10 +345,13 @@ public sealed class NetworkStatus : INotifyPropertyChanged
         SignalBars = now.Bars;
         NeedsSignIn = now.NeedsSignIn;
         foreach (var property in new[] { nameof(State), nameof(Kind), nameof(NetworkName), nameof(SignalBars), nameof(NeedsSignIn),
-                     nameof(HasInternet), nameof(Text), nameof(Glyph), nameof(Detail), nameof(ToolTip) })
+                     nameof(Text), nameof(Glyph), nameof(Detail), nameof(ToolTip) })
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
         }
+        // Solo cuando cambia de verdad: quien lo escucha (los botones que necesitan internet, Preparar USB…) no tiene que
+        // rehacer nada porque cambie la cobertura.
+        if (HasInternet != hadInternet) PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasInternet)));
 
         // Al registro solo van los cambios de verdad (no los de cobertura).
         if (!changed) return;

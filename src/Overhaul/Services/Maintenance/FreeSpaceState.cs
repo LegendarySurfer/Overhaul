@@ -139,7 +139,7 @@ public sealed class FreeSpaceItem(SpaceCleanup cleanup, IReadOnlyList<string> cl
 
 /// <summary>
 /// Estado de Mantenimiento › Liberar espacio: cuánto ocupa lo que se puede borrar de la unidad de Windows, qué borrar
-/// (se recuerda en config\liberar-espacio.json) y borrarlo con los limpiadores de Windows (ver WindowsCleaners).
+/// (se recuerda en datos\ajustes\liberar-espacio.json) y borrarlo con los limpiadores de Windows (ver WindowsCleaners).
 /// </summary>
 public sealed class FreeSpaceState : INotifyPropertyChanged
 {
@@ -359,10 +359,10 @@ public sealed class FreeSpaceState : INotifyPropertyChanged
 
     /// <summary>Tamaño para la lista: en GB a partir de 1 GB, en MB por debajo y en KB si no llega a 1 MB.</summary>
     public static string FormatSize(long bytes) => bytes >= 1_000_000
-        ? UsbDisks.FormatSize(bytes)
+        ? ByteSize.Capacity(bytes)
         : Math.Max(1, bytes / 1000).ToString(Spanish) + " KB";
 
-    // ---- Lo marcado y desmarcado, en config\liberar-espacio.json ----
+    // ---- Lo marcado y desmarcado, en datos\ajustes\liberar-espacio.json ----
 
     /// <summary>Las casillas que se han marcado para borrar y las que se han desmarcado (las demás, como venga en la lista).</summary>
     private sealed record SavedChoices(List<string> Clean, List<string> Keep);

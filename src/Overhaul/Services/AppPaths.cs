@@ -32,7 +32,46 @@ public static partial class AppPaths
     /// <summary>Los registros de este equipo (el ID se detecta una vez al arrancar y queda guardado).</summary>
     public static string Logs => LogsOf(MachineInfo.GetMachineIdAsync().GetAwaiter().GetResult().Id);
 
-    private const string DataName = "datos";
+    /// <summary>El nombre de la carpeta datos.</summary>
+    public const string DataName = "datos";
+
+    /// <summary>La raíz del disco de Windows («C:\»).</summary>
+    public static string SystemDrive { get; } = Path.GetPathRoot(Environment.SystemDirectory) is { Length: > 0 } root ? root : @"C:\";
+
+    /// <summary>El nombre del ejecutable de Overhaul («Overhaul.exe», o como se haya renombrado).</summary>
+    public static string ExeName => Path.GetFileName(Environment.ProcessPath) is { Length: > 0 } name ? name : "Overhaul.exe";
+
+    /// <summary>Si es el Overhaul publicado, un único exe. En desarrollo (Visual Studio, dotnet run) el programa son muchos archivos.</summary>
+    public static bool IsSingleFile
+    {
+        get
+        {
+#pragma warning disable IL3000 // En la versión publicada (un único exe) Location está vacío: es justo lo que se mira.
+            return string.IsNullOrEmpty(typeof(AppPaths).Assembly.Location);
+#pragma warning restore IL3000
+        }
+    }
+
+    /// <summary>
+    /// Los archivos que forman un Overhaul en una carpeta: el exe y todo lo de su carpeta datos (también lo oculto). Nada más,
+    /// aunque esté en Descargas o en la raíz de un USB lleno de ISOs. En desarrollo, el programa son todos los archivos de la
+    /// carpeta. Lanza si no se puede leer alguna carpeta de datos, para no dar por copiado lo que falta.
+    /// </summary>
+    public static List<FileInfo> OverhaulFiles(string folder)
+    {
+        var directory = new DirectoryInfo(folder);
+        if (!IsSingleFile) return directory.EnumerateFiles("*", SearchOption.AllDirectories).ToList();
+
+        var files = new List<FileInfo>();
+        if (new FileInfo(Path.Combine(folder, ExeName)) is { Exists: true } exe) files.Add(exe);
+        var data = new DirectoryInfo(Path.Combine(folder, DataName));
+        if (data.Exists) files.AddRange(data.EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }));
+        return files;
+    }
+
+    /// <summary>Lo que es de Overhaul en una carpeta (su exe y su carpeta datos), con la ruta relativa a esa carpeta.</summary>
+    /// <param name="folder">Relativa a algo (la raíz de un USB, por ejemplo); "" si es esa misma raíz.</param>
+    public static IReadOnlyList<string> OverhaulEntries(string folder) => [Path.Combine(folder, ExeName), Path.Combine(folder, DataName)];
 
     /// <summary>Devuelve la carpeta y la crea si no existe.</summary>
     public static string Ensure(string folder)

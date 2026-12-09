@@ -1,21 +1,16 @@
-using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.IO.Compression;
-using System.Net;
-using System.Net.Http;
-using System.Net.Http.Headers;
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Overhaul.Services.Usb;
 
 /// <summary>Una versión de Ventoy publicada en GitHub.</summary>
-public sealed record VentoyRelease(string Version, DateTime Published, string ZipName, string ZipUrl, long Size, string Sha256);
+/// <param name="Published">Cuándo se publicó; null si GitHub limitaba su API y se ha mirado la página.</param>
+public sealed record VentoyRelease(string Version, DateTime? Published, string ZipName, string ZipUrl, long Size, string Sha256);
 
-/// <summary>Una versión de Ventoy ya descargada en datos\descargas\ventoy\&lt;versión&gt;.</summary>
-public sealed record LocalVentoy(string Version, string Folder, string Exe);
+/// <summary>Una versión de Ventoy ya descargada en datos\descargas\ventoy\&lt;versión&gt;, con Ventoy2Disk.exe dentro.</summary>
+public sealed record LocalVentoy(string Version, string Folder);
 
 /// <summary>
 /// Descarga de Ventoy desde su fuente oficial (las versiones publicadas en GitHub), comprobando la huella SHA-256.
@@ -23,38 +18,35 @@ public sealed record LocalVentoy(string Version, string Folder, string Exe);
 /// </summary>
 public static class VentoyDownloads
 {
-    private const string LatestReleaseApi = "https://api.github.com/repos/ventoy/Ventoy/releases/latest";
-    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
+    private const string Repository = "ventoy/Ventoy";
+    private const string ChecksumsAsset = "sha256.txt";
+
+    /// <summary>El programa de Ventoy que prepara los USB.</summary>
+    public const string ExeName = "Ventoy2Disk.exe";
 
     public static string Folder => Path.Combine(AppPaths.Tools, "ventoy");
 
     /// <summary>La última versión publicada, con la URL del zip para Windows y su SHA-256.</summary>
     public static async Task<VentoyRelease> GetLatestAsync(CancellationToken token)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(TimeSpan.FromSeconds(20));
-
-        using var request = new HttpRequestMessage(HttpMethod.Get, LatestReleaseApi);
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
-        using var response = await Web.Client.SendAsync(request, timeout.Token);
-        if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
-        {
-            throw new InvalidOperationException("GitHub ha limitado las consultas desde esta conexión; inténtalo dentro de un rato.");
-        }
-        response.EnsureSuccessStatusCode();
-
-        using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(timeout.Token), cancellationToken: timeout.Token);
-        var root = json.RootElement;
-        var version = root.GetProperty("tag_name").GetString()!.TrimStart('v', 'V');
-        var published = root.TryGetProperty("published_at", out var date) && date.TryGetDateTime(out var when) ? when.ToLocalTime() : DateTime.MinValue;
+        var release = await GitHubReleases.LatestAsync(Repository, token)
+                      ?? throw new InvalidOperationException("GitHub no tiene ninguna versión de Ventoy publicada.");
+        var version = release.Tag.TrimStart('v', 'V');
         var zipName = $"ventoy-{version}-windows.zip";
+        return release.Json is { } json
+            ? await FromApiAsync(json, version, zipName, token)
+            : await FromPageAsync(release, version, zipName, token);
+    }
 
+    private static async Task<VentoyRelease> FromApiAsync(JsonElement release, string version, string zipName, CancellationToken token)
+    {
+        DateTime? published = release.TryGetProperty("published_at", out var date) && date.TryGetDateTime(out var when) ? when.ToLocalTime() : null;
         JsonElement? zip = null, checksums = null;
-        foreach (var asset in root.GetProperty("assets").EnumerateArray())
+        foreach (var asset in release.GetProperty("assets").EnumerateArray())
         {
             var name = asset.GetProperty("name").GetString();
             if (name == zipName) zip = asset;
-            else if (name == "sha256.txt") checksums = asset;
+            else if (name == ChecksumsAsset) checksums = asset;
         }
         if (zip is not { } zipAsset) throw new InvalidOperationException($"La versión {version} de Ventoy no incluye {zipName}.");
 
@@ -64,7 +56,7 @@ public static class VentoyDownloads
             : null;
         if (sha256 is null && checksums is { } sums)
         {
-            sha256 = await ReadChecksumAsync(sums.GetProperty("browser_download_url").GetString()!, zipName, timeout.Token);
+            sha256 = await ReadChecksumAsync(sums.GetProperty("browser_download_url").GetString()!, zipName, token);
         }
         if (sha256 is null) throw new InvalidOperationException("GitHub no da la huella SHA-256 de la descarga, así que no se puede verificar.");
 
@@ -72,16 +64,35 @@ public static class VentoyDownloads
             zipAsset.GetProperty("size").GetInt64(), sha256.ToLowerInvariant());
     }
 
-    /// <summary>La versión más reciente ya descargada, o null si no hay ninguna.</summary>
+    /// <summary>Sin la API solo se sabe la etiqueta: el zip y su huella (sha256.txt) están en su dirección de siempre.</summary>
+    private static async Task<VentoyRelease> FromPageAsync(GitHubRelease release, string version, string zipName, CancellationToken token)
+    {
+        var zipUrl = release.DownloadUrl(zipName);
+        var size = await Web.GetSizeAsync(zipUrl, token)
+                   ?? throw new InvalidOperationException($"La versión {version} de Ventoy no incluye {zipName}.");
+        var sha256 = await ReadChecksumAsync(release.DownloadUrl(ChecksumsAsset), zipName, token)
+                     ?? throw new InvalidOperationException("GitHub no da la huella SHA-256 de la descarga, así que no se puede verificar.");
+        return new VentoyRelease(version, null, zipName, zipUrl, size, sha256.ToLowerInvariant());
+    }
+
+    /// <summary>La versión más reciente ya descargada, o null si no hay ninguna (o no se puede leer la carpeta).</summary>
     public static LocalVentoy? FindLocal()
     {
-        if (!Directory.Exists(Folder)) return null;
-        return Directory.EnumerateDirectories(Folder)
-            .Select(dir => (Dir: dir, Version: Version.TryParse(Path.GetFileName(dir), out var v) ? v : null))
-            .Where(x => x.Version is not null && File.Exists(Path.Combine(x.Dir, "Ventoy2Disk.exe")))
-            .OrderByDescending(x => x.Version)
-            .Select(x => new LocalVentoy(Path.GetFileName(x.Dir), x.Dir, Path.Combine(x.Dir, "Ventoy2Disk.exe")))
-            .FirstOrDefault();
+        try
+        {
+            if (!Directory.Exists(Folder)) return null;
+            return Directory.EnumerateDirectories(Folder)
+                .Select(dir => (Dir: dir, Version: Version.TryParse(Path.GetFileName(dir), out var v) ? v : null))
+                .Where(x => x.Version is not null && File.Exists(Path.Combine(x.Dir, ExeName)))
+                .OrderByDescending(x => x.Version)
+                .Select(x => new LocalVentoy(Path.GetFileName(x.Dir), x.Dir))
+                .FirstOrDefault();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Debug($"No se ha podido mirar qué versión de Ventoy hay descargada: {ex.Message}");
+            return null;
+        }
     }
 
     /// <summary>True si la versión a es más nueva que la b.</summary>
@@ -99,7 +110,7 @@ public static class VentoyDownloads
 
         try
         {
-            Log.Info($"Descargando {release.ZipName} ({Megabytes(release.Size)}) desde GitHub…");
+            Log.Info($"Descargando {release.ZipName} ({ByteSize.Amount(release.Size)}) desde GitHub…");
             var hash = await DownloadFileAsync(release, zipPath, context);
             if (hash != release.Sha256)
             {
@@ -114,7 +125,7 @@ public static class VentoyDownloads
             token.ThrowIfCancellationRequested();
 
             // El zip trae todo dentro de una carpeta ventoy-x.y.z: esa carpeta pasa a ser datos\descargas\ventoy\x.y.z.
-            var exe = Directory.EnumerateFiles(staging, "Ventoy2Disk.exe", SearchOption.AllDirectories).FirstOrDefault()
+            var exe = Directory.EnumerateFiles(staging, ExeName, SearchOption.AllDirectories).FirstOrDefault()
                       ?? throw new InvalidDataException("El paquete de Ventoy no contiene Ventoy2Disk.exe.");
             if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
             Directory.Move(Path.GetDirectoryName(exe)!, target);
@@ -135,7 +146,7 @@ public static class VentoyDownloads
 
         context.Report("Ventoy listo", 100);
         Log.Success($"Ventoy {release.Version} descargado en {target}.");
-        return new LocalVentoy(release.Version, target, Path.Combine(target, "Ventoy2Disk.exe"));
+        return new LocalVentoy(release.Version, target);
     }
 
     /// <summary>Descarga el zip informando del progreso (0–90 %) y devuelve su SHA-256 en minúsculas.</summary>
@@ -143,7 +154,7 @@ public static class VentoyDownloads
         Web.DownloadAsync(release.ZipUrl, path, (done, total) =>
         {
             var size = total ?? release.Size;
-            context.Report($"Descargando Ventoy {release.Version}: {Megabytes(done)} de {Megabytes(size)}",
+            context.Report($"Descargando Ventoy {release.Version}: {ByteSize.Amount(done)} de {ByteSize.Amount(size)}",
                 size > 0 ? done * 90.0 / size : null);
         }, context.Token);
 
@@ -153,8 +164,6 @@ public static class VentoyDownloads
         var match = Regex.Match(text, $@"^([0-9a-fA-F]{{64}})\s+\*?{Regex.Escape(fileName)}\s*$", RegexOptions.Multiline);
         return match.Success ? match.Groups[1].Value : null;
     }
-
-    private static string Megabytes(long bytes) => (bytes / 1e6).ToString("0.0", Spanish) + " MB";
 
     private static void TryDelete(Action delete)
     {

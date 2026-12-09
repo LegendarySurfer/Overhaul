@@ -7,7 +7,7 @@ namespace Overhaul.Services.Network;
 
 /// <summary>
 /// El fabricante de un aparato por el principio de su MAC, según los registros oficiales del IEEE, que es quien reparte
-/// esos prefijos: MA-L (6 cifras), MA-M (7) y MA-S (9). Se descargan una vez a tools\fabricantes (unos 5 MB) y se
+/// esos prefijos: MA-L (6 cifras), MA-M (7) y MA-S (9). Se descargan una vez a datos\descargas\fabricantes (unos 5 MB) y se
 /// renuevan cada 90 días; sin internet se usa la copia que haya.
 /// </summary>
 internal static partial class Vendors

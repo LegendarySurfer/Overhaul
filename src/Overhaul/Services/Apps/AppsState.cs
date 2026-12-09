@@ -136,7 +136,7 @@ public sealed class AppGroup(string name, IReadOnlyList<AppItem> items) : INotif
 }
 
 /// <summary>
-/// Estado de la sección Apps: catálogo por categorías, selección (que se recuerda en config\apps.json,
+/// Estado de la sección Apps: catálogo por categorías, selección (que se recuerda en datos\ajustes\apps.json,
 /// así que tras formatear basta con pulsar Instalar) e instalación.
 /// </summary>
 public sealed class AppsState : INotifyPropertyChanged
@@ -254,7 +254,7 @@ public sealed class AppsState : INotifyPropertyChanged
         NotifySelection();
     }
 
-    /// <summary>Carga los logos en segundo plano (de la carpeta tools\iconos o de internet la primera vez).</summary>
+    /// <summary>Carga los logos en segundo plano (de la carpeta datos\descargas\iconos o de internet la primera vez).</summary>
     private static Task LoadIconsAsync(IReadOnlyList<AppItem> items) => Task.Run(async () =>
     {
         var dispatcher = Application.Current.Dispatcher;
@@ -306,7 +306,7 @@ public sealed class AppsState : INotifyPropertyChanged
         }
     }
 
-    // ---- Selección guardada en config\apps.json ----
+    // ---- Selección guardada en datos\ajustes\apps.json ----
 
     private sealed record SavedSelection(List<string> Selected);
 

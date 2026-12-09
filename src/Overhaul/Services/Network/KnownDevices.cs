@@ -44,7 +44,7 @@ public sealed record NetworkMemory(
     IReadOnlyList<SavedDevice> Offline);
 
 /// <summary>
-/// Los aparatos de cada red, en config\red.json: el nombre que les pone el usuario y cuándo se vio cada uno por primera
+/// Los aparatos de cada red, en datos\ajustes\red.json: el nombre que les pone el usuario y cuándo se vio cada uno por primera
 /// y por última vez, para avisar de los nuevos. Cada red se reconoce por la MAC de su router, así que el USB recuerda
 /// varias (la de casa, la del trabajo…) sin mezclarlas.
 /// </summary>

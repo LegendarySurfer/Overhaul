@@ -5,17 +5,25 @@ using System.IO;
 namespace Overhaul.Services.Usb;
 
 /// <summary>El USB que hay que preparar al abrirse la copia temporal y la carpeta de ese USB a la que vuelve Overhaul.</summary>
-public sealed record UsbToPrepare(string Name, long Size, string SerialNumber, string OverhaulFolder)
+/// <param name="OverhaulFolder">La carpeta del USB a la que vuelve Overhaul («Overhaul», «Herramientas\Overhaul»…).</param>
+/// <param name="WasAtRoot">Si Overhaul estaba en la raíz del USB (y entonces vuelve a una carpeta Overhaul).</param>
+public sealed record UsbToPrepare(string Name, long Size, string SerialNumber, string OverhaulFolder, bool WasAtRoot)
 {
     public bool Matches(UsbDisk disk) => disk.Name == Name && disk.Size == Size && disk.SerialNumber == SerialNumber;
+
+    /// <summary>
+    /// Lo que era de Overhaul en el USB (su exe y su carpeta datos), relativo a la raíz: al borrar el USB no hace falta
+    /// guardarlo aparte, porque vuelve la copia temporal.
+    /// </summary>
+    public IReadOnlyList<string> OverhaulEntries => AppPaths.OverhaulEntries(WasAtRoot ? "" : OverhaulFolder);
 }
 
 /// <summary>
 /// Preparar el USB desde el que se ejecuta Overhaul. Instalar Ventoy borra el USB entero y Overhaul no puede borrar el disco
-/// desde el que se ejecuta: se copia entero (programa, ajustes, herramientas, registros e informes) a una carpeta del equipo,
-/// se abre desde ahí con ese USB ya elegido y se cierra el del USB. Al prepararlo, Overhaul vuelve al USB con la opción
-/// «Copiar Overhaul»; después se abre desde el USB, que trae lo más reciente de la copia (el registro de la sesión) y la borra.
-/// Si algo falla a medias, la copia del equipo sigue entera y desde ella se puede repetir.
+/// desde el que se ejecuta: se copia (el programa y su carpeta datos) a una carpeta del equipo, se abre desde ahí con ese
+/// USB ya elegido y se cierra el del USB. Al prepararlo, Overhaul vuelve al USB con la opción «Copiar Overhaul»; después se
+/// abre desde el USB, que trae lo más reciente de la copia (el registro de la sesión) y la borra. Si algo falla a medias,
+/// la copia del equipo sigue entera y desde ella se puede repetir.
 /// <para>
 /// El USB se reconoce por su nombre, tamaño y número de serie, no por su número de disco, que puede cambiar entre una
 /// ventana y otra.
@@ -23,7 +31,6 @@ public sealed record UsbToPrepare(string Name, long Size, string SerialNumber, s
 /// </summary>
 public static class TemporaryCopy
 {
-    private const string WaitArgument = "--esperar";
     private const string PrepareArgument = "--preparar-usb";
     private const string CleanUpArgument = "--borrar-copia-temporal";
 
@@ -31,11 +38,7 @@ public static class TemporaryCopy
     private static bool _cleanUp;
 
     /// <summary>La carpeta de la copia temporal: en la raíz del disco de Windows, para que se encuentre a mano si hace falta.</summary>
-    public static string Folder { get; } =
-        Path.Combine(Path.GetPathRoot(Environment.SystemDirectory) is { Length: > 0 } root ? root : @"C:\", "Overhaul-temporal");
-
-    /// <summary>El nombre del ejecutable de Overhaul (el mismo en el USB y en la copia).</summary>
-    private static string ExeName => Path.GetFileName(Environment.ProcessPath) is { Length: > 0 } name ? name : "Overhaul.exe";
+    public static string Folder { get; } = Path.Combine(AppPaths.SystemDrive, "Overhaul-temporal");
 
     /// <summary>Si este Overhaul es la copia temporal del equipo.</summary>
     public static bool IsRunningFromIt => string.Equals(AppPaths.Root, Path.TrimEndingDirectorySeparator(Folder), StringComparison.OrdinalIgnoreCase);
@@ -50,12 +53,13 @@ public static class TemporaryCopy
         {
             switch (arguments[i])
             {
-                case WaitArgument when i + 1 < arguments.Count && int.TryParse(arguments[i + 1], out var processId):
+                case OverhaulProcess.WaitArgument when i + 1 < arguments.Count && int.TryParse(arguments[i + 1], out var processId):
                     _waitFor = processId;
                     i++;
                     break;
                 case PrepareArgument when i + 4 < arguments.Count && long.TryParse(arguments[i + 2], out var size):
-                    Pending = new UsbToPrepare(arguments[i + 1], size, arguments[i + 3], SafeFolder(arguments[i + 4]));
+                    var folder = arguments[i + 4].Trim().Trim('\\', '/');
+                    Pending = new UsbToPrepare(arguments[i + 1], size, arguments[i + 3], SafeFolder(folder), WasAtRoot: folder is "" or ".");
                     i += 4;
                     break;
                 case CleanUpArgument:
@@ -85,17 +89,34 @@ public static class TemporaryCopy
     // ---- Del USB al equipo ----
 
     /// <summary>
-    /// Copia Overhaul entero a la carpeta temporal del equipo. Si algún archivo no se puede copiar, no se sigue: al borrar el
-    /// USB se perdería.
+    /// Copia Overhaul (el programa y su carpeta datos) a la carpeta temporal del equipo. Si algún archivo no se puede copiar,
+    /// no se sigue: al borrar el USB se perdería. Si falla o se cancela, no deja una copia a medias (salvo que ya hubiera una
+    /// de antes, que puede tener lo único que queda de algún registro).
     /// </summary>
     public static Task CopyAsync(TaskContext context) => Task.Run(() =>
     {
-        var failed = UsbPreparer.CopyOverhaulFiles(AppPaths.Root, Folder, "este equipo", context, 0, 100);
-        UsbPreparer.HideData(Folder);
-        if (failed.Count > 0)
+        var existed = Directory.Exists(Folder);
+        try
         {
-            throw new InvalidOperationException($"No se han podido copiar {failed.Count} archivos de Overhaul a {Folder} " +
-                                                $"({string.Join(", ", failed.Take(3))}{(failed.Count > 3 ? "…" : "")}): no se sigue, para no perderlos al borrar el USB.");
+            var failed = UsbPreparer.CopyOverhaulFiles(AppPaths.Root, Folder, "este equipo", context, 0, 100);
+            UsbPreparer.HideData(Folder);
+            if (failed.Count > 0)
+            {
+                throw new InvalidOperationException($"No se han podido copiar {failed.Count} archivos de Overhaul a {Folder} " +
+                                                    $"({string.Join(", ", failed.Take(3))}{(failed.Count > 3 ? "…" : "")}): no se sigue, para no perderlos al borrar el USB.");
+            }
+        }
+        catch when (!existed)
+        {
+            try
+            {
+                Directory.Delete(Folder, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Debug($"No se ha podido borrar la copia a medias de {Folder}: {ex.Message}");
+            }
+            throw;
         }
         Log.Success($"Overhaul copiado a {Folder}.");
     });
@@ -105,22 +126,20 @@ public static class TemporaryCopy
     {
         Log.Info($"Overhaul se abre desde {Folder} para preparar {disk.Name}; esta ventana se cierra.");
         CopySessionLog();
-        return Start(Path.Combine(Folder, ExeName),
-            WaitArgument, Environment.ProcessId.ToString(), PrepareArgument, disk.Name, disk.Size.ToString(), disk.SerialNumber, FolderOnUsb());
+        // La carpeta de Overhaul en su USB tal cual («.» si está en la raíz): la copia decide adónde vuelve (ver SafeFolder).
+        var folderOnUsb = Path.GetRelativePath(Path.GetPathRoot(AppPaths.Root) ?? "", AppPaths.Root);
+        return Start(Path.Combine(Folder, AppPaths.ExeName),
+            OverhaulProcess.WaitArgument, Environment.ProcessId.ToString(), PrepareArgument, disk.Name, disk.Size.ToString(), disk.SerialNumber, folderOnUsb);
     }
 
     /// <summary>
-    /// La carpeta de Overhaul dentro de su USB («Overhaul», o «Herramientas\Overhaul»…). Si estaba en la raíz del USB, vuelve
-    /// a una carpeta Overhaul: en la raíz, su .ventoyignore haría que Ventoy no viera ninguna ISO.
+    /// La carpeta del USB a la que vuelve Overhaul. Si estaba en la raíz del USB, vuelve a una carpeta Overhaul: en la raíz,
+    /// su .ventoyignore haría que Ventoy no viera ninguna ISO.
     /// </summary>
-    private static string FolderOnUsb() =>
-        SafeFolder(Path.GetRelativePath(Path.GetPathRoot(AppPaths.Root) ?? "", AppPaths.Root));
-
     private static string SafeFolder(string folder)
     {
-        var trimmed = folder.Trim().Trim('\\', '/');
-        var parts = trimmed.Split('\\', '/');
-        return trimmed.Length == 0 || Path.IsPathRooted(trimmed) || parts.Any(p => p is "" or "." or "..") ? "Overhaul" : trimmed;
+        var parts = folder.Split('\\', '/');
+        return folder.Length == 0 || Path.IsPathRooted(folder) || parts.Any(p => p is "" or "." or "..") ? "Overhaul" : folder;
     }
 
     /// <summary>Vuelve a copiar el registro de esta sesión, para que llegue completo hasta el momento de cerrar.</summary>
@@ -150,17 +169,17 @@ public static class TemporaryCopy
     public static bool ReturnTo(string usbExe)
     {
         Log.Info($"Overhaul se abre desde {Path.GetDirectoryName(usbExe)}; esta copia temporal se cierra y se borra.");
-        return Start(usbExe, WaitArgument, Environment.ProcessId.ToString(), CleanUpArgument);
+        return Start(usbExe, OverhaulProcess.WaitArgument, Environment.ProcessId.ToString(), CleanUpArgument);
     }
 
     /// <summary>El ejecutable de Overhaul en la carpeta a la que se ha copiado, o null si no está.</summary>
-    public static string? ExeIn(string folder) => Path.Combine(folder, ExeName) is var exe && File.Exists(exe) ? exe : null;
+    public static string? ExeIn(string folder) => Path.Combine(folder, AppPaths.ExeName) is var exe && File.Exists(exe) ? exe : null;
 
     /// <summary>
-    /// Al abrirse desde el USB después de volver: trae de la copia temporal los archivos más recientes (el registro de la
-    /// sesión de la copia, que siguió escribiendo después de copiarse) y la borra. Solo borra la carpeta si tiene Overhaul.
-    /// Si se abre de otra forma y queda una copia temporal (no se llegó a volver), solo se avisa: puede tener lo único que
-    /// queda de algún registro o informe.
+    /// Al abrirse desde el USB después de volver: trae de la carpeta datos de la copia temporal los archivos más recientes
+    /// (el registro de la sesión de la copia, que siguió escribiendo después de copiarse) y borra la copia en segundo plano,
+    /// sin hacer esperar a la ventana. Solo borra la carpeta si tiene Overhaul. Si se abre de otra forma y queda una copia
+    /// temporal (no se llegó a volver), solo se avisa: puede tener lo único que queda de algún registro.
     /// </summary>
     public static void CleanUpIfAsked()
     {
@@ -180,12 +199,18 @@ public static class TemporaryCopy
             return;
         }
 
-        var brought = BringNewerFiles(Folder, AppPaths.Root);
+        var brought = BringNewerFiles(Path.Combine(Folder, AppPaths.DataName), AppPaths.Data);
+        _ = DeleteCopyAsync(brought);
+    }
+
+    /// <summary>Borra la copia temporal. El antivirus o el propio Windows pueden tenerla abierta un momento más: se reintenta.</summary>
+    private static async Task DeleteCopyAsync(int brought)
+    {
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                Directory.Delete(Folder, recursive: true);
+                await Task.Run(() => Directory.Delete(Folder, recursive: true));
                 Log.Info($"Copia temporal de Overhaul borrada de {Folder}" +
                          (brought > 0 ? $" (antes se han traído {brought} archivos más recientes, como el registro de la sesión)." : "."));
                 return;
@@ -194,7 +219,7 @@ public static class TemporaryCopy
             {
                 if (attempt < 5)
                 {
-                    Thread.Sleep(1000); // El antivirus o el propio Windows pueden tenerla abierta un momento más.
+                    await Task.Delay(1000);
                     continue;
                 }
                 Log.Warning($"No se ha podido borrar la copia temporal de Overhaul ({Folder}): {ex.Message}. Puedes borrarla a mano.");
@@ -206,8 +231,9 @@ public static class TemporaryCopy
     /// <summary>Copia de source a target los archivos que no están o que son más recientes. Devuelve cuántos ha copiado.</summary>
     private static int BringNewerFiles(string source, string target)
     {
+        if (!Directory.Exists(source)) return 0;
         var count = 0;
-        foreach (var file in new DirectoryInfo(source).EnumerateFiles("*", SearchOption.AllDirectories))
+        foreach (var file in new DirectoryInfo(source).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
         {
             if (file.Name.EndsWith(".part", StringComparison.OrdinalIgnoreCase)) continue;
             var destination = new FileInfo(Path.Combine(target, Path.GetRelativePath(source, file.FullName)));
@@ -228,18 +254,8 @@ public static class TemporaryCopy
 
     private static bool Start(string exe, params string[] arguments)
     {
-        try
-        {
-            // Este Overhaul ya es administrador: el nuevo también lo será, sin otro aviso de Windows.
-            var startInfo = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! };
-            foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
-            Process.Start(startInfo)?.Dispose();
-            return true;
-        }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException)
-        {
-            Log.Error($"No se ha podido abrir {exe}", ex);
-            return false;
-        }
+        if (OverhaulProcess.TryStart(exe, arguments, out var error)) return true;
+        Log.Error($"No se ha podido abrir {exe}", error);
+        return false;
     }
 }

@@ -8,7 +8,7 @@ namespace Overhaul.Services.Drivers;
 
 /// <summary>
 /// HP Image Assistant (HPIA), la herramienta de HP para los drivers, la BIOS y el firmware de sus equipos profesionales.
-/// Es portátil: la primera vez se descarga de HP, se comprueba su firma y se guarda en tools\HPIA, desde donde sirve para
+/// Es portátil: la primera vez se descarga de HP, se comprueba su firma y se guarda en datos\descargas\HPIA, desde donde sirve para
 /// cualquier otro HP. Se maneja con su línea de comandos (guía de usuario de HPIA, capítulo 6):
 /// - Buscar: /Operation:Analyze /Action:List /Silent /ReportFolder:… deja un informe con lo que recomienda.
 /// - Instalar: /Action:Install /SPList:archivo instala solo las SoftPaq de la lista (una por línea, sin «sp»).
@@ -29,7 +29,7 @@ internal sealed partial class HpImageAssistant : IOemTool
 
     public string Intro =>
         "Pulsa «Buscar» para ver qué tiene HP para este equipo. La primera vez se descarga HP Image Assistant en la carpeta " +
-        "tools de Overhaul, y sirve para cualquier otro HP.";
+        "de descargas de Overhaul (dentro de datos), y sirve para cualquier otro HP.";
 
     public bool ListsUpdates => true;
     public bool InstallsByKind => false;
@@ -139,7 +139,7 @@ internal sealed partial class HpImageAssistant : IOemTool
     // ---- Descargar HP Image Assistant ----
 
     /// <summary>
-    /// El HPImageAssistant.exe de tools\HPIA. Si no está, o HP tiene una versión más nueva, se descarga. Si la web de HP no
+    /// El HPImageAssistant.exe de datos\descargas\HPIA. Si no está, o HP tiene una versión más nueva, se descarga. Si la web de HP no
     /// responde, vale la que haya.
     /// </summary>
     private static async Task<string> EnsureAsync(TaskContext context)
@@ -199,7 +199,7 @@ internal sealed partial class HpImageAssistant : IOemTool
 
     /// <summary>
     /// Descarga la SoftPaq de HPIA, comprueba su firma, la descomprime en silencio (/s /e /f carpeta) y sustituye la de
-    /// tools\HPIA solo cuando la nueva está entera.
+    /// datos\descargas\HPIA solo cuando la nueva está entera.
     /// </summary>
     private static async Task DownloadAsync(string version, Uri url, TaskContext context)
     {
@@ -279,7 +279,7 @@ internal sealed partial class HpImageAssistant : IOemTool
             "HP Image Assistant no tiene este modelo en su lista: es para los HP profesionales. Para este equipo, instala " +
             "HP Support Assistant desde Apps › Drivers y hardware."),
         9527 => new InvalidOperationException("HP Image Assistant necesita que Overhaul se ejecute como administrador"),
-        4097 => new InvalidOperationException("HP Image Assistant no ha entendido la orden (código 4097): borra la carpeta tools\\HPIA para que se descargue otra vez"),
+        4097 => new InvalidOperationException("HP Image Assistant no ha entendido la orden (código 4097): borra la carpeta datos\\descargas\\HPIA para que se descargue otra vez"),
         4098 => new InvalidOperationException("HP Image Assistant no llega a internet (código 4098)"),
         4099 => new InvalidOperationException("HP ya no tiene alguna de las SoftPaq de la lista (código 4099): busca otra vez"),
         4102 => new InvalidOperationException("Windows no tiene activado TLS 1.2, que HP necesita para conectarse (código 4102)"),

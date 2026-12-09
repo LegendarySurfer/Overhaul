@@ -41,7 +41,7 @@ public sealed record IsoRequest(WindowsVersion? Windows, WindowsLanguage? Langua
 }
 
 /// <summary>Una ISO concreta, ya localizada: de dónde se descarga y la huella SHA-256 oficial con la que se comprueba.</summary>
-public sealed record IsoFile(string Title, string FileName, string Url, string? Sha256, string Folder, string? Referer = null);
+public sealed record IsoFile(string Title, string FileName, string Url, string? Sha256, string Folder);
 
 /// <summary>
 /// Descarga la última ISO de Windows 10 u 11 (en el idioma elegido, del servicio de descargas de Microsoft) y de una
@@ -51,7 +51,6 @@ public sealed record IsoFile(string Title, string FileName, string Url, string? 
 /// </summary>
 public static partial class IsoDownloads
 {
-    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
 
     /// <summary>
     /// Microsoft manda a la herramienta de creación de medios a quien entra desde Windows: con un navegador de Linux da
@@ -86,7 +85,7 @@ public static partial class IsoDownloads
         new("Swedish", "Sueco"), new("Thai", "Tailandés"), new("Turkish", "Turco"), new("Ukrainian", "Ucraniano"),
         new("Chinese (Simplified)", "Chino (simplificado)", "Chinese Simplified"),
         new("Chinese (Traditional)", "Chino (tradicional)", "Chinese Traditional"),
-    }.OrderBy(l => l.Name, StringComparer.Create(Spanish, ignoreCase: true)).ToList();
+    }.OrderBy(l => l.Name, StringComparer.Create(MachineInfo.Spanish, ignoreCase: true)).ToList();
 
     private static readonly IReadOnlyList<WindowsLanguage> Windows11Languages = WindowsLanguages.Where(l => !l.OnlyWindows10).ToList();
 
@@ -113,7 +112,7 @@ public static partial class IsoDownloads
         if (request.Windows is { } windows)
         {
             var language = request.Language ?? DefaultLanguage;
-            var title = $"{windows.Text.Split(' ')[0]} {windows.Number} en {language.Name.ToLower(Spanish)}";
+            var title = $"{windows.Text.Split(' ')[0]} {windows.Number} en {language.Name.ToLower(MachineInfo.Spanish)}";
             context.Report($"Buscando la ISO de {title} en Microsoft…", null);
             try
             {
@@ -150,8 +149,8 @@ public static partial class IsoDownloads
         var free = new DriveInfo(Path.GetPathRoot(root)!).AvailableFreeSpace;
         if (missing > free)
         {
-            throw new InvalidOperationException($"Las ISO elegidas necesitan {UsbDisks.FormatSize(missing)} y en el USB solo quedan " +
-                                                $"{UsbDisks.FormatSize(free)} libres. Libera espacio o elige menos.");
+            throw new InvalidOperationException($"Las ISO elegidas necesitan {ByteSize.Capacity(missing)} y en el USB solo quedan " +
+                                                $"{ByteSize.Capacity(free)} libres. Libera espacio o elige menos.");
         }
         var weights = sizes.Select(s => (double)(s ?? 4L << 30)).ToList();
         var total = weights.Sum();
@@ -209,31 +208,31 @@ public static partial class IsoDownloads
         {
             if (needed > Fat32Limit && drive.DriveFormat.StartsWith("FAT", StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidOperationException($"{iso.FileName} ocupa {UsbDisks.FormatSize(needed)} y en FAT32 no caben archivos de más de 4 GB. Prepara el USB con exFAT");
+                throw new InvalidOperationException($"{iso.FileName} ocupa {ByteSize.Capacity(needed)} y en FAT32 no caben archivos de más de 4 GB. Prepara el USB con exFAT");
             }
             var partial = File.Exists(part) ? new FileInfo(part).Length : 0;
             if (needed > drive.AvailableFreeSpace + partial)
             {
-                throw new InvalidOperationException($"{iso.FileName} ocupa {UsbDisks.FormatSize(needed)} y en el USB solo quedan {UsbDisks.FormatSize(drive.AvailableFreeSpace)} libres");
+                throw new InvalidOperationException($"{iso.FileName} ocupa {ByteSize.Capacity(needed)} y en el USB solo quedan {ByteSize.Capacity(drive.AvailableFreeSpace)} libres");
             }
         }
 
         var already = File.Exists(part) ? new FileInfo(part).Length : 0;
-        Log.Info((already > 0 ? $"Continuando la descarga de {iso.Title} ({Gigabytes(already)} ya descargados)" : $"Descargando {iso.Title}") +
-                 $": {iso.Url} → {target}{(size is { } s ? $" ({UsbDisks.FormatSize(s)})" : "")}.");
+        Log.Info((already > 0 ? $"Continuando la descarga de {iso.Title} ({ByteSize.Amount(already)} ya descargados)" : $"Descargando {iso.Title}") +
+                 $": {iso.Url} → {target}{(size is { } s ? $" ({ByteSize.Capacity(s)})" : "")}.");
         context.Report($"Descargando {iso.FileName}…", start);
 
         void Downloading(long done, long? length)
         {
             var all = length ?? size;
             context.Report(all is { } t && t > 0
-                    ? $"Descargando {iso.FileName}: {Gigabytes(done)} de {Gigabytes(t)}"
-                    : $"Descargando {iso.FileName}: {Gigabytes(done)}",
+                    ? $"Descargando {iso.FileName}: {ByteSize.Amount(done)} de {ByteSize.Amount(t)}"
+                    : $"Descargando {iso.FileName}: {ByteSize.Amount(done)}",
                 all is { } t2 && t2 > 0 ? start + share * Math.Min(1, (double)done / t2) : null);
         }
 
         void Verifying(long done, long length) =>
-            context.Report($"Comprobando lo ya descargado de {iso.FileName}: {Gigabytes(done)} de {Gigabytes(length)}",
+            context.Report($"Comprobando lo ya descargado de {iso.FileName}: {ByteSize.Amount(done)} de {ByteSize.Amount(length)}",
                 size is { } t && t > 0 ? start + share * Math.Min(1, (double)done / t) : null);
 
         string hash;
@@ -241,7 +240,7 @@ public static partial class IsoDownloads
         {
             try
             {
-                hash = await Web.DownloadResumableAsync(iso.Url, part, Downloading, Verifying, context.Token, iso.Referer);
+                hash = await Web.DownloadResumableAsync(iso.Url, part, Downloading, Verifying, context.Token);
                 break;
             }
             catch (Exception ex) when (attempt < Attempts && IsTransient(ex) && !context.Token.IsCancellationRequested)
@@ -298,17 +297,12 @@ public static partial class IsoDownloads
         _ => false,
     };
 
-    /// <summary>El tamaño de la ISO (con una petición HEAD), o null si el servidor no lo dice.</summary>
+    /// <summary>El tamaño de la ISO (con una petición HEAD), o null si el servidor no lo dice o no contesta.</summary>
     private static async Task<long?> GetSizeAsync(IsoFile iso, CancellationToken token)
     {
         try
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(30));
-            using var request = new HttpRequestMessage(HttpMethod.Head, iso.Url);
-            if (iso.Referer is not null) request.Headers.Referrer = new Uri(iso.Referer);
-            using var response = await Web.Client.SendAsync(request, timeout.Token);
-            return response.IsSuccessStatusCode ? response.Content.Headers.ContentLength : null;
+            return await Web.GetSizeAsync(iso.Url, token);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !token.IsCancellationRequested)
         {
@@ -360,7 +354,7 @@ public static partial class IsoDownloads
             .FirstOrDefault(s => s.TryGetProperty("Language", out var name) && name.GetString() == language.Key);
         if (sku.ValueKind != JsonValueKind.Object)
         {
-            throw new InvalidOperationException($"Microsoft no ofrece {version.Text.Split(' ')[0]} {version.Number} en {language.Name.ToLower(Spanish)}");
+            throw new InvalidOperationException($"Microsoft no ofrece {version.Text.Split(' ')[0]} {version.Number} en {language.Name.ToLower(MachineInfo.Spanish)}");
         }
         var skuId = sku.GetProperty("Id").ToString();
 
@@ -534,8 +528,6 @@ public static partial class IsoDownloads
             ? name
             : fallback;
     }
-
-    private static string Gigabytes(long bytes) => (bytes / 1e9).ToString("0.0", Spanish) + " GB";
 
     private static string Reason(Exception ex) => ex switch
     {

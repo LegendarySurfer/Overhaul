@@ -44,7 +44,7 @@ public sealed class ReaderBook : INotifyPropertyChanged
     public string SizeText => FormatSize(File.Size);
 
     public static string FormatSize(long bytes) => bytes >= 1_000_000
-        ? UsbDisks.FormatSize(bytes)
+        ? ByteSize.Capacity(bytes)
         : Math.Max(1, bytes / 1000).ToString(System.Globalization.CultureInfo.GetCultureInfo("es-ES")) + " KB";
     public string Details => $"{Format} · {SizeText}";
     public string FileName => File.Name;

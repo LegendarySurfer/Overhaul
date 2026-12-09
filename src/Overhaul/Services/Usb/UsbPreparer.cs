@@ -34,7 +34,6 @@ public sealed record UsbPrepareOptions(
 /// </summary>
 public static class UsbPreparer
 {
-    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
     private const string DoneFile = "cli_done.txt";
     private const string PercentFile = "cli_percent.txt";
     private const string LogFile = "cli_log.txt";
@@ -146,19 +145,20 @@ public static class UsbPreparer
     private static void SetLabel(UsbDisk disk, string root, string label, TaskContext context, double percent)
     {
         var current = disk.Partitions.FirstOrDefault(p => p.Letter == root[0])?.Label ?? "";
-        var drive = new DriveInfo(root);
-        var fat = drive.DriveFormat.StartsWith("FAT", StringComparison.OrdinalIgnoreCase);
-        // En FAT32 Windows guarda el nombre en mayúsculas.
-        if (string.Equals(current, label, fat ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) return;
-        if (LabelError(label, drive.DriveFormat) is { } error)
-        {
-            Log.Warning($"No se cambia el nombre de {root.TrimEnd('\\')} a «{label}»: {error}");
-            return;
-        }
-
-        context.Report($"Poniendo el nombre «{label}» al USB…", percent);
         try
         {
+            var drive = new DriveInfo(root);
+            var format = drive.DriveFormat; // Lanza si la unidad no está lista (Windows aún la está montando).
+            var fat = format.StartsWith("FAT", StringComparison.OrdinalIgnoreCase);
+            // En FAT32 Windows guarda el nombre en mayúsculas.
+            if (string.Equals(current, label, fat ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) return;
+            if (LabelError(label, format) is { } error)
+            {
+                Log.Warning($"No se cambia el nombre de {root.TrimEnd('\\')} a «{label}»: {error}");
+                return;
+            }
+
+            context.Report($"Poniendo el nombre «{label}» al USB…", percent);
             drive.VolumeLabel = label;
             Log.Info($"Nombre de {root.TrimEnd('\\')}: «{label}»{(current.Length > 0 ? $" (antes «{current}»)" : "")}.");
         }
@@ -176,15 +176,14 @@ public static class UsbPreparer
     /// </summary>
     internal static UsbDisk Recheck(UsbDisk chosen, bool allowHost = false)
     {
-        var disk = UsbDisks.Detect().FirstOrDefault(d => d.Number == chosen.Number && d.Name == chosen.Name &&
-                                                         d.Size == chosen.Size && d.SerialNumber == chosen.SerialNumber)
+        var disk = UsbDisks.Detect().FirstOrDefault(chosen.IsSameAs)
                    ?? throw new InvalidOperationException($"{chosen.Name} ya no está conectado o ha cambiado. Actualiza la lista y vuelve a elegirlo.");
         if (disk.IsReadOnly) throw new InvalidOperationException($"{disk.Name} está protegido contra escritura.");
         if (disk.HostsOverhaul && !allowHost) throw new InvalidOperationException($"Overhaul se está ejecutando desde {disk.Name}: ese USB no se puede preparar desde aquí.");
         return disk;
     }
 
-    private static string Describe(UsbDisk disk) => $"{disk.Name} (disco {disk.Number}, {UsbDisks.FormatSize(disk.Size)})";
+    private static string Describe(UsbDisk disk) => $"{disk.Name} (disco {disk.Number}, {ByteSize.Capacity(disk.Size)})";
 
     // ---- Ventoy ----
 
@@ -205,7 +204,8 @@ public static class UsbPreparer
     /// <summary>
     /// Ejecuta Ventoy2Disk.exe VTOYCLI /I (instalar, borra todo) o /U (actualizar) sobre el disco. Se ejecuta desde una copia en
     /// la carpeta temporal del equipo: así no depende de dónde esté Overhaul (otro USB, una carpeta de red…) y sus archivos de
-    /// resultado (cli_percent.txt, cli_done.txt y cli_log.txt) quedan junto a él. No se puede interrumpir.
+    /// resultado (cli_percent.txt, cli_done.txt y cli_log.txt) quedan junto a él. Al terminar, la copia se borra (el registro
+    /// de Ventoy se guarda antes con los de Overhaul). No se puede interrumpir.
     /// </summary>
     private static async Task RunVentoyAsync(LocalVentoy ventoy, UsbDisk disk, UsbPrepareOptions options, TaskContext context, double start, double share)
     {
@@ -214,60 +214,80 @@ public static class UsbPreparer
         context.Report($"{verb} Ventoy {ventoy.Version} en {disk.Name}…", start);
 
         var work = Path.Combine(Path.GetTempPath(), "Overhaul", "ventoy", ventoy.Version);
-        CopyFolder(ventoy.Folder, work);
-        foreach (var name in new[] { DoneFile, PercentFile, LogFile }) File.Delete(Path.Combine(work, name));
-
-        var arguments = new List<string> { "VTOYCLI", install ? "/I" : "/U", $"/PhyDrive:{disk.Number}" };
-        if (install && options.Gpt) arguments.Add("/GPT");
-        if (!options.SecureBoot) arguments.Add("/NOSB");
-        if (install) arguments.Add($"/FS:{options.FileSystem.ToUpperInvariant()}");
-        Log.Info($"Ventoy2Disk.exe {string.Join(' ', arguments)}");
-
-        var startInfo = new ProcessStartInfo(Path.Combine(work, "Ventoy2Disk.exe"))
+        try
         {
-            WorkingDirectory = work,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
-        using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("No se ha podido abrir Ventoy2Disk.exe.");
+            CopyFolder(ventoy.Folder, work);
+            foreach (var name in new[] { DoneFile, PercentFile, LogFile }) File.Delete(Path.Combine(work, name));
 
-        // Se sigue su progreso en cli_percent.txt hasta que termina. Si tarda demasiado no se corta (dejaría el USB a medias):
-        // solo se deja de esperar.
-        var limit = DateTime.UtcNow.AddMinutes(20);
-        string? done = null;
-        DateTime? doneAt = null;
-        while (!process.HasExited)
-        {
-            if (DateTime.UtcNow > limit)
+            var arguments = new List<string> { "VTOYCLI", install ? "/I" : "/U", $"/PhyDrive:{disk.Number}" };
+            if (install && options.Gpt) arguments.Add("/GPT");
+            if (!options.SecureBoot) arguments.Add("/NOSB");
+            if (install) arguments.Add($"/FS:{options.FileSystem.ToUpperInvariant()}");
+            Log.Info($"{VentoyDownloads.ExeName} {string.Join(' ', arguments)}");
+
+            var startInfo = new ProcessStartInfo(Path.Combine(work, VentoyDownloads.ExeName))
             {
-                throw new TimeoutException("Ventoy no ha terminado en 20 minutos. Desenchufa el USB, vuelve a enchufarlo y comprueba cómo ha quedado.");
-            }
-            await Task.Delay(500);
-            if (int.TryParse(ReadShared(Path.Combine(work, PercentFile))?.Trim(), out var percent) && percent is >= 0 and <= 100)
+                WorkingDirectory = work,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
+            using var process = Process.Start(startInfo) ?? throw new InvalidOperationException($"No se ha podido abrir {VentoyDownloads.ExeName}.");
+
+            // Se sigue su progreso en cli_percent.txt hasta que termina. Si tarda demasiado no se corta (dejaría el USB a medias):
+            // solo se deja de esperar.
+            var limit = DateTime.UtcNow.AddMinutes(20);
+            string? done = null;
+            DateTime? doneAt = null;
+            while (!process.HasExited)
             {
-                context.Report($"{verb} Ventoy {ventoy.Version} en {disk.Name}: {percent} %", start + share * percent / 100);
+                if (DateTime.UtcNow > limit)
+                {
+                    throw new TimeoutException("Ventoy no ha terminado en 20 minutos. Desenchufa el USB, vuelve a enchufarlo y comprueba cómo ha quedado.");
+                }
+                await Task.Delay(500);
+                if (int.TryParse(ReadShared(Path.Combine(work, PercentFile))?.Trim(), out var percent) && percent is >= 0 and <= 100)
+                {
+                    context.Report($"{verb} Ventoy {ventoy.Version} en {disk.Name}: {percent} %", start + share * percent / 100);
+                }
+                // Si ya ha dejado el resultado y no se cierra en unos segundos, se da por acabado.
+                if ((done ??= ReadShared(Path.Combine(work, DoneFile))) is not null && DateTime.UtcNow - (doneAt ??= DateTime.UtcNow) > TimeSpan.FromSeconds(10)) break;
             }
-            // Si ya ha dejado el resultado y no se cierra en unos segundos, se da por acabado.
-            if ((done ??= ReadShared(Path.Combine(work, DoneFile))) is not null && DateTime.UtcNow - (doneAt ??= DateTime.UtcNow) > TimeSpan.FromSeconds(10)) break;
+            done ??= ReadShared(Path.Combine(work, DoneFile));
+            var exitCode = process.HasExited ? process.ExitCode.ToString(CultureInfo.InvariantCulture) : "sigue abierto";
+
+            var log = KeepVentoyLog(work);
+            switch (done?.Trim())
+            {
+                case "0":
+                    Log.Info($"Ventoy ha terminado bien ({(install ? "instalado" : "actualizado")}).");
+                    break;
+                case null:
+                    // La documentación no dice dónde deja sus archivos: si no aparecen, el resultado lo dirá el propio USB.
+                    Log.Warning($"Ventoy ha terminado (código {exitCode}) sin dejar {DoneFile}; se comprueba el USB.");
+                    break;
+                default:
+                    throw new InvalidOperationException($"Ventoy no ha podido {(install ? "instalarse" : "actualizarse")} en {disk.Name}" +
+                                                        (log is not null ? $"; el detalle está en {log}" : "") +
+                                                        ". Cierra las ventanas que tengan abierto el USB y vuelve a intentarlo.");
+            }
         }
-        done ??= ReadShared(Path.Combine(work, DoneFile));
-        var exitCode = process.HasExited ? process.ExitCode.ToString(Spanish) : "sigue abierto";
-
-        var log = KeepVentoyLog(work);
-        switch (done?.Trim())
+        finally
         {
-            case "0":
-                Log.Info($"Ventoy ha terminado bien ({(install ? "instalado" : "actualizado")}).");
-                break;
-            case null:
-                // La documentación no dice dónde deja sus archivos: si no aparecen, el resultado lo dirá el propio USB.
-                Log.Warning($"Ventoy ha terminado (código {exitCode}) sin dejar cli_done.txt en {work}; se comprueba el USB.");
-                break;
-            default:
-                throw new InvalidOperationException($"Ventoy no ha podido {(install ? "instalarse" : "actualizarse")} en {disk.Name}" +
-                                                    (log is not null ? $"; el detalle está en {log}" : "") +
-                                                    ". Cierra las ventanas que tengan abierto el USB y vuelve a intentarlo.");
+            DeleteWorkFolder(work);
+        }
+    }
+
+    /// <summary>Borra la copia de Ventoy de la carpeta temporal. Si Ventoy sigue abierto no se puede: se queda para la próxima vez.</summary>
+    private static void DeleteWorkFolder(string work)
+    {
+        try
+        {
+            if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Debug($"No se ha podido borrar la copia temporal de Ventoy ({work}): {ex.Message}");
         }
     }
 
@@ -281,7 +301,7 @@ public static class UsbPreparer
         UsbDisk? last = null;
         for (var attempt = 0; attempt < 45; attempt++)
         {
-            last = UsbDisks.Detect().FirstOrDefault(d => d.Number == before.Number && d.SerialNumber == before.SerialNumber);
+            last = UsbDisks.Detect().FirstOrDefault(before.IsSameAs);
             if (last is { Ventoy.Installed: true } && last.Ventoy.Version == version && DataRoot(last) is not null) break;
             await Task.Delay(1000);
         }
@@ -313,7 +333,7 @@ public static class UsbPreparer
         {
             var source = Path.Combine(work, LogFile);
             if (!File.Exists(source)) return null;
-            var target = Path.Combine(AppPaths.Ensure(AppPaths.Logs), $"ventoy_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.log");
+            var target = Path.Combine(AppPaths.Ensure(AppPaths.Logs), $"ventoy_{DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture)}.log");
             File.WriteAllText(target, ReadShared(source) ?? "");
             return target;
         }
@@ -327,8 +347,8 @@ public static class UsbPreparer
     // ---- Copiar Overhaul ----
 
     /// <summary>
-    /// Copia la carpeta de Overhaul entera (el programa y su carpeta datos) al USB. Si algún archivo no se puede leer, se
-    /// avisa y se sigue. Devuelve si se ha copiado entera.
+    /// Copia Overhaul (el programa y su carpeta datos) al USB. Si algún archivo no se puede leer, se avisa y se sigue.
+    /// Devuelve si se ha copiado entero.
     /// </summary>
     private static bool CopyOverhaul(string target, TaskContext context, double start, double share)
     {
@@ -346,49 +366,76 @@ public static class UsbPreparer
     }
 
     /// <summary>
-    /// Copia los archivos de una carpeta de Overhaul a otra, sin las descargas a medias (.part) ni su .ventoyignore. Los que
-    /// estén abiertos (el registro de esta sesión) se copian igualmente. Devuelve los que no se han podido copiar.
+    /// Copia un Overhaul (su exe y su carpeta datos; ver AppPaths.OverhaulFiles) a otra carpeta, sin las descargas a medias
+    /// (.part) ni su .ventoyignore. Los que estén abiertos (el registro de esta sesión) se copian igualmente. Devuelve los que
+    /// no se han podido copiar.
     /// </summary>
     /// <param name="where">Dónde está el destino, para el aviso de falta de espacio («el USB», «este equipo»).</param>
     internal static List<string> CopyOverhaulFiles(string source, string target, string where, TaskContext context, double start, double share)
     {
-        var files = new DirectoryInfo(source).EnumerateFiles("*", SearchOption.AllDirectories)
+        var files = AppPaths.OverhaulFiles(source)
             .Where(f => !f.Name.EndsWith(".part", StringComparison.OrdinalIgnoreCase) && f.Name != VentoyIgnore)
+            .Select(f => (File: f, Relative: Path.GetRelativePath(source, f.FullName)))
             .ToList();
-        var total = files.Sum(f => f.Length);
+        var total = files.Sum(f => f.File.Length);
+        // Lo que ya está en el destino (de una copia anterior) se sobrescribe: solo hace falta sitio para lo que crece.
+        var needed = files.Sum(f => Math.Max(0, f.File.Length - ExistingLength(Path.Combine(target, f.Relative))));
         var free = new DriveInfo(Path.GetPathRoot(target)!).AvailableFreeSpace;
-        if (total > free)
+        if (needed > free)
         {
-            throw new InvalidOperationException($"Overhaul ocupa {UsbDisks.FormatSize(total)} y en {where} solo quedan {UsbDisks.FormatSize(free)} libres.");
+            throw new InvalidOperationException($"Para copiar Overhaul hacen falta {ByteSize.Capacity(needed)} libres en {where} y solo quedan {ByteSize.Capacity(free)}.");
         }
 
-        Log.Info($"Copiando Overhaul ({files.Count} archivos, {UsbDisks.FormatSize(total)}) a {target}…");
+        Log.Info($"Copiando Overhaul ({files.Count} archivos, {ByteSize.Capacity(total)}) a {target}…");
         long copied = 0;
         var failed = new List<string>();
-        foreach (var file in files)
+        var nextReport = 0L;
+        foreach (var (file, relative) in files)
         {
             context.Token.ThrowIfCancellationRequested();
-            var relative = Path.GetRelativePath(source, file.FullName);
-            context.Report($"Copiando Overhaul: {Megabytes(copied)} de {Megabytes(total)}", start + share * (total > 0 ? (double)copied / total : 1));
+            // Con cientos de archivos pequeños, informar de cada uno frenaría la copia: como mucho cuatro veces por segundo.
+            if (Environment.TickCount64 >= nextReport)
+            {
+                nextReport = Environment.TickCount64 + 250;
+                context.Report($"Copiando Overhaul: {ByteSize.Amount(copied)} de {ByteSize.Amount(total)}", start + share * (total > 0 ? (double)copied / total : 1));
+            }
+            var destination = Path.Combine(target, relative);
+            var written = false;
             try
             {
-                var destination = Path.Combine(target, relative);
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                 using (var input = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 using (var output = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None))
                 {
+                    written = true;
                     input.CopyTo(output, 1 << 20);
                 }
                 File.SetLastWriteTimeUtc(destination, file.LastWriteTimeUtc);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
+                // Un archivo a medias no sirve (y la próxima copia lo daría por bueno si coincidiera la fecha): fuera.
+                if (written) TryDeleteFile(destination);
                 failed.Add(relative);
                 Log.Debug($"No se ha podido copiar {relative}: {ex.Message}");
             }
             copied += file.Length;
         }
         return failed;
+    }
+
+    private static long ExistingLength(string path) => new FileInfo(path) is { Exists: true } existing ? existing.Length : 0;
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Debug($"No se ha podido borrar {path}, copiado a medias: {ex.Message}");
+        }
     }
 
     private const string VentoyIgnore = ".ventoyignore";
@@ -452,8 +499,6 @@ public static class UsbPreparer
             return null;
         }
     }
-
-    private static string Megabytes(long bytes) => (bytes / 1e6).ToString("0", Spanish) + " MB";
 
     /// <summary>Lleva el progreso de una subtarea (0–100) a su tramo de la barra.</summary>
     private sealed class Scaled(TaskContext parent, double start, double share) : IProgress<TaskProgress>

@@ -43,16 +43,17 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
 
     /// <param name="newest">La versión de Ventoy más reciente que se puede instalar (publicada o ya descargada), o null si no se sabe.</param>
     /// <param name="downloadOnly">Solo descargar ISOs en la unidad que ya tiene, sin tocar nada más.</param>
-    /// <param name="returnFolder">
-    /// Si es el USB del que viene esta copia temporal de Overhaul: la carpeta del USB a la que tiene que volver (y entonces
-    /// «Copiar Overhaul» no se puede desmarcar).
+    /// <param name="returning">
+    /// Si es el USB del que viene esta copia temporal de Overhaul: adónde tiene que volver (y entonces «Copiar Overhaul» no
+    /// se puede desmarcar).
     /// </param>
-    public UsbPrepareForm(UsbDisk disk, string? newest, bool downloadOnly = false, string? returnFolder = null)
+    public UsbPrepareForm(UsbDisk disk, string? newest, bool downloadOnly = false, UsbToPrepare? returning = null)
     {
         Disk = disk;
         DownloadOnly = downloadOnly;
-        Returning = returnFolder is not null && !downloadOnly;
-        OverhaulFolder = Returning ? returnFolder! : "Overhaul";
+        Returning = returning is not null && !downloadOnly;
+        OverhaulFolder = Returning ? returning!.OverhaulFolder : "Overhaul";
+        NotToKeep = Returning ? returning!.OverhaulEntries : [];
         _data = UsbPreparer.DataPartition(disk);
         var install = new VentoyChoice(VentoyAction.Install,
             $"{(disk.Ventoy.Installed ? "Instalar de cero" : "Instalar")} Ventoy{(newest is null ? "" : $" {newest}")} (borra todo el USB)");
@@ -102,7 +103,7 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
 
     public string DownloadsHint => DownloadOnly
         ? "La última versión, de la web oficial y comprobada con su huella SHA-256. Se guardan en las carpetas ISOs\\Windows e " +
-          $"ISOs\\Linux de {_data?.Letter}: sin borrar nada de lo que ya hay (quedan {UsbDisks.FormatSize(_data?.FreeBytes ?? 0)} libres). " +
+          $"ISOs\\Linux de {_data?.Letter}: sin borrar nada de lo que ya hay (quedan {ByteSize.Capacity(_data?.FreeBytes ?? 0)} libres). " +
           "Si cancelas o se corta, la próxima vez continúa donde se quedó."
         : "La última versión, de la web oficial y comprobada con su huella SHA-256. Se guardan en ISOs\\Windows e ISOs\\Linux " +
           "cuando el USB ya está preparado. Esa descarga se puede cancelar y la próxima vez continúa donde se quedó.";
@@ -122,12 +123,12 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
         {
             if (KeepsFiles)
             {
-                return $"Se borrará todo lo que hay en {Disk.Name} ({UsbDisks.FormatSize(Disk.Size)}) para instalar Ventoy. Antes se guarda en " +
+                return $"Se borrará todo lo que hay en {Disk.Name} ({ByteSize.Capacity(Disk.Size)}) para instalar Ventoy. Antes se guarda en " +
                        $"este equipo ({UsbBackup.PcDrive}) y después vuelve al USB{(Returning ? ", junto con Overhaul" : "")}; " +
                        "si algo no pudiera volver, se queda guardado en el equipo.";
             }
-            return $"Se borrará todo lo que hay en {Disk.Name} ({UsbDisks.FormatSize(Disk.Size)}" +
-                   (_used > 50_000_000 ? $", con {UsbDisks.FormatSize(_used)} ocupados" : ", que parece vacío") + ") y no se podrá recuperar." +
+            return $"Se borrará todo lo que hay en {Disk.Name} ({ByteSize.Capacity(Disk.Size)}" +
+                   (_used > 50_000_000 ? $", con {ByteSize.Capacity(_used)} ocupados" : ", que parece vacío") + ") y no se podrá recuperar." +
                    (Returning ? " Overhaul vuelve después con todos sus datos; el resto (ISOs y otros archivos), no." : "");
         }
     }
@@ -139,7 +140,7 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
         _measuring = true;
         try
         {
-            _keepPlan = await Task.Run(() => UsbBackup.Measure(Disk, Returning ? OverhaulFolder : null));
+            _keepPlan = await Task.Run(() => UsbBackup.Measure(Disk, NotToKeep));
         }
         catch (Exception ex)
         {
@@ -149,22 +150,22 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
         KeepFilesChanged();
     }
 
-    /// <summary>Se está mirando qué hay en el USB: hasta saberlo no se deja borrarlo.</summary>
-    public bool IsMeasuringFiles => _measuring;
+    /// <summary>Lo que no se guarda al borrar el USB, relativo a su raíz: el Overhaul que vuelve de la copia temporal.</summary>
+    public IReadOnlyList<string> NotToKeep { get; }
 
     /// <summary>La opción de guardar se ve al instalar Ventoy de cero, si el USB tiene algo (o mientras se mira).</summary>
     public bool ShowKeepFiles => IsDestructive && (_measuring || _keepPlan is { FileCount: > 0 });
 
     public string KeepFilesText => _keepPlan is not { } plan
         ? "Mirando qué hay en el USB para poder guardarlo…"
-        : $"Guardar antes lo que hay en el USB ({UsbBackup.Amount(plan.Bytes)} en {UsbBackup.Files(plan.FileCount)}" +
+        : $"Guardar antes lo que hay en el USB ({ByteSize.Amount(plan.Bytes)} en {UsbBackup.Files(plan.FileCount)}" +
           (Returning ? ", sin contar Overhaul" : "") + $") en este equipo y devolverlo después de instalar Ventoy";
 
     /// <summary>Por qué no se puede guardar: no cabe en el equipo o, de vuelta, en el USB.</summary>
     private string? KeepSpaceProblem => _keepPlan switch
     {
-        { FitsOnPc: false } plan => $"No cabe en este equipo: hacen falta {UsbBackup.Amount(plan.Bytes)} y en {UsbBackup.PcDrive} quedan " +
-                                    $"{UsbBackup.Amount(plan.FreeOnPc)} libres (se deja {UsbBackup.Amount(UsbBackup.Margin)} de margen).",
+        { FitsOnPc: false } plan => $"No cabe en este equipo: hacen falta {ByteSize.Amount(plan.Bytes)} y en {UsbBackup.PcDrive} quedan " +
+                                    $"{ByteSize.Amount(plan.FreeOnPc)} libres (se deja {ByteSize.Amount(UsbBackup.Margin)} de margen).",
         { } plan when plan.Bytes > Disk.Size - (128L << 20) => "No cabría de vuelta en el USB: Ventoy necesita un poco de espacio para su arranque.",
         _ => null,
     };
@@ -196,7 +197,7 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
 
     private void KeepFilesChanged()
     {
-        foreach (var name in new[] { nameof(IsMeasuringFiles), nameof(ShowKeepFiles), nameof(KeepFilesText), nameof(CanKeepFiles),
+        foreach (var name in new[] { nameof(ShowKeepFiles), nameof(KeepFilesText), nameof(CanKeepFiles),
                      nameof(KeepFiles), nameof(KeepsFiles), nameof(KeepFilesProblem), nameof(HasKeepFilesProblem), nameof(LossText),
                      nameof(CanPrepare) })
         {
@@ -235,7 +236,7 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
     }
 
     /// <summary>El formato que tendrá la unidad de datos: el elegido si se instala Ventoy, o el que ya tiene.</summary>
-    public string TargetFileSystem => IsDestructive ? FileSystem : _data?.FileSystem ?? "";
+    private string TargetFileSystem => IsDestructive ? FileSystem : _data?.FileSystem ?? "";
 
     /// <summary>Se puede poner nombre si se instala Ventoy o si el USB ya tiene una unidad con letra.</summary>
     public bool CanEditLabel => IsDestructive || _data is not null;
@@ -284,9 +285,9 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
     public bool CanChangeCopyOverhaul => !Returning;
 
     public string CopyOverhaulText => Returning
-        ? $"Devolver Overhaul entero (programa, ajustes, herramientas, registros e informes) a la carpeta {OverhaulFolder} del USB " +
+        ? $"Devolver Overhaul con todos sus datos (ajustes, equipos y descargas) a la carpeta {OverhaulFolder} del USB " +
           "(obligatorio: esta es una copia temporal)"
-        : $"Copiar Overhaul entero (programa, ajustes, herramientas, registros e informes) a la carpeta {OverhaulFolder} del USB";
+        : $"Copiar Overhaul con todos sus datos (ajustes, equipos y descargas) a la carpeta {OverhaulFolder} del USB";
 
     public bool CopyOverhaul
     {
@@ -402,7 +403,7 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
     public bool CanPrepare =>
         (SelectedChoice.Action != VentoyAction.None || WantedLabel is not null || CreateFolders || CopyOverhaul || DownloadWindows || DownloadLinux) &&
         !HasLabelError && !ShowFat32Warning && !ShowOfflineWarning &&
-        (!IsDestructive || (IsConfirmed && !IsMeasuringFiles && KeepFat32Problem is null));
+        (!IsDestructive || (IsConfirmed && !_measuring && KeepFat32Problem is null)); // Hasta saber qué hay en el USB no se deja borrarlo.
 
     public string PrepareText => DownloadOnly ? "Descargar" : IsDestructive ? "Borrar y preparar" : "Preparar";
 
@@ -419,7 +420,7 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
     private void FormatChanged()
     {
         if (!_labelEdited) Set(ref _label, DefaultLabel, nameof(Label));
-        foreach (var name in new[] { nameof(TargetFileSystem), nameof(CanEditLabel), nameof(LabelHint), nameof(LabelError),
+        foreach (var name in new[] { nameof(CanEditLabel), nameof(LabelHint), nameof(LabelError),
                      nameof(HasLabelError), nameof(ShowFat32Warning), nameof(CanPrepare) })
         {
             Notify(name);

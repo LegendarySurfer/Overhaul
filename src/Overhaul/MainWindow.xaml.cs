@@ -40,13 +40,15 @@ public partial class MainWindow : Window
 
     private const int WmDeviceChange = 0x0219;
     private const int DbtDeviceArrival = 0x8000;
+    private const int DbtDeviceRemoveComplete = 0x8004;
 
     // Al conectar un USB llegan varios avisos seguidos y Windows tarda un poco en montarlo: se espera y se mira una vez.
-    private readonly DispatcherTimer _usbArrived = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly DispatcherTimer _usbChanged = new() { Interval = TimeSpan.FromSeconds(2) };
 
     /// <summary>
-    /// Al abrir Overhaul y cada vez que se conecta un USB, se oculta la partición VTOYEFI de los USB con Ventoy para que
-    /// cada uno salga como una sola unidad en este equipo.
+    /// Al abrir Overhaul y cada vez que se conecta o se quita un USB, se buscan los USB una sola vez: así la lista de Preparar
+    /// USB está al día, se sabe si Overhaul se ejecuta desde uno y se oculta la partición VTOYEFI de los que tienen Ventoy
+    /// para que cada uno salga como una sola unidad en este equipo.
     /// </summary>
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -60,12 +62,11 @@ public partial class MainWindow : Window
         WindowPin.Attach(this);
 
         HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WindowMessage);
-        _usbArrived.Tick += async (_, _) =>
+        _usbChanged.Tick += async (_, _) =>
         {
-            _usbArrived.Stop();
-            await VentoyEfi.HideAsync();
+            _usbChanged.Stop();
+            await UsbState.Current.RefreshDisksAsync();
         };
-        // La primera búsqueda de USB también oculta su VTOYEFI y dice si Overhaul se ejecuta desde uno (para «Cerrar y expulsar»).
         _ = UsbState.Current.RefreshDisksAsync();
 
         SelfUpdateState.Current.Start();
@@ -79,7 +80,13 @@ public partial class MainWindow : Window
 
     // ---- Actualizaciones de Overhaul ----
 
-    private void NewVersion_Click(object sender, RoutedEventArgs e) => Navigate(Sections.Settings);
+    /// <summary>El aviso de versión nueva lleva a Ajustes › General, donde se instala (también si ya se está en Ajustes).</summary>
+    private void NewVersion_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsView.ShowGeneral();
+        Navigate(Sections.Settings);
+        PageScroller?.ScrollToTop();
+    }
 
     // ---- Cerrar y expulsar el USB de Overhaul ----
 
@@ -100,10 +107,10 @@ public partial class MainWindow : Window
 
     private IntPtr WindowMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (message == WmDeviceChange && wParam == DbtDeviceArrival)
+        if (message == WmDeviceChange && (wParam == DbtDeviceArrival || wParam == DbtDeviceRemoveComplete))
         {
-            _usbArrived.Stop();
-            _usbArrived.Start();
+            _usbChanged.Stop();
+            _usbChanged.Start();
         }
         return IntPtr.Zero;
     }

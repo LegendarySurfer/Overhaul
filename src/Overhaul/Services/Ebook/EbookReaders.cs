@@ -70,7 +70,7 @@ public abstract class EbookReader
     /// <summary>Para elegir entre varios lectores: «Kindle (F:)» o «Kindle (MTP)».</summary>
     public string DisplayName => this is DriveReader drive ? $"{Name} ({drive.Root.TrimEnd('\\')})" : $"{Name} (MTP)";
 
-    public string FreeText => $"{UsbDisks.FormatSize(Free)} libres de {UsbDisks.FormatSize(Capacity)}";
+    public string FreeText => $"{ByteSize.Capacity(Free)} libres de {ByteSize.Capacity(Capacity)}";
 
     // ---- Qué es un libro ----
 

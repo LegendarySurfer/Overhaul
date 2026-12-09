@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 
@@ -35,6 +36,27 @@ public sealed record UsbDiskView(
         : "Expulsa el USB con seguridad, como «Quitar hardware de forma segura» de Windows";
 }
 
+/// <summary>
+/// El sitio de un USB en la lista. Se mantiene mientras el USB siga conectado y solo cambia lo que muestra (View): así la
+/// lista no se rehace entera con cada cambio y no se pierde lo que se está escribiendo en su formulario.
+/// </summary>
+public sealed class UsbDiskSlot(UsbDiskView view) : INotifyPropertyChanged
+{
+    private UsbDiskView _view = view;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public UsbDiskView View
+    {
+        get => _view;
+        set
+        {
+            _view = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(View)));
+        }
+    }
+}
+
 /// <summary>Estado de la sección Preparar USB: discos USB conectados y versiones de Ventoy (publicada y descargada).</summary>
 public sealed class UsbState : INotifyPropertyChanged
 {
@@ -48,6 +70,7 @@ public sealed class UsbState : INotifyPropertyChanged
     private bool _pendingOpened;
     private string? _returnedTo;
     private int _scan;
+    private (string Disk, string Folder)? _keptBackup;
 
     private UsbState()
     {
@@ -56,21 +79,25 @@ public sealed class UsbState : INotifyPropertyChanged
             if (e.PropertyName != nameof(NetworkStatus.HasInternet)) return;
             _form?.NetworkChanged();
             Refresh(); // Sin internet, el botón de actualizar Ventoy depende de la versión ya descargada.
+            // Al volver la conexión, si no se pudo consultar la última versión de Ventoy, se vuelve a mirar.
+            if (NetworkStatus.Current.HasInternet && _opened && !_latestChecked) _ = CheckLatestAsync();
         };
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public IReadOnlyList<UsbDiskView> Disks { get; private set; } = [];
+    /// <summary>Los USB conectados, en orden de disco. Se actualizan en su sitio (ver UsbDiskSlot).</summary>
+    public ObservableCollection<UsbDiskSlot> Disks { get; } = [];
+
     public bool IsScanning { get; private set; }
     public bool ShowNoDisks => !IsScanning && Disks.Count == 0;
-    public VentoyRelease? Latest { get; private set; }
-    public LocalVentoy? Local { get; private set; }
+    private VentoyRelease? Latest { get; set; }
+    private LocalVentoy? Local { get; set; }
     public string LatestText { get; private set; } = "Comprobando la última versión de Ventoy…";
 
     public string LocalText => Local is null
         ? "Todavía no se ha descargado."
-        : $"Descargada: versión {Local.Version}, en tools\\ventoy.";
+        : $"Descargada: versión {Local.Version}, en datos\\descargas\\ventoy.";
 
     public bool CanDownload => Latest is not null && (Local is null || VentoyDownloads.IsNewer(Latest.Version, Local.Version));
     public string DownloadText => Latest is null ? "Descargar Ventoy" : $"Descargar Ventoy {Latest.Version}";
@@ -87,7 +114,7 @@ public sealed class UsbState : INotifyPropertyChanged
         OpenPendingForm();
     }
 
-    public async Task CheckLatestAsync()
+    private async Task CheckLatestAsync()
     {
         _latestChecked = true;
         LatestText = "Comprobando la última versión de Ventoy…";
@@ -95,12 +122,13 @@ public sealed class UsbState : INotifyPropertyChanged
         try
         {
             Latest = await VentoyDownloads.GetLatestAsync(CancellationToken.None);
-            LatestText = $"Última versión publicada: {Latest.Version}, del {Latest.Published:dd/MM/yyyy}.";
+            LatestText = $"Última versión publicada: {Latest.Version}" +
+                         (Latest.Published is { } published ? $", del {published.ToString("dd/MM/yyyy", MachineInfo.Spanish)}." : ".");
             Log.Debug($"Última versión de Ventoy: {Latest.Version} ({Latest.ZipUrl}).");
         }
         catch (Exception ex)
         {
-            _latestChecked = false; // Se reintenta la próxima vez que se abra la sección.
+            _latestChecked = false; // Se reintenta al volver la conexión o la próxima vez que se abra la sección.
             var reason = ex is TaskCanceledException ? "GitHub no ha respondido a tiempo" : ex.Message;
             LatestText = $"No se ha podido consultar la última versión en GitHub ({reason}).";
             Log.Warning(LatestText);
@@ -108,7 +136,10 @@ public sealed class UsbState : INotifyPropertyChanged
         Refresh();
     }
 
-    /// <summary>Vuelve a buscar los discos USB. No hace nada mientras haya una tarea en curso.</summary>
+    /// <summary>
+    /// Vuelve a buscar los discos USB (y oculta la VTOYEFI de los que la enseñen). No hace nada mientras haya una tarea en
+    /// curso. La llama la ventana al conectar o quitar un USB, aunque esta sección no esté abierta.
+    /// </summary>
     public async Task RefreshDisksAsync()
     {
         if (TaskManager.Current.IsBusy) return;
@@ -127,7 +158,7 @@ public sealed class UsbState : INotifyPropertyChanged
             LogChanges(disks);
             _disks = disks;
             // Si el USB del formulario ya no está (o ha cambiado), el formulario se cierra.
-            if (_form is { } form && !disks.Any(d => SameDisk(d, form.Disk))) _form = null;
+            if (_form is { } form && !disks.Any(form.Disk.IsSameAs)) _form = null;
             if (_opened) OpenPendingForm();
         }
         catch (Exception ex)
@@ -187,8 +218,8 @@ public sealed class UsbState : INotifyPropertyChanged
     {
         if (disk.IsReadOnly || (disk.HostsOverhaul && !downloadOnly)) return;
         if (downloadOnly && UsbPreparer.DataPartition(disk) is null) return;
-        var returnFolder = TemporaryCopy.Pending is { } pending && pending.Matches(disk) ? pending.OverhaulFolder : null;
-        _form = new UsbPrepareForm(disk, NewestVentoy, downloadOnly, returnFolder);
+        var returning = TemporaryCopy.Pending is { } pending && pending.Matches(disk) ? pending : null;
+        _form = new UsbPrepareForm(disk, NewestVentoy, downloadOnly, returning);
         Refresh();
     }
 
@@ -211,7 +242,7 @@ public sealed class UsbState : INotifyPropertyChanged
     public bool IsTemporaryCopy => TemporaryCopy.IsRunningFromIt;
 
     /// <summary>El Overhaul que acaba de volver al USB, listo para abrirse desde ahí; null mientras no haya vuelto.</summary>
-    public string? ReturnExe { get; private set; }
+    private string? ReturnExe { get; set; }
 
     public bool CanReturnToUsb => ReturnExe is not null;
 
@@ -248,14 +279,12 @@ public sealed class UsbState : INotifyPropertyChanged
 
     /// <summary>
     /// Los archivos de un USB que se guardaron en el equipo y no han vuelto todos a él (o la preparación falló): de qué USB
-    /// son y dónde están. Se avisa una vez y se vacía.
+    /// son y dónde están. Se avisa una vez: después ya no lo devuelve.
     /// </summary>
-    public (string Disk, string Folder)? KeptBackup { get; private set; }
-
     public (string Disk, string Folder)? TakeKeptBackup()
     {
-        var kept = KeptBackup;
-        KeptBackup = null;
+        var kept = _keptBackup;
+        _keptBackup = null;
         return kept;
     }
 
@@ -285,7 +314,7 @@ public sealed class UsbState : INotifyPropertyChanged
         if (form.KeepsFiles)
         {
             var saved = await TaskManager.Current.RunAsync($"Guardar los archivos de {form.Disk.Name}",
-                async context => backup = await UsbBackup.SaveAsync(form.Disk, form.Returning ? form.OverhaulFolder : null, context));
+                async context => backup = await UsbBackup.SaveAsync(form.Disk, form.NotToKeep, context));
             if (saved != TaskOutcome.Completed)
             {
                 await RefreshDisksAsync();
@@ -307,7 +336,7 @@ public sealed class UsbState : INotifyPropertyChanged
             // Si los archivos guardados no han vuelto todos (o la preparación ha fallado), siguen en el equipo: se avisa.
             if (backup is not null && Directory.Exists(backup))
             {
-                KeptBackup = (form.Disk.Name, backup);
+                _keptBackup = (form.Disk.Name, backup);
             }
 
             // Desde la copia temporal: si Overhaul ha vuelto entero a un USB, ya se puede abrir desde ahí.
@@ -343,13 +372,10 @@ public sealed class UsbState : INotifyPropertyChanged
     /// <summary>Deja lista la expulsión del USB de Overhaul. Devuelve true si está lista: entonces hay que cerrar Overhaul.</summary>
     public bool CloseAndEject() => HostDisk is { } disk && !TaskManager.Current.IsBusy && UsbEject.CloseAndEject(disk);
 
-    private static bool SameDisk(UsbDisk a, UsbDisk b) =>
-        a.Number == b.Number && a.Name == b.Name && a.Size == b.Size && a.SerialNumber == b.SerialNumber;
-
     private void LogChanges(List<UsbDisk> disks)
     {
         static string Describe(UsbDisk d) =>
-            $"{d.Name} ({UsbDisks.FormatSize(d.Size)}, " +
+            $"{d.Name} ({ByteSize.Capacity(d.Size)}, " +
             (d.Ventoy.Installed ? $"Ventoy {d.Ventoy.Version ?? "de versión desconocida"}" : "sin Ventoy") + ")";
 
         if (!_firstScanDone)
@@ -359,11 +385,11 @@ public sealed class UsbState : INotifyPropertyChanged
             foreach (var disk in disks) Log.Info($"USB conectado: {Describe(disk)}.");
             return;
         }
-        foreach (var disk in disks.Where(d => !_disks.Any(o => o.Number == d.Number && o.Name == d.Name)))
+        foreach (var disk in disks.Where(d => !_disks.Any(d.IsSameAs)))
         {
             Log.Info($"USB conectado: {Describe(disk)}.");
         }
-        foreach (var disk in _disks.Where(o => !disks.Any(d => d.Number == o.Number && d.Name == o.Name)))
+        foreach (var disk in _disks.Where(o => !disks.Any(o.IsSameAs)))
         {
             Log.Info($"USB retirado: {disk.Name}.");
         }
@@ -371,13 +397,45 @@ public sealed class UsbState : INotifyPropertyChanged
 
     private void Refresh()
     {
-        Disks = _disks.Select(ToView).ToList();
-        foreach (var name in new[] { nameof(Disks), nameof(IsScanning), nameof(ShowNoDisks), nameof(Latest), nameof(Local),
-                     nameof(LatestText), nameof(LocalText), nameof(CanDownload), nameof(DownloadText), nameof(TemporaryCopyText),
-                     nameof(ReturnExe), nameof(CanReturnToUsb), nameof(HostDisk), nameof(RunsFromUsb) })
+        UpdateSlots();
+        foreach (var name in new[] { nameof(IsScanning), nameof(ShowNoDisks), nameof(LatestText), nameof(LocalText), nameof(CanDownload),
+                     nameof(DownloadText), nameof(TemporaryCopyText), nameof(CanReturnToUsb), nameof(RunsFromUsb) })
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }
+    }
+
+    /// <summary>
+    /// Pone la lista al día sin rehacerla: quita los USB que ya no están, añade los nuevos en su sitio y, a los que siguen,
+    /// solo les cambia lo que muestran.
+    /// </summary>
+    private void UpdateSlots()
+    {
+        var views = _disks.Select(ToView).ToList();
+        for (var i = Disks.Count - 1; i >= 0; i--)
+        {
+            if (!views.Any(v => v.Disk.IsSameAs(Disks[i].View.Disk))) Disks.RemoveAt(i);
+        }
+        for (var i = 0; i < views.Count; i++)
+        {
+            var index = IndexOf(views[i].Disk);
+            if (index < 0)
+            {
+                Disks.Insert(i, new UsbDiskSlot(views[i]));
+                continue;
+            }
+            if (index != i) Disks.Move(index, i);
+            Disks[i].View = views[i];
+        }
+    }
+
+    private int IndexOf(UsbDisk disk)
+    {
+        for (var i = 0; i < Disks.Count; i++)
+        {
+            if (Disks[i].View.Disk.IsSameAs(disk)) return i;
+        }
+        return -1;
     }
 
     private UsbDiskView ToView(UsbDisk disk)
@@ -388,7 +446,7 @@ public sealed class UsbState : INotifyPropertyChanged
             : "Ventoy (versión desconocida)";
         var update = ventoy.Version is { } installed && Latest is { } latest && VentoyDownloads.IsNewer(latest.Version, installed);
 
-        var details = $"{UsbDisks.FormatSize(disk.Size)} · {disk.PartitionStyle}";
+        var details = $"{ByteSize.Capacity(disk.Size)} · {disk.PartitionStyle}";
         if (disk.SerialNumber.Length > 0) details += $" · nº de serie {disk.SerialNumber}";
         if (disk.IsReadOnly) details += " · solo lectura";
 
@@ -399,8 +457,8 @@ public sealed class UsbState : INotifyPropertyChanged
             if (p.Label.Length > 0) parts.Add(p.Label);
             if (p.FileSystem.Length > 0) parts.Add(p.FileSystem);
             parts.Add(p.FileSystem.Length > 0
-                ? $"{UsbDisks.FormatSize(p.FreeBytes)} libres de {UsbDisks.FormatSize(p.Size)}"
-                : UsbDisks.FormatSize(p.Size));
+                ? $"{ByteSize.Capacity(p.FreeBytes)} libres de {ByteSize.Capacity(p.Size)}"
+                : ByteSize.Capacity(p.Size));
             return string.Join(" · ", parts);
         }).ToList();
         if (lines.Count == 0) lines.Add("Sin particiones.");
@@ -423,7 +481,7 @@ public sealed class UsbState : INotifyPropertyChanged
                 ? "Es el USB desde el que se ejecuta Overhaul y es GPT: descargar ISOs no borra nada, pero para actualizar Ventoy sin " +
                   $"riesgo hay que hacerlo desde fuera. {fromCopy}"
                 : $"Es el USB desde el que se ejecuta Overhaul: descargar ISOs y actualizar Ventoy no borran nada. Para todo lo demás, {fromCopy}";
-        var form = _form is { } open && SameDisk(open.Disk, disk) ? open : null;
+        var form = _form is { } open && open.Disk.IsSameAs(disk) ? open : null;
 
         return new UsbDiskView(disk, disk.Name, details, ventoyText, ventoy.Note, ventoy.Installed, update, disk.HostsOverhaul, lines,
             CanPrepare: !disk.IsReadOnly, canDownload, canUpdate, $"Actualizar Ventoy a {target}", updateQuestion, prepareNote, form);

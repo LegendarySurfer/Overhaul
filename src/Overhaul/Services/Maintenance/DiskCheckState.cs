@@ -25,7 +25,7 @@ public sealed class DiskCheckItem(CheckableVolume volume) : INotifyPropertyChang
 
     public string Title => $"{Volume.Letter}:  {(Volume.Label.Length > 0 ? Volume.Label : Volume.IsSystem ? "Windows" : "Disco local")}";
 
-    public string Details => $"{Volume.FileSystem} · {UsbDisks.FormatSize(Volume.Size)}" + (Volume.IsSystem ? " · el de Windows" : "");
+    public string Details => $"{Volume.FileSystem} · {ByteSize.Capacity(Volume.Size)}" + (Volume.IsSystem ? " · el de Windows" : "");
 
     public DiskCheckStatus Status
     {
@@ -92,7 +92,7 @@ public sealed class DiskCheckItem(CheckableVolume volume) : INotifyPropertyChang
 
 /// <summary>
 /// Estado de Mantenimiento › Revisar discos: los discos, revisarlos (con el equipo en uso) y dejar marcados para reparar
-/// al reiniciar los que tengan errores. Lo último de cada disco se guarda en config\revisar-discos.json: así, después del
+/// al reiniciar los que tengan errores. Lo último de cada disco se guarda en datos\ajustes\revisar-discos.json: así, después del
 /// reinicio, se sabe que ya se revisó al arrancar (y lo que apuntó Windows va al registro).
 /// </summary>
 public sealed class DiskCheckState : INotifyPropertyChanged
@@ -383,7 +383,7 @@ public sealed class DiskCheckState : INotifyPropertyChanged
         else Application.Current.Dispatcher.Invoke(Apply);
     }
 
-    // ---- Lo último de cada disco, en config\revisar-discos.json (por la ruta del volumen, que no cambia con la letra) ----
+    // ---- Lo último de cada disco, en datos\ajustes\revisar-discos.json (por la ruta del volumen, que no cambia con la letra) ----
 
     private sealed record SavedVolume(char Letter, DiskCheckStatus Status, string Message, DateTime? CheckedAt, DateTime? ScheduledAt);
 

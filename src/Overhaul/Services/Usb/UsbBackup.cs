@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -35,26 +36,27 @@ public static class UsbBackup
 
     private const string FilesFolder = "archivos";
     private static readonly string[] SystemFolders = ["System Volume Information", "$RECYCLE.BIN"];
-    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
 
-    public static string Root { get; } =
-        Path.Combine(Path.GetPathRoot(Environment.SystemDirectory) is { Length: > 0 } root ? root : @"C:\", "Overhaul-respaldo-USB");
+    public static string Root { get; } = Path.Combine(AppPaths.SystemDrive, "Overhaul-respaldo-USB");
 
     /// <summary>La unidad del equipo donde se guarda («C:»).</summary>
     public static string PcDrive => Path.GetPathRoot(Root)!.TrimEnd('\\');
 
     /// <summary>
-    /// Mira qué hay en la unidad de datos del USB, sin las carpetas de sistema ni excludeFolder (la carpeta de Overhaul
-    /// cuando vuelve de la copia temporal: ya va aparte). Null si el USB no tiene unidad con letra.
+    /// Mira qué hay en la unidad de datos del USB, sin las carpetas de sistema ni lo que se pida (el exe y la carpeta datos
+    /// de Overhaul cuando vuelve de la copia temporal: ya van aparte). Null si el USB no tiene unidad con letra.
     /// </summary>
-    public static UsbBackupPlan? Measure(UsbDisk disk, string? excludeFolder)
+    /// <param name="excluded">Archivos o carpetas que no se guardan, relativos a la raíz del USB.</param>
+    public static UsbBackupPlan? Measure(UsbDisk disk, IReadOnlyList<string> excluded)
     {
         if (UsbPreparer.DataPartition(disk) is not { Letter: { } letter }) return null;
         var root = $"{letter}:\\";
-        var excluded = SystemFolders.Append(excludeFolder).OfType<string>()
-            .Select(folder => Path.Combine(root, folder).TrimEnd('\\') + "\\")
+        var skipped = SystemFolders.Concat(excluded)
+            .Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(root, path))))
+            .Where(path => path.Length > root.Length) // Nunca la raíz entera.
             .ToList();
-        bool Keep(string path) => !excluded.Any(prefix => (path + "\\").StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+        bool Keep(string path) => !skipped.Any(skip => path.Equals(skip, StringComparison.OrdinalIgnoreCase) ||
+                                                       path.StartsWith(skip + "\\", StringComparison.OrdinalIgnoreCase));
 
         var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 };
         var directory = new DirectoryInfo(root);
@@ -69,29 +71,31 @@ public static class UsbBackup
     }
 
     /// <summary>Guarda en este equipo lo que hay en el USB y devuelve la carpeta. Si falta algo por guardar, la borra y falla.</summary>
-    public static Task<string> SaveAsync(UsbDisk chosen, string? excludeFolder, TaskContext context) => Task.Run(() =>
+    /// <param name="excluded">Archivos o carpetas que no se guardan, relativos a la raíz del USB (ver Measure).</param>
+    public static Task<string> SaveAsync(UsbDisk chosen, IReadOnlyList<string> excluded, TaskContext context) => Task.Run(() =>
     {
         var disk = UsbPreparer.Recheck(chosen);
         context.Report($"Mirando qué hay en {disk.Name}…", null);
-        var plan = Measure(disk, excludeFolder)
+        var plan = Measure(disk, excluded)
                    ?? throw new InvalidOperationException($"{disk.Name} no tiene ninguna unidad con letra de la que guardar archivos.");
         if (!plan.FitsOnPc)
         {
-            throw new InvalidOperationException($"Los archivos de {disk.Name} ocupan {Amount(plan.Bytes)} y en {PcDrive} quedan " +
-                                                $"{Amount(plan.FreeOnPc)} libres: no caben dejando {Amount(Margin)} de margen. No se toca el USB.");
+            throw new InvalidOperationException($"Los archivos de {disk.Name} ocupan {ByteSize.Amount(plan.Bytes)} y en {PcDrive} quedan " +
+                                                $"{ByteSize.Amount(plan.FreeOnPc)} libres: no caben dejando {ByteSize.Amount(Margin)} de margen. No se toca el USB.");
         }
 
-        var folder = Path.Combine(Root, DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss", Spanish));
+        var now = DateTime.Now;
+        var folder = Path.Combine(Root, now.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(Path.Combine(folder, FilesFolder));
             File.WriteAllText(Path.Combine(folder, "LEEME.txt"),
-                $"Archivos de {disk.Name} ({UsbDisks.FormatSize(disk.Size)}, nº de serie {disk.SerialNumber}), guardados por Overhaul el " +
-                $"{DateTime.Now:dd/MM/yyyy} a las {DateTime.Now:HH:mm} antes de instalar Ventoy de cero.\r\n\r\n" +
+                $"Archivos de {disk.Name} ({ByteSize.Capacity(disk.Size)}, nº de serie {disk.SerialNumber}), guardados por Overhaul el " +
+                $"{now.ToString("dd/MM/yyyy", MachineInfo.Spanish)} a las {now.ToString("HH:mm", MachineInfo.Spanish)} antes de instalar Ventoy de cero.\r\n\r\n" +
                 "Overhaul los devuelve al USB él solo y después borra esta carpeta. Si sigue aquí es que algo no volvió: copia lo que " +
                 "falte desde la carpeta «archivos» al USB y después bórrala.\r\n");
 
-            Log.Info($"Guardando {Files(plan.FileCount)} ({Amount(plan.Bytes)}) de {disk.Name} en {folder}…");
+            Log.Info($"Guardando {Files(plan.FileCount)} ({ByteSize.Amount(plan.Bytes)}) de {disk.Name} en {folder}…");
             var failed = CopyAll(plan.Root, plan.Folders, plan.Files, Path.Combine(folder, FilesFolder), $"Guardando los archivos de {disk.Name}", context, 0, 100);
             if (failed.Count > 0)
             {
@@ -106,15 +110,15 @@ public static class UsbBackup
             throw;
         }
 
-        Log.Success($"Archivos de {disk.Name} guardados en {folder} ({Files(plan.FileCount)}, {Amount(plan.Bytes)}).");
+        Log.Success($"Archivos de {disk.Name} guardados en {folder} ({Files(plan.FileCount)}, {ByteSize.Amount(plan.Bytes)}).");
         return folder;
     });
 
     /// <summary>
-    /// Devuelve al USB (a root) lo guardado en folder. Si ha vuelto todo, borra la copia del equipo; si no, la deja y avisa.
-    /// Devuelve si ha vuelto todo.
+    /// Devuelve al USB (a root) lo guardado en folder. Si ha vuelto todo, borra la copia del equipo; si no, la deja y lo
+    /// anota en el registro (quien llama ve que la carpeta sigue ahí y avisa).
     /// </summary>
-    public static bool Restore(string folder, string root, string diskName, TaskContext context, double start, double share)
+    public static void Restore(string folder, string root, string diskName, TaskContext context, double start, double share)
     {
         var source = Path.Combine(folder, FilesFolder);
         var directory = new DirectoryInfo(source);
@@ -122,18 +126,17 @@ public static class UsbBackup
         var folders = directory.EnumerateDirectories("*", options).Select(d => Path.GetRelativePath(source, d.FullName)).ToList();
         var files = directory.EnumerateFiles("*", options).Select(f => (Path.GetRelativePath(source, f.FullName), f.Length)).ToList();
 
-        Log.Info($"Devolviendo {Files(files.Count)} ({Amount(files.Sum(f => f.Length))}) a {diskName}…");
+        Log.Info($"Devolviendo {Files(files.Count)} ({ByteSize.Amount(files.Sum(f => f.Length))}) a {diskName}…");
         var failed = CopyAll(source, folders, files, root, $"Devolviendo los archivos a {diskName}", context, start, share);
         if (failed.Count > 0)
         {
             Log.Warning($"No se han podido devolver {Files(failed.Count)} a {diskName} ({Some(failed)}): siguen guardados en {folder}.");
-            return false;
+            return;
         }
 
         DeleteFolder(folder);
         if (Directory.Exists(Root) && !Directory.EnumerateFileSystemEntries(Root).Any()) DeleteFolder(Root);
         Log.Success($"Archivos devueltos a {diskName} ({Files(files.Count)}); la copia del equipo se ha borrado.");
-        return true;
     }
 
     /// <summary>Al abrir Overhaul: si quedan archivos guardados de algún USB que no llegaron a volver, se avisa.</summary>
@@ -168,7 +171,7 @@ public static class UsbBackup
         {
             if (!force && clock.Elapsed - lastReport < TimeSpan.FromMilliseconds(250)) return;
             lastReport = clock.Elapsed;
-            context.Report($"{status}: {Amount(done)} de {Amount(total)}", start + share * (total > 0 ? (double)done / total : 1));
+            context.Report($"{status}: {ByteSize.Amount(done)} de {ByteSize.Amount(total)}", start + share * (total > 0 ? (double)done / total : 1));
         }
 
         Report(force: true);
@@ -193,28 +196,53 @@ public static class UsbBackup
         return failed;
     }
 
-    /// <summary>Copia un archivo por bloques (para ir dando el progreso de los grandes) y comprueba que ha llegado entero.</summary>
+    /// <summary>
+    /// Copia un archivo por bloques (para ir dando el progreso de los grandes) y comprueba que ha llegado entero. Si falla o
+    /// se cancela, no deja el archivo a medias.
+    /// </summary>
     private static void CopyFile(string from, string to, Action<long> progress, CancellationToken token)
     {
         var source = new FileInfo(from);
         if (File.Exists(to)) File.SetAttributes(to, FileAttributes.Normal); // por si es de solo lectura
-        using (var input = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan))
-        using (var output = new FileStream(to, FileMode.Create, FileAccess.Write, FileShare.None, 1, FileOptions.SequentialScan))
+        var created = false;
+        var buffer = ArrayPool<byte>.Shared.Rent(4 << 20);
+        try
         {
-            var buffer = new byte[4 << 20];
-            long copied = 0;
-            int read;
-            while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+            using (var input = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan))
+            using (var output = new FileStream(to, FileMode.Create, FileAccess.Write, FileShare.None, 1, FileOptions.SequentialScan))
             {
-                token.ThrowIfCancellationRequested();
-                output.Write(buffer, 0, read);
-                copied += read;
-                progress(copied);
+                created = true;
+                long copied = 0;
+                int read;
+                while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    token.ThrowIfCancellationRequested();
+                    output.Write(buffer, 0, read);
+                    copied += read;
+                    progress(copied);
+                }
             }
+
+            var written = new FileInfo(to).Length;
+            if (written != source.Length) throw new IOException($"ha quedado con {written} bytes en vez de {source.Length}");
+        }
+        catch when (created)
+        {
+            try
+            {
+                File.Delete(to);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Debug($"No se ha podido borrar {to}, copiado a medias: {ex.Message}");
+            }
+            throw;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
         }
 
-        var written = new FileInfo(to).Length;
-        if (written != source.Length) throw new IOException($"ha quedado con {written} bytes en vez de {source.Length}");
         File.SetLastWriteTimeUtc(to, source.LastWriteTimeUtc);
         var attributes = source.Attributes & (FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System | FileAttributes.Archive);
         File.SetAttributes(to, attributes == 0 ? FileAttributes.Normal : attributes);
@@ -239,11 +267,7 @@ public static class UsbBackup
     }
 
     /// <summary>«1 archivo», «3 archivos».</summary>
-    public static string Files(int count) => count == 1 ? "1 archivo" : $"{count.ToString("N0", Spanish)} archivos";
+    public static string Files(int count) => count == 1 ? "1 archivo" : $"{count.ToString("N0", MachineInfo.Spanish)} archivos";
 
     private static string Some(List<string> paths) => string.Join(", ", paths.Take(3)) + (paths.Count > 3 ? "…" : "");
-
-    /// <summary>Tamaño para el progreso: «3,2 GB» o «450 MB».</summary>
-    public static string Amount(long bytes) =>
-        bytes >= 1_000_000_000 ? (bytes / 1e9).ToString("0.0", Spanish) + " GB" : (bytes / 1e6).ToString("0", Spanish) + " MB";
 }

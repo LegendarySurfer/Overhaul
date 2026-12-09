@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -23,7 +22,15 @@ public sealed record UsbDisk(
     IReadOnlyList<UsbPartition> Partitions,
     VentoyStatus Ventoy,
     bool HostsOverhaul,
-    string DevicePath = ""); // Ruta de interfaz del disco (el Path de MSFT_Disk), para expulsarlo.
+    string DevicePath = "") // Ruta de interfaz del disco (el Path de MSFT_Disk), para expulsarlo.
+{
+    /// <summary>
+    /// Si es el mismo USB: número de disco, nombre, tamaño y número de serie. El número solo no basta: al quitar un USB y
+    /// poner otro, Windows puede darle el mismo. Las particiones y Ventoy sí pueden cambiar (al prepararlo).
+    /// </summary>
+    public bool IsSameAs(UsbDisk other) =>
+        Number == other.Number && Name == other.Name && Size == other.Size && SerialNumber == other.SerialNumber;
+}
 
 /// <summary>
 /// Discos USB conectados. Solo discos con bus USB: nunca aparecen discos internos ni el del sistema.
@@ -36,17 +43,23 @@ public static partial class UsbDisks
 
     public static List<UsbDisk> Detect()
     {
+        // Un Windows arrancado desde USB (Windows To Go) también es USB: nunca se ofrece.
+        var usbDisks = Wmi.Query("SELECT Number, FriendlyName, SerialNumber, Size, PartitionStyle, IsBoot, IsSystem, IsReadOnly, Path " +
+                                 "FROM MSFT_Disk WHERE BusType = 7", StorageScope)
+            .Where(d => d.Value("IsBoot") is not true && d.Value("IsSystem") is not true)
+            .ToList();
+        if (usbDisks.Count == 0) return []; // Lo normal al conectar otra cosa: no hace falta mirar particiones ni volúmenes.
+
         var overhaulLetter = OverhaulDriveLetter();
         var volumes = Wmi.Query("SELECT Path, FileSystemLabel, FileSystem, SizeRemaining FROM MSFT_Volume", StorageScope);
-        var partitions = Wmi.Query("SELECT DiskNumber, PartitionNumber, Offset, Size, DriveLetter, AccessPaths FROM MSFT_Partition", StorageScope);
+        var numbers = usbDisks.Select(d => (int)d.Number("Number")).ToHashSet();
+        var partitions = Wmi.Query("SELECT DiskNumber, PartitionNumber, Offset, Size, DriveLetter, AccessPaths FROM MSFT_Partition", StorageScope)
+            .Where(p => numbers.Contains((int)p.Number("DiskNumber")))
+            .ToList();
 
         var disks = new List<UsbDisk>();
-        foreach (var disk in Wmi.Query("SELECT Number, FriendlyName, SerialNumber, Size, PartitionStyle, IsBoot, IsSystem, IsReadOnly, Path " +
-                                       "FROM MSFT_Disk WHERE BusType = 7", StorageScope))
+        foreach (var disk in usbDisks)
         {
-            // Un Windows arrancado desde USB (Windows To Go) también es USB: nunca se ofrece.
-            if (disk.Value("IsBoot") is true || disk.Value("IsSystem") is true) continue;
-
             var number = (int)disk.Number("Number");
             var parts = partitions
                 .Where(p => (int)p.Number("DiskNumber") == number)
@@ -140,17 +153,6 @@ public static partial class UsbDisks
     {
         var root = Path.GetPathRoot(AppPaths.Root) ?? "";
         return root.Length >= 2 && root[1] == ':' && char.IsLetter(root[0]) ? char.ToUpperInvariant(root[0]) : null;
-    }
-
-    /// <summary>Tamaño como lo anuncian los fabricantes (GB decimales).</summary>
-    public static string FormatSize(long bytes)
-    {
-        var spanish = CultureInfo.GetCultureInfo("es-ES");
-        var gb = bytes / 1e9;
-        return gb >= 1000 ? (gb / 1000).ToString("0.#", spanish) + " TB"
-            : gb >= 10 ? gb.ToString("0", spanish) + " GB"
-            : gb >= 1 ? gb.ToString("0.#", spanish) + " GB"
-            : (bytes / 1e6).ToString("0", spanish) + " MB";
     }
 
     [GeneratedRegex("VENTOY_VERSION=\"([0-9]+(?:\\.[0-9]+)+)\"")]

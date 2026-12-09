@@ -11,27 +11,10 @@ namespace Overhaul.Services.Usb;
 /// </summary>
 public static class VentoyEfi
 {
-    private static int _running;
-
-    /// <summary>Busca los USB con Ventoy y quita la letra a su VTOYEFI. No hace nada si hay una tarea en curso.</summary>
-    public static async Task HideAsync()
-    {
-        if (TaskManager.Current.IsBusy || Interlocked.Exchange(ref _running, 1) == 1) return;
-        try
-        {
-            await Task.Run(() => Hide(UsbDisks.Detect()));
-        }
-        catch (Exception ex)
-        {
-            Log.Debug($"No se ha podido revisar la partición VTOYEFI de los USB: {ex.Message}");
-        }
-        finally
-        {
-            Volatile.Write(ref _running, 0);
-        }
-    }
-
-    /// <summary>Quita la letra a la VTOYEFI de los USB con Ventoy que la tengan. Devuelve a cuántas se la ha quitado.</summary>
+    /// <summary>
+    /// Quita la letra a la VTOYEFI de los USB con Ventoy que la tengan. Devuelve a cuántas se la ha quitado. Lo hace cada
+    /// búsqueda de USB (UsbState.RefreshDisksAsync), que la ventana lanza al abrirse y al conectar o quitar un USB.
+    /// </summary>
     public static int Hide(IEnumerable<UsbDisk> disks)
     {
         var hidden = 0;

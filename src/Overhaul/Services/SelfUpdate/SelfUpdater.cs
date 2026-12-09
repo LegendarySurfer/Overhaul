@@ -1,8 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.Net;
-using System.Net.Http;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -24,23 +22,21 @@ public sealed record AppRelease(string Version, string Notes, DateTime? Publishe
 /// Un exe en marcha no se puede sobrescribir, así que el cambio lo hace el nuevo: Overhaul descarga Overhaul.nuevo.exe junto
 /// a sí mismo, lo abre en modo instalador y se cierra. El instalador espera a que se cierre, aparta el exe viejo como
 /// Overhaul.anterior.exe, se copia en su lugar y abre la versión nueva, que borra los dos sobrantes. Si algo falla, vuelve a
-/// poner el viejo y lo abre avisando. Los ajustes, registros, informes y herramientas no se tocan.
+/// poner el viejo y lo abre avisando. La carpeta datos (ajustes, equipos y descargas) no se toca.
 /// </para>
 /// </summary>
 public static partial class SelfUpdater
 {
     public const string Repository = "LegendarySurfer/Overhaul";
     public const string ReleasesPage = $"https://github.com/{Repository}/releases";
-    private const string LatestApi = $"https://api.github.com/repos/{Repository}/releases/latest";
     private const string ExeAsset = "Overhaul.exe";
     private const string SignatureAsset = "Overhaul.exe.sig";
 
     // Los argumentos entre versiones: la versión vieja abre la nueva con InstallArgument y la nueva lo entiende. Las
-    // versiones ya publicadas los usan así: no cambiarlos.
+    // versiones ya publicadas los usan así: no cambiarlos (tampoco OverhaulProcess.WaitArgument).
     private const string InstallArgument = "--instalar-actualizacion";
     private const string UpdatedArgument = "--actualizado";
     private const string FailedArgument = "--actualizacion-fallida";
-    private const string WaitArgument = "--esperar"; // El de TemporaryCopy: la nueva espera a que se cierre el instalador.
 
     private const string NewSuffix = ".nuevo.exe";
     private const string PreviousSuffix = ".anterior.exe";
@@ -66,41 +62,27 @@ public static partial class SelfUpdater
     // ---- Buscar la última versión ----
 
     /// <summary>
-    /// La última versión publicada (null si todavía no hay ninguna). Pregunta a la API de GitHub; si GitHub la limita
-    /// (60 consultas por hora sin cuenta), lo mira en la página de la última versión, sin notas.
+    /// La última versión publicada (null si todavía no hay ninguna). Si GitHub limita su API, se mira la página de la última
+    /// versión, que no trae las notas.
     /// </summary>
     public static async Task<AppRelease?> LatestAsync(CancellationToken token)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(TimeSpan.FromSeconds(20));
-        using var request = new HttpRequestMessage(HttpMethod.Get, LatestUrl());
-        request.Headers.Accept.ParseAdd("application/vnd.github+json");
-        request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
-        using var response = await Web.Client.SendAsync(request, timeout.Token);
-        if (response.StatusCode == HttpStatusCode.NotFound) return null;
-        if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
-        {
-            Log.Debug($"GitHub limita las consultas a su API ({(int)response.StatusCode}): se mira la página de la última versión.");
-            return await LatestFromPageAsync(token);
-        }
-        response.EnsureSuccessStatusCode();
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(timeout.Token));
-        return Parse(json.RootElement);
+        if (await GitHubReleases.LatestAsync(Repository, token, TestOrigin()) is not { } release) return null;
+        var version = VersionOfTag(release.Tag) ?? throw new IOException($"La última versión de GitHub («{release.Tag}») no tiene un número de versión válido.");
+        return release.Json is { } json ? Parse(json, release.Tag, version) : await FromPageAsync(release, version, token);
     }
 
-    private static string LatestUrl()
+    private static string? TestOrigin()
     {
 #if DEBUG
         // Para probar el actualizador sin publicar nada: la dirección de un release.json servido en local.
         if (Environment.GetEnvironmentVariable("OVERHAUL_ACTUALIZACION_ORIGEN") is { Length: > 0 } origin) return origin;
 #endif
-        return LatestApi;
+        return null;
     }
 
-    private static AppRelease Parse(JsonElement release)
+    private static AppRelease Parse(JsonElement release, string tag, string version)
     {
-        var tag = release.GetProperty("tag_name").GetString() ?? "";
-        var version = VersionOfTag(tag) ?? throw new IOException($"La última versión de GitHub («{tag}») no tiene un número de versión válido.");
         Uri? exe = null, signature = null;
         long size = 0;
         foreach (var asset in release.GetProperty("assets").EnumerateArray())
@@ -126,20 +108,13 @@ public static partial class SelfUpdater
         return new AppRelease(version, notes.Trim(), published, page, exe, size, signature);
     }
 
-    /// <summary>Sin la API: github.com/…/releases/latest redirige a la página de la última versión, que dice su etiqueta.</summary>
-    private static async Task<AppRelease?> LatestFromPageAsync(CancellationToken token)
+    /// <summary>Sin la API solo se sabe la etiqueta: las descargas están en su dirección de siempre.</summary>
+    private static async Task<AppRelease> FromPageAsync(GitHubRelease release, string version, CancellationToken token)
     {
-        var location = await Web.GetRedirectAsync($"{ReleasesPage}/latest", token);
-        var tag = location?.AbsolutePath is { } path && path.Contains("/releases/tag/", StringComparison.Ordinal)
-            ? Uri.UnescapeDataString(path[(path.LastIndexOf('/') + 1)..])
-            : null;
-        if (tag is null) return null; // Redirige a la lista de versiones: no hay ninguna.
-        var version = VersionOfTag(tag) ?? throw new IOException($"La última versión de GitHub («{tag}») no tiene un número de versión válido.");
-        var download = $"{ReleasesPage}/download/{Uri.EscapeDataString(tag)}/";
-        var exe = new Uri(download + ExeAsset);
+        var exe = new Uri(release.DownloadUrl(ExeAsset));
         var size = await Web.GetSizeAsync(exe.AbsoluteUri, token)
                    ?? throw new IOException($"La versión {version} de GitHub no trae {ExeAsset}.");
-        return new AppRelease(version, "", null, location!, exe, size, new Uri(download + SignatureAsset));
+        return new AppRelease(version, "", null, release.Page!, exe, size, new Uri(release.DownloadUrl(SignatureAsset)));
     }
 
     private static bool IsGitHub(Uri url)
@@ -177,9 +152,7 @@ public static partial class SelfUpdater
         {
             return "Este Overhaul es la copia temporal que prepara su USB: actualiza el del USB cuando vuelva a él.";
         }
-#pragma warning disable IL3000 // En la versión publicada (un único exe) Location está vacío: es justo lo que se mira.
-        if (!string.IsNullOrEmpty(typeof(SelfUpdater).Assembly.Location))
-#pragma warning restore IL3000
+        if (!AppPaths.IsSingleFile)
         {
             return "Solo se actualiza el Overhaul publicado (un único Overhaul.exe), no el que se ejecuta desde Visual Studio.";
         }
@@ -210,7 +183,7 @@ public static partial class SelfUpdater
             var needed = 2 * release.ExeSize + SpareSpace;
             if (new DriveInfo(folder).AvailableFreeSpace is var free && free < needed)
             {
-                throw new IOException($"No hay sitio en {Path.GetPathRoot(folder)}: hacen falta {Format(needed)} libres y hay {Format(free)}.");
+                throw new IOException($"No hay sitio en {Path.GetPathRoot(folder)}: hacen falta {ByteSize.Amount(needed)} libres y hay {ByteSize.Amount(free)}.");
             }
 
             context.Report($"Descargando la firma de la versión {release.Version}…");
@@ -221,7 +194,7 @@ public static partial class SelfUpdater
             await Web.DownloadAsync(release.ExeUrl.AbsoluteUri, partial, (done, total) =>
             {
                 var size = total ?? release.ExeSize;
-                context.Report($"Descargando Overhaul {release.Version}… {Format(done)}{(size > 0 ? $" de {Format(size)}" : "")}",
+                context.Report($"Descargando Overhaul {release.Version}… {ByteSize.Amount(done)}{(size > 0 ? $" de {ByteSize.Amount(size)}" : "")}",
                     size > 0 ? 95.0 * done / size : null);
             }, token);
 
@@ -260,7 +233,7 @@ public static partial class SelfUpdater
         var length = new FileInfo(path).Length;
         if (release.ExeSize > 0 && length != release.ExeSize)
         {
-            throw new IOException($"La descarga no está completa ({Format(length)} de {Format(release.ExeSize)}).");
+            throw new IOException($"La descarga no está completa ({ByteSize.Amount(length)} de {ByteSize.Amount(release.ExeSize)}).");
         }
         using (var ecdsa = ECDsa.Create())
         using (var stream = File.OpenRead(path))
@@ -312,25 +285,15 @@ public static partial class SelfUpdater
     /// </summary>
     public static bool Install(string downloaded)
     {
-        try
+        if (OverhaulProcess.TryStart(downloaded, [InstallArgument, Environment.ProcessId.ToString(), Path.GetFileName(ExePath), AppInfo.Version], out var error))
         {
-            // Este Overhaul ya es administrador: el instalador y la versión nueva también lo serán, sin otro aviso de Windows.
-            var start = new ProcessStartInfo(downloaded) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(downloaded)! };
-            foreach (var argument in new[] { InstallArgument, Environment.ProcessId.ToString(), Path.GetFileName(ExePath), AppInfo.Version })
-            {
-                start.ArgumentList.Add(argument);
-            }
-            Process.Start(start)?.Dispose();
             Log.Info("Overhaul se cierra para instalar la versión nueva y se vuelve a abrir solo.");
             return true;
         }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException)
-        {
-            Log.Error("No se ha podido abrir la versión nueva para instalarla", ex);
-            Delete(downloaded);
-            lock (Sync) _updating = false;
-            return false;
-        }
+        Log.Error("No se ha podido abrir la versión nueva para instalarla", error);
+        Delete(downloaded);
+        lock (Sync) _updating = false;
+        return false;
     }
 
     // ---- Modo instalador (lo ejecuta la versión nueva, desde Overhaul.nuevo.exe) ----
@@ -476,20 +439,9 @@ public static partial class SelfUpdater
         }
     }
 
-    private static bool StartAfterInstall(string exe, string argument, string value)
-    {
-        try
-        {
-            var start = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! };
-            foreach (var item in new[] { WaitArgument, Environment.ProcessId.ToString(), argument, value }) start.ArgumentList.Add(item);
-            Process.Start(start)?.Dispose();
-            return true;
-        }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException)
-        {
-            return false;
-        }
-    }
+    /// <summary>Abre el Overhaul ya cambiado, que espera a que se cierre este instalador.</summary>
+    private static bool StartAfterInstall(string exe, string argument, string value) =>
+        OverhaulProcess.TryStart(exe, [OverhaulProcess.WaitArgument, Environment.ProcessId.ToString(), argument, value], out _);
 
     // ---- Después de actualizar (lo ejecuta la versión nueva, ya desde Overhaul.exe) ----
 
@@ -539,8 +491,6 @@ public static partial class SelfUpdater
         try { File.Delete(path); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Debug($"No se ha podido borrar {path}: {ex.Message}"); }
     }
-
-    private static string Format(long bytes) => bytes >= 1_000_000_000 ? $"{bytes / 1e9:0.0} GB" : $"{bytes / 1e6:0} MB";
 
     [GeneratedRegex(@"^v?(\d+(?:\.\d+){1,3})$", RegexOptions.IgnoreCase)]
     private static partial Regex TagVersion();

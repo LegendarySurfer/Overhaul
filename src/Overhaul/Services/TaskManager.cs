@@ -24,7 +24,7 @@ public sealed class TaskContext(CancellationToken token, IProgress<TaskProgress>
 /// </summary>
 public sealed class TaskManager : INotifyPropertyChanged
 {
-    public const string IdleText = "Sin tareas en curso";
+    private const string IdleText = "Sin tareas en curso";
 
     public static TaskManager Current { get; } = new();
 

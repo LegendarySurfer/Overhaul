@@ -16,7 +16,7 @@ public sealed record LogEntry(DateTime Time, LogLevel Level, string Message)
 }
 
 /// <summary>
-/// Registro de la sesión: se muestra en el panel de la ventana y se guarda en logs\&lt;ID del equipo&gt;_&lt;fecha&gt;.log.
+/// Registro de la sesión: se muestra en el panel de la ventana y se guarda en datos\equipos\&lt;ID del equipo&gt;\registros\&lt;ID del equipo&gt;_&lt;fecha&gt;.log.
 /// Se puede usar desde cualquier hilo. Los mensajes de depuración (y el detalle de las excepciones) solo van al archivo.
 /// </summary>
 public static class Log

@@ -105,7 +105,7 @@ public static partial class KindleModels
         return null;
     }
 
-    // ---- El modelo elegido a mano, recordado por Kindle (en config\kindles.json, con el número de serie cifrado) ----
+    // ---- El modelo elegido a mano, recordado por Kindle (en datos\ajustes\kindles.json, con el número de serie cifrado) ----
 
     private static string ChoicesPath => Path.Combine(AppPaths.Config, "kindles.json");
 
