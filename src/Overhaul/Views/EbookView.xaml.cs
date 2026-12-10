@@ -172,4 +172,12 @@ public partial class EbookView : UserControl
             "Borrar libro", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (answer == MessageBoxResult.Yes) await State.DeleteAsync(book);
     }
+
+    // Con el teclado: Supr en un libro (o en su botón de borrar) hace lo mismo que el botón, con la misma pregunta.
+    private void Book_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Delete || !Services.TaskManager.Current.IsIdle) return;
+        e.Handled = true;
+        Delete_Click(sender, e);
+    }
 }

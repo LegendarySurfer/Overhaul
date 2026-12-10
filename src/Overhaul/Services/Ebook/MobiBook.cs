@@ -353,7 +353,10 @@ public static class MobiPatcher
         var header = MobiHeader.Parse(records[0]);
         if (header is null || header.Encryption != 0) return null;
 
-        var asin = header.Text(113) is { Length: > 0 } existing ? existing : header.Text(504) is { Length: > 0 } other ? other : Guid.NewGuid().ToString();
+        // Sin ASIN, uno sacado del propio archivo: si se vuelve a enviar, es el mismo libro (y la misma miniatura, sin dejar otra suelta).
+        var asin = header.Text(113) is { Length: > 0 } existing ? existing
+            : header.Text(504) is { Length: > 0 } other ? other
+            : new Guid(System.Security.Cryptography.SHA256.HashData(file).AsSpan(0, 16)).ToString();
         var cdeType = header.Text(501) is { Length: 4 } type ? type : "EBOK";
 
         var changes = new Dictionary<int, byte[]>

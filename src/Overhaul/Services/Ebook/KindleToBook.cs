@@ -233,7 +233,8 @@ public static partial class KindleToBook
         var keyStart = (int)KindleIndex.Get(record, 20);
         if (dataStart <= 0 || dataStart > record.Length) return null;
         var data = record[dataStart..];
-        if ((flags & 2) != 0 && keyLength > 0 && keyStart + keyLength <= record.Length)
+        // Con valores dañados no se sale del registro: la clave, dentro de él; el tamaño, como mucho el de una fuente grande.
+        if ((flags & 2) != 0 && keyLength > 0 && keyStart >= 0 && keyStart <= record.Length - keyLength)
         {
             var key = record.AsSpan(keyStart, keyLength);
             for (var i = 0; i < Math.Min(1040, data.Length); i++) data[i] ^= key[i % keyLength];
@@ -243,7 +244,7 @@ public static partial class KindleToBook
             try
             {
                 using var input = new ZLibStream(new MemoryStream(data), CompressionMode.Decompress);
-                using var output = new MemoryStream(size);
+                using var output = new MemoryStream(size is > 0 and <= 50_000_000 ? size : 0);
                 input.CopyTo(output);
                 data = output.ToArray();
             }

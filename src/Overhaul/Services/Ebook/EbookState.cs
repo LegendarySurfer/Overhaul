@@ -578,33 +578,33 @@ public sealed class EbookState : INotifyPropertyChanged
     private CancellationTokenSource? _spaceAnalysis;
     private const int VisibleSpaceItems = 40;
 
-    /// <summary>Las partes de la barra de espacio: libros, diccionarios y audiolibros, sistema, otros y libre.</summary>
-    public IReadOnlyList<SpaceSegment> SpaceSegments
+    /// <summary>Las partes de la barra de espacio: libros, diccionarios y audiolibros, sistema, otros y libre (sin las que no ocupan nada).</summary>
+    public IReadOnlyList<SpaceSegment> SpaceSegments =>
+        [.. AllSpaceSegments().Where(s => s.Size > 0 || s.Kind == SpaceSegmentKind.Free)];
+
+    private IReadOnlyList<SpaceSegment> AllSpaceSegments()
     {
-        get
+        if (Reader is not { Capacity: > 0 } reader) return [];
+        var used = Math.Max(0, reader.Capacity - reader.Free);
+        if (_spaceReport is { } report)
         {
-            if (Reader is not { Capacity: > 0 } reader) return [];
-            var used = Math.Max(0, reader.Capacity - reader.Free);
-            if (_spaceReport is { } report)
-            {
-                var other = Math.Max(0, used - report.Books - report.Extras - report.System);
-                return
-                [
-                    new(SpaceSegmentKind.Books, "Libros", report.Books),
-                    new(SpaceSegmentKind.Extras, "Diccionarios y audiolibros", report.Extras),
-                    new(SpaceSegmentKind.System, $"Sistema del {ReaderTitle}", report.System),
-                    new(SpaceSegmentKind.Other, "Otros", other),
-                    new(SpaceSegmentKind.Free, "Libre", reader.Free),
-                ];
-            }
-            var books = Math.Min(used, _books.Sum(b => b.File.Size));
+            var other = Math.Max(0, used - report.Books - report.Extras - report.System);
             return
             [
-                new(SpaceSegmentKind.Books, "Libros", books),
-                new(SpaceSegmentKind.Other, "Sistema y otros", used - books),
+                new(SpaceSegmentKind.Books, "Libros", report.Books),
+                new(SpaceSegmentKind.Extras, "Diccionarios y audiolibros", report.Extras),
+                new(SpaceSegmentKind.System, $"Sistema del {ReaderTitle}", report.System),
+                new(SpaceSegmentKind.Other, "Otros", other),
                 new(SpaceSegmentKind.Free, "Libre", reader.Free),
             ];
         }
+        var books = Math.Min(used, _books.Sum(b => b.File.Size));
+        return
+        [
+            new(SpaceSegmentKind.Books, "Libros", books),
+            new(SpaceSegmentKind.Other, "Sistema y otros", used - books),
+            new(SpaceSegmentKind.Free, "Libre", reader.Free),
+        ];
     }
 
     public bool HasSpaceBar => Reader is { Capacity: > 0 };

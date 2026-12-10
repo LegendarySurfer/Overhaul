@@ -21,7 +21,11 @@ public static partial class TextDecoding
         if (declared.Success)
         {
             var name = declared.Groups[1].Value.Trim().ToLowerInvariant();
-            if (name is not ("utf-8" or "utf8"))
+            // Si la declaración se ha podido leer como ASCII, el archivo no es UTF-16 ni UTF-32 (sin BOM): esa declaración está mal.
+            // «ASCII» suele querer decir «no lo sé»: se adivina como si no dijera nada. Latin-1, como los navegadores: Windows-1252.
+            if (name is "iso-8859-1" or "latin1" or "l1" or "iso8859-1" or "cp1252" or "windows-1252") return Encoding.GetEncoding(1252).GetString(data);
+            if (!name.StartsWith("utf-16", StringComparison.Ordinal) && !name.StartsWith("utf-32", StringComparison.Ordinal) &&
+                name is not ("utf-8" or "utf8" or "unicode" or "ucs-2" or "us-ascii" or "ascii"))
             {
                 try { return Encoding.GetEncoding(name).GetString(data); }
                 catch (ArgumentException) { }

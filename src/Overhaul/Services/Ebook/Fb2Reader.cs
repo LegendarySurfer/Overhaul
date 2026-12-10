@@ -326,6 +326,25 @@ public static class Fb2Reader
 
         private void Note(XElement section, HtmlElement into)
         {
+            // Notas agrupadas por capítulo («<section><title>Capítulo 1</title><section id="n1">…»): el título del grupo y,
+            // debajo, cada nota.
+            if (Children(section, "section").Any())
+            {
+                if (section.Attribute("id")?.Value is { } groupId)
+                {
+                    var anchor = new HtmlElement("div");
+                    anchor.Set("id", groupId);
+                    into.Append(anchor);
+                }
+                if (Clean(Child(section, "title")?.Value) is { Length: > 0 } group) into.Append(BookBuilder.Element("h2", group));
+                foreach (var element in section.Elements().Where(e => e.Name.LocalName != "title"))
+                {
+                    if (element.Name.LocalName == "section") Note(element, into);
+                    else Block(element, into, 3);
+                }
+                return;
+            }
+
             var id = section.Attribute("id")?.Value;
             var container = BookBuilder.Element("div", null, "nota");
             if (id is not null) container.Set("id", id);

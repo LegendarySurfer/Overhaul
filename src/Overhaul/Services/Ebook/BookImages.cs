@@ -8,6 +8,13 @@ namespace Overhaul.Services.Ebook;
 /// <summary>Las imágenes de los libros: qué son, y cómo dejarlas listas para el lector (formato, tamaño, portada y miniaturas).</summary>
 public static class BookImages
 {
+    /// <summary>
+    /// Los errores de una imagen que no se puede leer (dañada, sin códec en Windows, con medidas imposibles…),
+    /// para tratarla como imagen que falta y no como fallo del programa.
+    /// </summary>
+    public static bool IsUnreadable(Exception ex) => ex is NotSupportedException or FileFormatException or InvalidOperationException or ArgumentException
+        or IOException or OverflowException or System.Runtime.InteropServices.COMException;
+
     // Lo que admite un Kindle sin problemas: más grande se reduce (la pantalla más grande, la del Scribe, es de 1860×2480).
     private const int MaxSide = 2560;
     private const int MaxBytes = 2_500_000;
@@ -64,7 +71,7 @@ public static class BookImages
             }
             return (EncodeJpeg(source, 85), "image/jpeg");
         }
-        catch (Exception ex) when (ex is NotSupportedException or FileFormatException or InvalidOperationException or ArgumentException or IOException)
+        catch (Exception ex) when (IsUnreadable(ex))
         {
             // Sin códec para esa imagen (por ejemplo WebP sin la extensión de Windows): si ya es de un tipo que el Kindle lee, tal cual.
             return type is "image/jpeg" or "image/png" or "image/gif" ? (data, type) : null;
@@ -99,7 +106,7 @@ public static class BookImages
             var frame = Decode(data);
             return (frame.PixelWidth, frame.PixelHeight);
         }
-        catch (Exception ex) when (ex is NotSupportedException or FileFormatException or InvalidOperationException or ArgumentException or IOException)
+        catch (Exception ex) when (IsUnreadable(ex))
         {
             return null;
         }
@@ -121,7 +128,7 @@ public static class BookImages
             image.Freeze();
             return image;
         }
-        catch (Exception ex) when (ex is NotSupportedException or FileFormatException or InvalidOperationException or ArgumentException or IOException)
+        catch (Exception ex) when (IsUnreadable(ex))
         {
             return null;
         }

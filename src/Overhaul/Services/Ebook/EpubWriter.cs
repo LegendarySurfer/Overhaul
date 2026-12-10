@@ -19,6 +19,9 @@ public static partial class EpubWriter
     public static byte[] Write(BookContent book, bool kepub = false, CancellationToken token = default)
     {
         var opfPath = book.Resources.ContainsKey("content.opf") ? "overhaul-content.opf" : "content.opf";
+        // La imagen de portada con las mayúsculas de su archivo, y comparada sin distinguirlas (como el resto del libro).
+        var coverImage = book.CoverImage is { } cover ? book.Get(cover)?.Path ?? cover : null;
+        bool IsCover(string path) => string.Equals(path, coverImage, StringComparison.OrdinalIgnoreCase);
         var identifier = book.Metadata.Identifier.Length > 0 ? book.Metadata.Identifier : $"urn:uuid:{Guid.NewGuid()}";
         var language = book.Metadata.Language.Length > 0 ? book.Metadata.Language : "es";
 
@@ -44,10 +47,10 @@ public static partial class EpubWriter
         // Página de portada, si el libro trae imagen pero no página
         var spine = book.Spine.Where(documents.ContainsKey).ToList();
         var coverPage = book.CoverPage is not null && documents.ContainsKey(book.CoverPage) ? book.CoverPage : null;
-        if (coverPage is null && book.CoverImage is not null && book.Get(book.CoverImage) is { IsImage: true } coverImage)
+        if (coverPage is null && coverImage is not null && book.Get(coverImage) is { IsImage: true } coverResource)
         {
-            var size = BookImages.Size(coverImage.Data) ?? (1200, 1800);
-            documents[CoverPagePath] = Encoding.UTF8.GetBytes(CoverPageXhtml(book.CoverImage, size.Width, size.Height, language));
+            var size = BookImages.Size(coverResource.Data) ?? (1200, 1800);
+            documents[CoverPagePath] = Encoding.UTF8.GetBytes(CoverPageXhtml(coverImage, size.Width, size.Height, language));
             svgDocuments.Add(CoverPagePath);
             spine.Insert(0, CoverPagePath);
             coverPage = CoverPagePath;
@@ -78,7 +81,7 @@ public static partial class EpubWriter
             var manifest = new StringBuilder();
             void Item(string path, string mediaType, string? properties = null)
             {
-                var id = path == book.CoverImage ? "portada-imagen" : path == NavPath ? "nav" : path == NcxPath ? "ncx" : $"r{ids.Count + 1}";
+                var id = IsCover(path) ? "portada-imagen" : path == NavPath ? "nav" : path == NcxPath ? "ncx" : $"r{ids.Count + 1}";
                 ids[path] = id;
                 manifest.Append($"""    <item id="{id}" href="{Attr(Href(path))}" media-type="{Attr(mediaType)}"{(properties is null ? "" : $" properties=\"{properties}\"")}/>""").Append('\n');
             }
@@ -95,7 +98,7 @@ public static partial class EpubWriter
                 if (documents.ContainsKey(resource.Path) || resource.IsHtml || resource.MediaType is "application/x-dtbncx+xml" or "application/oebps-package+xml") continue;
                 if (book.Spine.Contains(resource.Path)) continue;
                 Add(zip, resource.Path, resource.Data);
-                Item(resource.Path, resource.MediaType, resource.Path == book.CoverImage ? "cover-image" : null);
+                Item(resource.Path, resource.MediaType, IsCover(resource.Path) ? "cover-image" : null);
             }
             Add(zip, NcxPath, Encoding.UTF8.GetBytes(NcxXml(toc, identifier, book.Metadata.Title)));
             Item(NcxPath, "application/x-dtbncx+xml");
@@ -125,8 +128,9 @@ public static partial class EpubWriter
             foreach (var subject in book.Metadata.Subjects.Where(s => s.Length > 0)) opf.Append($"    <dc:subject>{Text(subject)}</dc:subject>\n");
             if (book.Metadata.Date.Length > 0) opf.Append($"    <dc:date>{Text(book.Metadata.Date)}</dc:date>\n");
             if (book.Metadata.Isbn.Length > 0) opf.Append($"    <dc:identifier id=\"isbn\">urn:isbn:{Text(book.Metadata.Isbn)}</dc:identifier>\n");
-            opf.Append($"    <meta property=\"dcterms:modified\">{DateTime.UtcNow:yyyy-MM-ddTHH:mm:ssZ}</meta>\n");
-            if (book.CoverImage is not null && ids.ContainsKey(book.CoverImage)) opf.Append("    <meta name=\"cover\" content=\"portada-imagen\"/>\n");
+            // Con el calendario gregoriano siempre (con el tailandés o el árabe de Windows saldría otro año).
+            opf.Append($"    <meta property=\"dcterms:modified\">{DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture)}</meta>\n");
+            if (coverImage is not null && ids.ContainsKey(coverImage)) opf.Append("    <meta name=\"cover\" content=\"portada-imagen\"/>\n");
             opf.Append("    <meta name=\"generator\" content=\"Overhaul\"/>\n  </metadata>\n  <manifest>\n").Append(manifest).Append("  </manifest>\n");
             opf.Append($"  <spine toc=\"ncx\"{(book.RightToLeft ? " page-progression-direction=\"rtl\"" : "")}>\n");
             foreach (var path in spine) opf.Append($"    <itemref idref=\"{ids[path]}\"/>\n");

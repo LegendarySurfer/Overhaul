@@ -158,7 +158,7 @@ internal sealed class Kf8Build(BookContent book, CancellationToken token)
                 _resources.Add(BookImages.Thumbnail(jpeg, 240));
                 thumbIndex = _resources.Count - 1;
             }
-            catch (Exception ex) when (ex is NotSupportedException or FileFormatException or InvalidOperationException or ArgumentException)
+            catch (Exception ex) when (BookImages.IsUnreadable(ex))
             {
                 Log.Debug($"La portada de «{book.Metadata.Title}» no se puede leer: {ex.Message}");
             }
@@ -988,11 +988,12 @@ public static class FontFiles
         if (tag.SequenceEqual((ReadOnlySpan<byte>)[0, 1, 0, 0]) || tag.SequenceEqual("OTTO"u8) || tag.SequenceEqual("true"u8)) return data;
         if (!tag.SequenceEqual("wOFF"u8)) return null; // WOFF2 necesitaría Brotli y deshacer sus transformaciones
         try { return FromWoff(data); }
-        catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IndexOutOfRangeException) { return null; }
+        catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IndexOutOfRangeException or EndOfStreamException or OverflowException) { return null; }
     }
 
     private static byte[] FromWoff(byte[] woff)
     {
+        if (woff.Length < 44) throw new InvalidDataException("WOFF incompleta.");
         var flavor = KindleIndex.Get(woff, 4);
         var count = (woff[12] << 8) | woff[13];
         var tables = new List<(uint Tag, uint Checksum, byte[] Data)>();
@@ -1004,6 +1005,8 @@ public static class FontFiles
             var compressedLength = (int)KindleIndex.Get(woff, p + 8);
             var length = (int)KindleIndex.Get(woff, p + 12);
             var checksum = KindleIndex.Get(woff, p + 16);
+            // Una tabla no puede ser más grande que una fuente entera razonable (y un tamaño negativo es un archivo dañado).
+            if (length is < 0 or > 50_000_000) throw new InvalidDataException("Tabla de WOFF dañada.");
             byte[] table;
             if (compressedLength < length)
             {

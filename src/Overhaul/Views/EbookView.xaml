@@ -51,16 +51,16 @@
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
                         <ComboBox Width="200" Margin="0,0,8,0" ItemsSource="{Binding Readers}" SelectedItem="{Binding Reader}"
-                                  DisplayMemberPath="DisplayName" ToolTip="Hay varios lectores conectados: elige con cuál trabajar"
+                                  DisplayMemberPath="DisplayName" AutomationProperties.Name="Lector" ToolTip="Hay varios lectores conectados: elige con cuál trabajar"
                                   Visibility="{Binding HasSeveralReaders, Converter={StaticResource BoolToVisibility}}" />
-                        <Button Click="Refresh_Click" Margin="0,0,8,0" ToolTip="Vuelve a buscar los lectores y a leer su biblioteca"
+                        <Button Click="Refresh_Click" Margin="0,0,8,0" AutomationProperties.Name="Actualizar" ToolTip="Vuelve a buscar los lectores y a leer su biblioteca"
                                 IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource IconText}" Text="&#xE72C;" FontSize="14" />
                                 <TextBlock Text="Actualizar" Margin="8,0,0,0" />
                             </StackPanel>
                         </Button>
-                        <Button Click="Eject_Click" ToolTip="Expulsa el lector con seguridad, como «Quitar hardware de forma segura» de Windows"
+                        <Button Click="Eject_Click" AutomationProperties.Name="Expulsar" ToolTip="Expulsa el lector con seguridad, como «Quitar hardware de forma segura» de Windows"
                                 Visibility="{Binding CanEject, Converter={StaticResource BoolToVisibility}}"
                                 IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
                             <StackPanel Orientation="Horizontal">
@@ -269,7 +269,7 @@
                             <TextBlock Text="{Binding FirmwareDetail}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" TextWrapping="Wrap" />
                             <ComboBox ItemsSource="{x:Static ebook:EbookState.KindleModelOptions}" SelectedItem="{Binding PickedModel}"
                                       HorizontalAlignment="Left" MinWidth="360" Margin="0,10,0,0" MaxDropDownHeight="420"
-                                      DropDownClosed="ModelPicker_DropDownClosed"
+                                      DropDownClosed="ModelPicker_DropDownClosed" AutomationProperties.Name="Modelo del Kindle"
                                       IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}"
                                       ToolTip="El modelo de tu Kindle (sale en Configuración → Opciones del dispositivo → Información del dispositivo)"
                                       Visibility="{Binding ShowModelPicker, Converter={StaticResource BoolToVisibility}}" />
@@ -285,7 +285,8 @@
         <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding IsSpaceOpen, Converter={StaticResource BoolToVisibility}}">
             <StackPanel>
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Padding="8,6" Click="CloseSpace_Click" ToolTip="Cerrar">
+                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Padding="8,6" Click="CloseSpace_Click" ToolTip="Cerrar"
+                            AutomationProperties.Name="Cerrar">
                         <TextBlock Style="{StaticResource IconText}" Text="&#xE711;" FontSize="12" />
                     </Button>
                     <StackPanel Margin="0,0,16,0">
@@ -320,7 +321,7 @@
                                         <ColumnDefinition Width="80" />
                                     </Grid.ColumnDefinitions>
                                     <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" MinWidth="0" Padding="0" Margin="0,0,8,0"
-                                              ToolTip="Marcar para borrar" />
+                                              ToolTip="Marcar para borrar" AutomationProperties.Name="{Binding Title, StringFormat='Marcar para borrar: {0}'}" />
                                     <TextBlock Grid.Column="1" Style="{StaticResource IconText}" Text="{Binding Glyph}" FontSize="16" Margin="0,0,12,0"
                                                VerticalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                                     <StackPanel Grid.Column="2" VerticalAlignment="Center">
@@ -395,7 +396,7 @@
                                    Style="{StaticResource BodyStrongTextBlockStyle}" />
                         <TextBlock HorizontalAlignment="Center" Margin="0,2,0,0" Style="{StaticResource SecondaryText}" TextAlignment="Center"
                                    Text="EPUB, Word (DOCX), PDF, AZW3, MOBI, FB2, TXT o HTML" />
-                        <Button HorizontalAlignment="Center" Margin="0,12,0,0" Click="Choose_Click">
+                        <Button HorizontalAlignment="Center" Margin="0,12,0,0" Click="Choose_Click" AutomationProperties.Name="Elegir archivos">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource IconText}" Text="&#xE8E5;" FontSize="14" />
                                 <TextBlock Text="Elegir archivos…" Margin="8,0,0,0" />
@@ -427,7 +428,8 @@
                                     </Grid>
                                     <!-- Quitar de la lista -->
                                     <Button DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0" Padding="8,6" Click="RemovePending_Click"
-                                            ToolTip="Quitar de la lista" IsEnabled="{Binding CanRemove}">
+                                            ToolTip="Quitar de la lista" IsEnabled="{Binding CanRemove}"
+                                            AutomationProperties.Name="{Binding Title, StringFormat='Quitar de la lista: {0}'}">
                                         <TextBlock Style="{StaticResource IconText}" Text="&#xE711;" FontSize="12" />
                                     </Button>
                                     <StackPanel>
@@ -441,12 +443,12 @@
                                             <StackPanel>
                                                 <TextBlock Text="Título" Style="{StaticResource SecondaryText}" FontSize="12" />
                                                 <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,0"
-                                                         IsEnabled="{Binding CanEdit}" />
+                                                         IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Título" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="2">
                                                 <TextBlock Text="Autor" Style="{StaticResource SecondaryText}" FontSize="12" />
                                                 <TextBox Text="{Binding Author, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,0"
-                                                         IsEnabled="{Binding CanEdit}" />
+                                                         IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Autor" />
                                             </StackPanel>
                                         </Grid>
                                         <!-- Formato -->
@@ -457,7 +459,8 @@
                                             <ComboBox DockPanel.Dock="Right" MinWidth="240" HorizontalAlignment="Right"
                                                       ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}"
                                                       Visibility="{Binding HasChoices, Converter={StaticResource BoolToVisibility}}"
-                                                      IsEnabled="{Binding CanEdit}" ToolTip="Formato en el que se pasa al lector" />
+                                                      IsEnabled="{Binding CanEdit}" ToolTip="Formato en el que se pasa al lector"
+                                                      AutomationProperties.Name="Formato" />
                                             <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
                                                        Text="{Binding Selected.DisplayName}" FontWeight="SemiBold">
                                                 <TextBlock.Style>
@@ -523,7 +526,8 @@
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                         <Grid Width="240">
-                            <TextBox x:Name="SearchBox" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" ToolTip="Buscar por título o autor" />
+                            <TextBox x:Name="SearchBox" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" ToolTip="Buscar por título o autor"
+                                     AutomationProperties.Name="Buscar por título o autor" />
                             <TextBlock Text="Buscar por título o autor" IsHitTestVisible="False" Margin="12,0,0,0" VerticalAlignment="Center"
                                        Foreground="{DynamicResource TextFillColorTertiaryBrush}">
                                 <TextBlock.Style>
@@ -539,7 +543,7 @@
                             </TextBlock>
                         </Grid>
                         <ComboBox Width="200" Margin="8,0,0,0" ItemsSource="{x:Static ebook:EbookState.SortOptions}"
-                                  SelectedIndex="{Binding SortIndex}" ToolTip="Orden" />
+                                  SelectedIndex="{Binding SortIndex}" ToolTip="Orden" AutomationProperties.Name="Orden" />
                     </StackPanel>
                     <StackPanel Margin="0,0,16,0">
                         <TextBlock Text="{Binding LibraryTitle}" Style="{StaticResource SubtitleTextBlockStyle}" />
@@ -584,9 +588,11 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type ebook:ReaderBook}">
-                            <Border x:Name="Item" Width="136" Margin="0,0,12,16" Padding="8" CornerRadius="6" Background="Transparent"
-                                    ToolTip="{Binding File.Path}">
-                                <Border.ContextMenu>
+                            <!-- Con Tab se pasa de libro en libro (y a su botón de borrar); Supr lo borra, con la misma pregunta -->
+                            <views:BookCard x:Name="Item" Width="136" Margin="0,0,12,16" Padding="8" CornerRadius="6" Background="Transparent"
+                                            ToolTip="{Binding File.Path}" Focusable="True" KeyDown="Book_KeyDown"
+                                            AutomationProperties.Name="{Binding Title}">
+                                <views:BookCard.ContextMenu>
                                     <ContextMenu>
                                         <MenuItem Header="Borrar del lector…" Click="Delete_Click"
                                                   IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
@@ -595,13 +601,14 @@
                                             </MenuItem.Icon>
                                         </MenuItem>
                                     </ContextMenu>
-                                </Border.ContextMenu>
+                                </views:BookCard.ContextMenu>
                                 <StackPanel>
                                     <Grid Width="120" Height="180">
                                         <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource CoverTemplate}" />
                                         <!-- Borrar: aparece al pasar el ratón -->
                                         <Button x:Name="DeleteButton" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,6,0" Padding="6"
                                                 Click="Delete_Click" ToolTip="Borrar del lector" Visibility="Hidden"
+                                                AutomationProperties.Name="{Binding Title, StringFormat='Borrar del lector: {0}'}"
                                                 IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
                                             <TextBlock Style="{StaticResource IconText}" Text="&#xE74D;" FontSize="12" />
                                         </Button>
@@ -625,9 +632,13 @@
                                                    Visibility="{Binding HasDrm, Converter={StaticResource BoolToVisibility}}" />
                                     </StackPanel>
                                 </StackPanel>
-                            </Border>
+                            </views:BookCard>
                             <DataTemplate.Triggers>
                                 <Trigger SourceName="Item" Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Item" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                    <Setter TargetName="DeleteButton" Property="Visibility" Value="Visible" />
+                                </Trigger>
+                                <Trigger SourceName="Item" Property="IsKeyboardFocusWithin" Value="True">
                                     <Setter TargetName="Item" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
                                     <Setter TargetName="DeleteButton" Property="Visibility" Value="Visible" />
                                 </Trigger>

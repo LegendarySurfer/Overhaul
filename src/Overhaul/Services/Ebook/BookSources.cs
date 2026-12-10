@@ -304,7 +304,8 @@ internal sealed class BookBuilder
         h4, h5, h6 { font-size: 1em; margin: 1em 0 .5em; }
         blockquote { margin: 1em 1.5em; }
         .poema { margin: 1em 0 1em 2em; }
-        .poema p, .epigrafe p, td p, th p, li p, .nota p { text-indent: 0; }
+        .poema p, .epigrafe p, td p, th p, li p, .nota p, .recuadro p { text-indent: 0; }
+        .recuadro { border: 1px solid #888; padding: .3em .6em; margin: 1em 0; }
         .epigrafe { margin: 1em 0 1em 25%; font-style: italic; }
         .autor-cita { text-align: right; font-style: normal; }
         .imagen { text-align: center; margin: 1em 0; }
