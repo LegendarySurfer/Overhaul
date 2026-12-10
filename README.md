@@ -419,4 +419,92 @@ rellena y la carpeta con los dos archivos, para arrastrarlos y pulsar *Publish r
 Los iconos de la interfaz son caracteres de la fuente Segoe Fluent Icons (por ejemplo, E80F es «Inicio»).
 </details>
 
-Poder hacer un dualboot automatico.
+He terminado la auditoría de Ebook. No he cambiado nada del código. La unidad de prueba Q: ya está quitada.
+
+Cómo la he hecho:
+
+Un agente ha revisado el código de la conversión de libros y otro el de lectores, biblioteca, espacio y actualización del Kindle.
+Yo he probado la sección con libros de muestra generados para la prueba (EPUB con portada, imagen, tabla y nota; Word; FB2; HTML; TXT en UTF-8 y en Windows-1252; PDF; un EPUB roto) y con un Kindle simulado en una unidad de prueba.
+He comprobado en el código o probando lo que dicen los agentes. Uno creía que el lector desaparecía al volver a la sección; no pasa (lo que sí pasa está en el punto 16).
+Lo que funciona bien:
+
+La conversión a AZW3, EPUB y KEPUB de los seis libros convertibles. Al volver a leerlos conservan título, autor, índice, imágenes, tabla, nota, tildes y portada, también la generada para los libros que no traen.
+Enviar al Kindle con sus miniaturas, reparar portadas, y borrar un libro con sus notas y su miniatura.
+Volver a enviar un libro no lo duplica.
+A 680 px no se sale nada.
+Fallos de funcionamiento
+Si hay una tarea en marcha (de cualquier sección), no se detecta que conectas o quitas el lector, y no se vuelve a mirar al terminar la tarea. Si entras en Ebook mientras tanto, sale «No hay ningún lector».
+Cancelar la copia de la actualización del Kindle no la para: sigue hasta el final y queda como copiada.
+«Ver qué ocupa más» marca para borrar las notas de libros AZW4 que siguen en el Kindle, como si fueran de libros que ya no están.
+Notas (.sdr):
+En Kobo y PocketBook (con KOReader), borrar un libro deja sus notas.
+Si dos libros se llaman igual (Libro.pdf y Libro.azw3), borrar uno se lleva las notas del otro.
+En los Kindle de 2024 (MTP), con dos archivos de nombre igual se borra el equivocado, y «Ver qué ocupa más» acaba en un error inesperado.
+El panel «Qué ocupa más» se vuelve a abrir solo después de cerrarlo (al borrar, añadir o copiar la actualización) y vuelve a recorrer todo el lector.
+Los errores no se ven:
+Si falla «Ver qué ocupa más», el panel queda vacío sin explicación.
+Si falla leer la biblioteca, dice «Todavía no tiene libros».
+Un aparato MTP que da error (por ejemplo un BOOX en «solo carga») hace que no se detecte ningún lector, tampoco los que van por USB.
+Si se desconecta el lector a mitad de «Añadir», sigue convirtiendo todos los libros que faltan para que fallen uno a uno.
+Cualquier aparato de Amazon por MTP (una tablet Fire) se toma por un Kindle.
+En los Kindle de 2024, «Añadidos recientemente» no ordena, porque no se lee la fecha.
+Siguen activos durante una tarea «Ver qué ocupa más», «Cambiar modelo» y el menú «Borrar del lector…». Cambiar el modelo durante la copia acaba marcando como copiada otra versión.
+En «Reparar portadas», un libro ilegible corta la reparación de todos los demás.
+Si Amazon no da el tamaño de la actualización, no se comprueba si cabe antes de borrar las actualizaciones viejas.
+Buscar distingue tildes: «perez» no encuentra «Pérez» y «lucia» no encuentra «Lucía» (probado).
+Con dos lectores conectados, después de un refresco la lista de lectores se queda en blanco (probado).
+Fallos de la conversión
+MOBI antiguos (Mobipocket):
+Fallan al añadirlos si antes no se ha abierto ningún EPUB, FB2 o TXT.
+En el Kindle cortan la lectura de la biblioteca: el resto de libros se quedan sin portada y salen los diccionarios.
+Imágenes del HTML:
+Las imágenes incrustadas (data:) se pierden (probado). Lo mismo les pasa a las de un EPUB al pasarlo a AZW3.
+Las rutas ../imagenes/… no se encuentran.
+Un HTML guardado desde Word sale con XHTML mal formado en los tres formatos.
+Las portadas SVG de Sigil y Calibre salen rotas en el Kindle.
+Portada dañada:
+El libro se copia, pero se marca «No se ha podido añadir».
+El AZW3 queda sin portada en vez de generarle una.
+CBZ sale en «Elegir archivos», pero siempre falla: no hay ningún lector con el que se pueda usar. Decisión tuya: quitarlo de la lista, o pasarlo tal cual a Kobo y PocketBook, que lo leen.
+FB2 con las notas agrupadas por capítulo: se pierden las notas.
+EPUB con las notas fuera del orden de lectura: enlaces rotos en EPUB y KEPUB, y contenido perdido en AZW3.
+EPUB cuya portada aparece con mayúsculas distintas en distintos sitios del libro: el Kobo no enseña la portada en la biblioteca.
+Un Word con contraseña da un error en inglés («End of Central Directory…»).
+Una fuente o imagen dañada tira la conversión entera en vez de saltarse.
+Un MOBI o AZW3 sin código ASIN (el identificador de Amazon) deja una miniatura huérfana cada vez que se envía.
+Guardar en carpeta sobrescribe sin avisar, incluso el original si está en la misma carpeta con el mismo nombre.
+Word: se pierden los cuadros de texto, las imágenes agrupadas y el contenido de los controles que hay dentro de tablas.
+Un TXT o HTML que dice ser «utf-16» o «us-ascii» sin serlo sale ilegible o sin tildes.
+La fecha que se escribe dentro del EPUB depende del idioma de Windows (con calendario tailandés o árabe sale otro año).
+Interfaz
+Narrador: no tienen nombre los botones de solo icono (Quitar de la lista, Cerrar, Borrar del lector), Actualizar y Elegir archivos, ni los campos Título, Autor, Buscar, Orden, Formato y Modelo. Es lo mismo que se arregló en Ajustes.
+Con el teclado no se puede borrar un libro: el botón solo sale al pasar el ratón y el menú es de clic derecho.
+La barra de espacio enseña también las partes vacías: sale «Diccionarios y audiolibros 1 KB» sin tener ninguno, porque 0 se escribe como «1 KB».
+Propuesta: el consejo del formato es un párrafo largo que se repite en cada libro (con 7 libros, 7 veces el mismo). Lo enseñaría solo al cambiar el formato o detrás de un icono ⓘ.
+Propuesta: los libros ya añadidos siguen con sus cajas desactivadas, y el botón dice «Añadir 0 libros al Kindle». Los dejaría en una línea compacta (✓ título → dónde ha quedado) y quitaría el «0».
+Un archivo ilegible enseña cajas vacías de título y autor. Mejor el nombre del archivo y el error.
+«AZW3 (para Kindle) (recomendado)» lleva dos paréntesis seguidos: mejor «AZW3 para Kindle · recomendado».
+La lista de modelos del Kindle sale vacía, sin ningún texto. Mejor «Elige el modelo…».
+A 680 px, «Libros en el Kindle» se parte en dos líneas porque el buscador y el orden tienen ancho fijo. Se arregla con columnas que se encojan, como en Preparar USB.
+Al ordenar por autor, los libros sin autor salen primero. Mejor al final.
+Borrar un libro deja vacía la carpeta del autor en documents.
+Rendimiento
+MTP:
+Mirar el espacio se hace en el hilo de la ventana, que se congela unos segundos si el lector va lento.
+Cada operación pide todas las propiedades de cada archivo, vuelve a recorrer el lector desde el principio y abre una sesión nueva.
+Cada recarga de la biblioteca vuelve a leer y decodificar todas las miniaturas y portadas. Además, la búsqueda rehace todas las tarjetas con cada tecla.
+Conversión:
+Un AZW3 con muchas notas tarda minutos y no se puede cancelar.
+Las imágenes se decodifican enteras solo para saber su tamaño.
+El análisis de los libros Word, FB2, TXT y HTML hace la conversión completa y luego se repite al enviar.
+Limpieza
+Código sin uso: unas 30 propiedades, métodos, campos y usings, todos comprobados con grep.
+Duplicados:
+Un formateador de tamaños propio en lugar de ByteSize, y el idioma español creado en 3 sitios en lugar de MachineInfo.Spanish.
+Helpers repetidos entre los lectores y escritores de formatos.
+Los nombres de archivo se calculan en dos sitios.
+Ebook tiene su propio aviso de conexión de USB, aparte del de la ventana. Lo juntaría en uno, como hice con Preparar USB.
+Media docena de comentarios imprecisos. No hay ninguno con las carpetas antiguas.
+Los puntos 22, 36 y 37 necesitan que decidas tú: en el 22 qué hacer con CBZ, y en el 36 y el 37 si quieres esos cambios de diseño.
+
+¿Qué puntos corrijo, y qué eliges en los puntos 22, 36 y 37?

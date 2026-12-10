@@ -96,8 +96,8 @@
                         </ItemsControl>
                     </StackPanel>
 
-                    <!-- Buscando -->
-                    <StackPanel Margin="14,0,16,0" Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}">
+                    <!-- Buscando (o esperando a que acabe la tarea en curso para buscar) -->
+                    <StackPanel Margin="14,0,16,0" Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel.Style>
                             <Style TargetType="StackPanel">
                                 <Style.Triggers>
@@ -107,7 +107,7 @@
                                 </Style.Triggers>
                             </Style>
                         </StackPanel.Style>
-                        <TextBlock Text="Buscando lectores…" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Text="{Binding SearchingText}" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
                         <ProgressBar IsIndeterminate="True" Width="160" HorizontalAlignment="Left" Margin="0,10,0,0" />
                     </StackPanel>
 
@@ -296,6 +296,9 @@
                     <ProgressBar IsIndeterminate="True" Width="120" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding SpaceStatus}" Style="{StaticResource SecondaryText}" Margin="12,0,0,0" />
                 </StackPanel>
+                <TextBlock Text="{Binding SpaceError}" Style="{StaticResource SecondaryText}" Margin="0,16,0,0" TextWrapping="Wrap"
+                           Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                           Visibility="{Binding HasSpaceError, Converter={StaticResource BoolToVisibility}}" />
                 <TextBlock Style="{StaticResource SecondaryText}" Margin="0,16,0,0"
                            Text="No hay nada que se pueda borrar: todo es del sistema del lector."
                            Visibility="{Binding ShowNothingToClean, Converter={StaticResource BoolToVisibility}}" />
@@ -562,6 +565,9 @@
                     <ProgressBar IsIndeterminate="True" Width="120" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding LibraryStatus}" Style="{StaticResource SecondaryText}" Margin="12,0,0,0" />
                 </StackPanel>
+                <TextBlock Text="{Binding LibraryError}" Style="{StaticResource SecondaryText}" Margin="0,16,0,0" TextWrapping="Wrap"
+                           Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                           Visibility="{Binding HasLibraryError, Converter={StaticResource BoolToVisibility}}" />
                 <TextBlock Style="{StaticResource SecondaryText}" Margin="0,16,0,0" Text="Todavía no tiene libros: añade alguno arriba."
                            Visibility="{Binding ShowNoBooks, Converter={StaticResource BoolToVisibility}}" />
                 <TextBlock Style="{StaticResource SecondaryText}" Margin="0,16,0,0" Text="Ningún libro coincide con la búsqueda."

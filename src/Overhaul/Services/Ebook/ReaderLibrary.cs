@@ -246,12 +246,22 @@ public static partial class ReaderLibrary
     /// <summary>Borra un libro con lo que el lector guarda de él: sus notas y marcas (.sdr) y, en un Kindle, su miniatura.</summary>
     public static void Delete(EbookReader reader, ReaderBook book)
     {
-        reader.Delete(book.File.Path);
-        var stem = book.File.Path[..^Path.GetExtension(book.File.Path).Length];
-        if (stem.EndsWith(".kepub", StringComparison.OrdinalIgnoreCase)) stem = stem[..^6];
-        if (reader.Kind == ReaderKind.Kindle) reader.Delete(stem + ".sdr");
+        // Las notas (.sdr) las dejan junto al libro los Kindle y también KOReader en Kobo o PocketBook. Si otro libro se
+        // llama igual («Libro.pdf» y «Libro.azw3» comparten «Libro.sdr»), son también suyas y se quedan.
+        var stem = Stem(book.File.Path);
+        var folder = book.File.Path.Contains('/') ? book.File.Path[..book.File.Path.LastIndexOf('/')] : "";
+        var shared = reader.ListFolder(folder).Any(f => f.Key != book.File.Key && EbookReader.IsBook(f.Name) &&
+                                                         Stem(f.Path).Equals(stem, StringComparison.OrdinalIgnoreCase));
+        reader.Delete(book.File);
+        if (!shared) reader.Delete(stem + ".sdr");
         if (reader.CanWriteThumbnails && book.Asin is not null) reader.Delete($"system/thumbnails/{ThumbnailName(book.Asin, book.CdeType ?? "EBOK")}");
     }
+
+    /// <summary>
+    /// «documents/Libro.azw3» → «documents/Libro»: el nombre de su carpeta de notas sin «.sdr». Solo se quita la última
+    /// extensión, como hace KOReader («Libro.kepub.epub» → «Libro.kepub.sdr»).
+    /// </summary>
+    public static string Stem(string path) => path[..^Path.GetExtension(path).Length];
 
     // ---- Nombres ----
 

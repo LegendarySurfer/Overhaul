@@ -13,8 +13,11 @@ public sealed class SpaceItem : INotifyPropertyChanged
     public required SpaceKind Kind { get; init; }
     public required long Size { get; init; }
 
-    /// <summary>Lo que se borra (si es un libro de la biblioteca, se borra con ReaderLibrary.Delete).</summary>
-    public required IReadOnlyList<string> Paths { get; init; }
+    /// <summary>Los archivos que se borran (si es un libro de la biblioteca, se borra con ReaderLibrary.Delete).</summary>
+    public IReadOnlyList<ReaderFile> Files { get; init; } = [];
+
+    /// <summary>Las carpetas que se borran enteras (las .sdr de notas).</summary>
+    public IReadOnlyList<string> Folders { get; init; } = [];
 
     public ReaderBook? Book { get; init; }
 
@@ -98,21 +101,30 @@ public static class ReaderSpace
         Action<int>? progress, CancellationToken token)
     {
         var files = reader.ListAll(progress, token);
-        var byPath = library.ToDictionary(b => b.File.Path, StringComparer.OrdinalIgnoreCase);
+        // Por la clave de cada archivo (por MTP puede haber dos con la misma ruta).
+        var byKey = new Dictionary<string, ReaderBook>(StringComparer.Ordinal);
+        foreach (var book in library) byKey.TryAdd(book.File.Key, book);
 
         // Cada libro con lo suyo: su carpeta .sdr (notas, subrayados, páginas y, en los KFX, el propio contenido).
-        var bookFiles = new Dictionary<string, (ReaderFile File, ReaderBook? Book)>(StringComparer.OrdinalIgnoreCase);
-        var stems = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); // «documents/Libro» → ruta del libro
+        var bookFiles = new Dictionary<string, (ReaderFile File, ReaderBook? Book)>(StringComparer.Ordinal); // clave → libro
+        var stems = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);    // «documents/Libro» → clave del libro
+        var sharedStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase);         // dos libros con el mismo nombre
+        var otherStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase);          // archivos que no se cuentan como libros
         foreach (var file in files)
         {
             if (IsSystem(file.Path) || file.Path.Contains(".sdr/", StringComparison.OrdinalIgnoreCase)) continue;
-            var inBooks = byPath.TryGetValue(file.Path, out var book);
-            if (!inBooks && !(EbookReader.IsBook(file.Name) && !IsSpecialFolder(file.Path))) continue;
-            bookFiles[file.Path] = (file, book);
-            stems.TryAdd(Stem(file.Path), file.Path);
+            var stem = ReaderLibrary.Stem(file.Path);
+            var inBooks = byKey.TryGetValue(file.Key, out var book);
+            if (!inBooks && !(EbookReader.IsBook(file.Name) && !IsSpecialFolder(file.Path)))
+            {
+                otherStems.Add(stem);
+                continue;
+            }
+            bookFiles[file.Key] = (file, book);
+            if (!stems.TryAdd(stem, file.Key)) sharedStems.Add(stem);
         }
 
-        var sidecars = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);   // ruta del libro → lo que ocupan sus notas
+        var sidecars = new Dictionary<string, long>(StringComparer.Ordinal);             // clave del libro → lo que ocupan sus notas
         var orphans = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);    // carpeta .sdr sin libro → lo que ocupa
         var updates = new List<ReaderFile>();
         var screenshots = new List<ReaderFile>();
@@ -132,10 +144,14 @@ public static class ReaderSpace
             else if (path.IndexOf(".sdr/", StringComparison.OrdinalIgnoreCase) is var sdr and > 0)
             {
                 var folder = path[..(sdr + 4)];
-                if (stems.TryGetValue(folder[..^4], out var bookPath)) sidecars[bookPath] = sidecars.GetValueOrDefault(bookPath) + file.Size;
+                var stem = folder[..^4];
+                // Solo son «de libros que ya no están» si no queda ningún archivo con su nombre: las de dos libros que se
+                // llaman igual, o las de un archivo que no se cuenta como libro, se quedan (y cuentan en «Otros»).
+                if (sharedStems.Contains(stem) || otherStems.Contains(stem)) other += file.Size;
+                else if (stems.TryGetValue(stem, out var bookKey)) sidecars[bookKey] = sidecars.GetValueOrDefault(bookKey) + file.Size;
                 else orphans[folder] = orphans.GetValueOrDefault(folder) + file.Size;
             }
-            else if (bookFiles.ContainsKey(path))
+            else if (bookFiles.ContainsKey(file.Key))
             {
                 // Se cuenta abajo, con sus notas.
             }
@@ -164,9 +180,9 @@ public static class ReaderSpace
 
         var items = new List<SpaceItem>();
         long books = 0, extras = 0;
-        foreach (var (path, (file, book)) in bookFiles)
+        foreach (var (key, (file, book)) in bookFiles)
         {
-            var size = file.Size + sidecars.GetValueOrDefault(path);
+            var size = file.Size + sidecars.GetValueOrDefault(key);
             var isDictionary = book?.IsDictionary == true;
             if (isDictionary) extras += size;
             else books += size;
@@ -179,7 +195,8 @@ public static class ReaderSpace
                 Detail = author.Length > 0 ? $"{author} · {format}" : format,
                 Size = size,
                 Book = book,
-                Paths = book is not null ? [] : sidecars.ContainsKey(path) ? [path, Stem(path) + ".sdr"] : [path],
+                Files = book is not null ? [] : [file],
+                Folders = book is null && sidecars.ContainsKey(key) ? [ReaderLibrary.Stem(file.Path) + ".sdr"] : [],
                 Warning = isDictionary ? DictionaryWarning : null,
             });
         }
@@ -189,7 +206,7 @@ public static class ReaderSpace
             items.Add(new SpaceItem
             {
                 Kind = SpaceKind.Dictionary, Title = Path.GetFileNameWithoutExtension(file.Name), Detail = "Diccionario del Kindle",
-                Size = file.Size, Paths = [file.Path], Warning = DictionaryWarning,
+                Size = file.Size, Files = [file], Warning = DictionaryWarning,
             });
         }
         foreach (var file in audiobooks)
@@ -198,7 +215,7 @@ public static class ReaderSpace
             items.Add(new SpaceItem
             {
                 Kind = SpaceKind.Audiobook, Title = Path.GetFileNameWithoutExtension(file.Name), Detail = "Audiolibro de Audible",
-                Size = file.Size, Paths = [file.Path],
+                Size = file.Size, Files = [file],
                 Warning = "Si es tuyo, se puede volver a descargar desde el Kindle (con wifi).",
             });
         }
@@ -211,7 +228,7 @@ public static class ReaderSpace
                 Kind = SpaceKind.OrphanNotes,
                 Title = "Notas de libros que ya no están",
                 Detail = orphans.Count == 1 ? "Una carpeta .sdr que dejó un libro borrado" : $"{orphans.Count} carpetas .sdr que dejaron libros borrados",
-                Size = size, Paths = orphans.Keys.ToList(), IsSelected = true,
+                Size = size, Folders = orphans.Keys.ToList(), IsSelected = true,
             });
         }
         if (screenshots.Count > 0)
@@ -222,7 +239,7 @@ public static class ReaderSpace
             {
                 Kind = SpaceKind.Screenshots, Title = "Capturas de pantalla",
                 Detail = screenshots.Count == 1 ? "1 imagen" : $"{screenshots.Count} imágenes",
-                Size = size, Paths = screenshots.Select(f => f.Path).ToList(),
+                Size = size, Files = screenshots,
             });
         }
         foreach (var file in updates)
@@ -235,7 +252,7 @@ public static class ReaderSpace
                 Kind = SpaceKind.Update,
                 Title = version is null ? file.Name : $"Actualización del Kindle {version}",
                 Detail = installed ? "Ya está instalada: sobra" : "Copiada y todavía sin instalar",
-                Size = file.Size, Paths = [file.Path], IsSelected = installed,
+                Size = file.Size, Files = [file], IsSelected = installed,
                 Warning = installed ? null : "Si la borras, no se podrá instalar desde el Kindle hasta volver a copiarla.",
             });
         }
@@ -263,17 +280,11 @@ public static class ReaderSpace
         path.Equals("documents/My Clippings.txt", StringComparison.OrdinalIgnoreCase) ||
         !path.Contains('/') && KindleFirmware.IsUpdateFile(path);
 
-    /// <summary>«documents/Libro.azw3» → «documents/Libro» (también con .kepub.epub).</summary>
-    private static string Stem(string path)
-    {
-        var stem = path[..^Path.GetExtension(path).Length];
-        return stem.EndsWith(".kepub", StringComparison.OrdinalIgnoreCase) ? stem[..^6] : stem;
-    }
-
     /// <summary>Borra un elemento: los libros de la biblioteca, con su portada guardada y sus notas.</summary>
     public static void Delete(EbookReader reader, SpaceItem item)
     {
         if (item.Book is not null) ReaderLibrary.Delete(reader, item.Book);
-        foreach (var path in item.Paths) reader.Delete(path);
+        foreach (var file in item.Files) reader.Delete(file);
+        foreach (var folder in item.Folders) reader.Delete(folder);
     }
 }

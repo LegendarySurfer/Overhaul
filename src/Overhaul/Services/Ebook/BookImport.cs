@@ -445,7 +445,8 @@ public static class BookImport
         }
         var destination = Destination(reader, pending, prepared.Extension);
         context.Report($"Copiando «{pending.Title}» al {reader.Name} ({index + 1} de {total})…", start + step / 2);
-        reader.Write(destination, prepared.Data, p => context.Report($"Copiando «{pending.Title}» al {reader.Name} ({index + 1} de {total})…", start + step / 2 + step / 2 * p));
+        reader.Write(destination, prepared.Data, p => context.Report($"Copiando «{pending.Title}» al {reader.Name} ({index + 1} de {total})…", start + step / 2 + step / 2 * p),
+            context.Token);
 
         // Kindle con unidad: la portada que enseña es una miniatura aparte (si falta, saca la genérica de Amazon).
         if (reader.CanWriteThumbnails && prepared.Asin is not null && prepared.Cover is not null)

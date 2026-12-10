@@ -19,13 +19,17 @@ public sealed class EbookState : INotifyPropertyChanged
     private CancellationTokenSource? _details;
     private int _scan;
     private bool _opened;
+    private bool _refreshPending, _reloadPending;
 
     private EbookState()
     {
         Pending.CollectionChanged += (_, _) => Notify(nameof(HasPending), nameof(SendText), nameof(CanSend), nameof(HasFinished));
         TaskManager.Current.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(TaskManager.IsBusy)) Notify(nameof(CanSend), nameof(CanInstallFirmware), nameof(CanDeleteSpace));
+            if (e.PropertyName != nameof(TaskManager.IsBusy)) return;
+            Notify(nameof(CanSend), nameof(CanInstallFirmware), nameof(CanDeleteSpace));
+            // Lo que no se buscó mientras había una tarea (un lector conectado o quitado entretanto) se busca ahora.
+            if (!TaskManager.Current.IsBusy && _refreshPending) _ = RefreshReadersAsync(_reloadPending);
         };
         NetworkStatus.Current.PropertyChanged += (_, e) =>
         {
@@ -53,7 +57,8 @@ public sealed class EbookState : INotifyPropertyChanged
             Notify(nameof(Reader), nameof(HasReader), nameof(ReaderTitle), nameof(ReaderDetails), nameof(HasReaderDetails), nameof(ReaderChips),
                 nameof(CanEject), nameof(LibraryTitle), nameof(DropHint), nameof(SendText), nameof(CanRepairCovers), nameof(ShowConnectHelp),
                 nameof(SpaceTitle));
-            foreach (var pending in Pending) BookImport.UpdateChoices(pending, value?.Target);
+            // Los formatos se rehacen para el nuevo lector; los ya añadidos se quedan como están (con dónde quedaron).
+            foreach (var pending in Pending.Where(p => !p.IsDone && !p.IsBusy)) BookImport.UpdateChoices(pending, value?.Target);
             _ = LoadLibraryAsync();
             _ = CheckFirmwareAsync();
         }
@@ -62,7 +67,12 @@ public sealed class EbookState : INotifyPropertyChanged
     public bool HasReader => Reader is not null;
     public bool HasSeveralReaders => Readers.Count > 1;
     public bool IsScanning { get; private set; }
-    public bool ShowConnectHelp => !IsScanning && Reader is null;
+
+    /// <summary>Buscando lectores, o esperando a que acabe la tarea en curso para buscarlos.</summary>
+    public bool IsSearching => IsScanning || _refreshPending;
+
+    public string SearchingText => IsScanning || !_refreshPending ? "Buscando lectores…" : "Se buscarán los lectores al acabar la tarea en curso…";
+    public bool ShowConnectHelp => !IsSearching && Reader is null;
 
     public string ReaderTitle => Reader switch
     {
@@ -107,13 +117,24 @@ public sealed class EbookState : INotifyPropertyChanged
         await RefreshReadersAsync();
     }
 
-    /// <summary>Vuelve a buscar los lectores. Si sigue el mismo, no recarga su biblioteca (salvo que se pida).</summary>
+    /// <summary>
+    /// Vuelve a buscar los lectores. Si sigue el mismo, no recarga su biblioteca (salvo que se pida). Con una tarea en marcha
+    /// (que puede estar escribiendo en el lector) no se busca: se busca en cuanto acabe.
+    /// </summary>
     public async Task RefreshReadersAsync(bool reloadLibrary = false)
     {
-        if (TaskManager.Current.IsBusy) return;
+        if (TaskManager.Current.IsBusy)
+        {
+            _refreshPending = true;
+            _reloadPending |= reloadLibrary;
+            NotifySearching();
+            return;
+        }
+        reloadLibrary |= _reloadPending;
+        _refreshPending = _reloadPending = false;
         var scan = ++_scan;
         IsScanning = true;
-        Notify(nameof(IsScanning), nameof(ShowConnectHelp));
+        NotifySearching();
         try
         {
             var readers = await Task.Run(EbookReaders.Detect);
@@ -146,10 +167,12 @@ public sealed class EbookState : INotifyPropertyChanged
             if (scan == _scan)
             {
                 IsScanning = false;
-                Notify(nameof(IsScanning), nameof(ShowConnectHelp));
+                NotifySearching();
             }
         }
     }
+
+    private void NotifySearching() => Notify(nameof(IsScanning), nameof(IsSearching), nameof(SearchingText), nameof(ShowConnectHelp));
 
     private void LogChanges(List<EbookReader> readers)
     {
@@ -174,7 +197,12 @@ public sealed class EbookState : INotifyPropertyChanged
     public bool IsLoadingLibrary { get; private set; }
     public string LibraryStatus { get; private set; } = "";
     public string LibraryTitle => Reader is null ? "" : $"Libros en el {ReaderTitle}";
-    public bool ShowNoBooks => !IsLoadingLibrary && Reader is not null && _books.Count == 0;
+
+    /// <summary>Por qué no se ha podido leer la biblioteca (vacío si se ha leído bien).</summary>
+    public string LibraryError { get; private set; } = "";
+
+    public bool HasLibraryError => LibraryError.Length > 0;
+    public bool ShowNoBooks => !IsLoadingLibrary && Reader is not null && _books.Count == 0 && !HasLibraryError;
     public bool ShowNoMatches => !IsLoadingLibrary && _books.Count > 0 && Books.Count == 0;
 
     public string Search
@@ -214,8 +242,13 @@ public sealed class EbookState : INotifyPropertyChanged
         var reader = Reader;
         _books = [];
         _allBooks = [];
+        LibraryError = "";
         if (reader is null)
         {
+            // Sin lector: la carga que hubiera en marcha ya no es de nadie.
+            _details = null;
+            IsLoadingLibrary = false;
+            LibraryStatus = "";
             ApplyFilter();
             return;
         }
@@ -223,9 +256,10 @@ public sealed class EbookState : INotifyPropertyChanged
         IsLoadingLibrary = true;
         LibraryStatus = "Leyendo la biblioteca…";
         NotifyLibrary();
+        List<ReaderBook>? books = null;
         try
         {
-            var books = await Task.Run(() => ReaderLibrary.List(reader), cancellation.Token);
+            books = await Task.Run(() => ReaderLibrary.List(reader), cancellation.Token);
             if (cancellation.IsCancellationRequested) return;
             _books = books;
             ApplyFilter();
@@ -238,23 +272,34 @@ public sealed class EbookState : INotifyPropertyChanged
                     LibraryStatus = $"Leyendo los datos de los libros… {done} de {books.Count}";
                     Notify(nameof(LibraryStatus));
                 })), cancellation.Token);
-            if (cancellation.IsCancellationRequested) return;
-            // Los diccionarios del Kindle no se enseñan: son del sistema.
-            _allBooks = books;
-            _books = books.Where(b => !b.IsDictionary).ToList();
         }
         catch (OperationCanceledException)
         {
             return;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        catch (Exception ex)
         {
-            Log.Warning($"No se ha podido leer la biblioteca del {ReaderTitle}: {ex.Message}");
+            // Se llama sin esperar (al cambiar de lector), así que cualquier error se queda aquí y se enseña.
+            if (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+            {
+                Log.Warning($"No se ha podido leer la biblioteca del {ReaderTitle}: {ex.Message}");
+            }
+            else Log.Error($"No se ha podido leer la biblioteca del {ReaderTitle}", ex);
+            if (cancellation == _details)
+            {
+                LibraryError = $"No se ha podido leer la biblioteca del {ReaderTitle} ({ex.Message.TrimEnd('.')}). Pulsa «Actualizar» para volver a intentarlo.";
+            }
         }
         finally
         {
             if (cancellation == _details)
             {
+                // Los diccionarios del Kindle no se enseñan: son del sistema. (Si ha fallado a medias, con lo que se haya leído.)
+                if (books is not null)
+                {
+                    _allBooks = books;
+                    _books = books.Where(b => !b.IsDictionary).ToList();
+                }
                 IsLoadingLibrary = false;
                 LibraryStatus = "";
                 ApplyFilter();
@@ -291,7 +336,7 @@ public sealed class EbookState : INotifyPropertyChanged
     }
 
     private void NotifyLibrary() => Notify(nameof(Books), nameof(IsLoadingLibrary), nameof(LibraryStatus), nameof(ShowNoBooks), nameof(ShowNoMatches),
-        nameof(BrokenCovers), nameof(BrokenCoversText), nameof(CanRepairCovers), nameof(BookCountText));
+        nameof(BrokenCovers), nameof(BrokenCoversText), nameof(CanRepairCovers), nameof(BookCountText), nameof(LibraryError), nameof(HasLibraryError));
 
     public string BookCountText => _books.Count switch
     {
@@ -315,8 +360,7 @@ public sealed class EbookState : INotifyPropertyChanged
         _allBooks.Remove(book);
         reader.RefreshSpace();
         ApplyFilter();
-        if (_spaceReport is not null) await AnalyzeSpaceAsync();
-        NotifySpace();
+        await SpaceChangedAsync();
     }
 
     public async Task RepairCoversAsync()
@@ -419,7 +463,9 @@ public sealed class EbookState : INotifyPropertyChanged
         var books = Pending.Where(p => p.IsReady).ToList();
         if (books.Count == 0) return;
         var copied = 0;
-        var title = books.Count == 1 ? $"Añadir «{books[0].Title}» al {ReaderTitle}" : $"Añadir {books.Count} libros al {ReaderTitle}";
+        var disconnected = false;
+        var name = ReaderTitle;
+        var title = books.Count == 1 ? $"Añadir «{books[0].Title}» al {name}" : $"Añadir {books.Count} libros al {name}";
         await TaskManager.Current.RunAsync(title, async context =>
         {
             for (var i = 0; i < books.Count; i++)
@@ -441,6 +487,19 @@ public sealed class EbookState : INotifyPropertyChanged
                         pending.Status = $"Añadido: {destination.Replace('/', '\\')}";
                     });
                 }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException &&
+                                           !reader.IsConnected())
+                {
+                    // Desenchufado a medias: no se sigue convirtiendo para nada. Este y los que faltan se quedan listos.
+                    Log.Warning($"Se ha desconectado el {name} mientras se añadían libros: se para ({ex.Message}).");
+                    disconnected = true;
+                    await OnUi(() =>
+                    {
+                        pending.State = PendingState.Ready;
+                        pending.Status = $"Sin añadir: se ha desconectado el {name}.";
+                    });
+                    break;
+                }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     Log.Error($"No se ha podido añadir «{pending.Title}»", ex);
@@ -458,12 +517,16 @@ public sealed class EbookState : INotifyPropertyChanged
             pending.State = PendingState.Ready;
             pending.Status = "Listo para añadir.";
         }
-        if (copied > 0)
+        if (disconnected)
+        {
+            // Ya no está: se vuelve a mirar qué hay conectado (sin esperar al aviso de Windows).
+            await RefreshReadersAsync();
+        }
+        else if (copied > 0 && Reader == reader)
         {
             reader.RefreshSpace();
-            NotifySpace();
             await LoadLibraryAsync();
-            if (_spaceReport is not null) await AnalyzeSpaceAsync();
+            await SpaceChangedAsync();
         }
     }
 
@@ -556,6 +619,11 @@ public sealed class EbookState : INotifyPropertyChanged
     public bool HasSpaceItems => SpaceItems.Count > 0;
     public bool ShowNothingToClean => !IsAnalyzingSpace && _spaceReport is not null && SpaceItems.Count == 0;
 
+    /// <summary>Por qué no se ha podido mirar qué ocupa (vacío si se ha podido).</summary>
+    public string SpaceError { get; private set; } = "";
+
+    public bool HasSpaceError => SpaceError.Length > 0;
+
     private List<SpaceItem> SelectedSpaceItems => SpaceItems.Where(i => i.IsSelected).ToList();
 
     public string DeleteSpaceText
@@ -579,20 +647,37 @@ public sealed class EbookState : INotifyPropertyChanged
         IsSpaceOpen = false;
         IsAnalyzingSpace = false;
         SpaceItems.Clear();
-        SpaceRestText = SpaceSystemText = SpaceStatus = "";
+        SpaceRestText = SpaceSystemText = SpaceStatus = SpaceError = "";
         NotifySpaceList();
         NotifySpace();
     }
 
     private void NotifySpaceList() => Notify(nameof(IsSpaceOpen), nameof(IsAnalyzingSpace), nameof(SpaceStatus), nameof(SpaceRestText),
-        nameof(SpaceSystemText), nameof(HasSpaceItems), nameof(ShowNothingToClean), nameof(DeleteSpaceText), nameof(CanDeleteSpace));
+        nameof(SpaceSystemText), nameof(HasSpaceItems), nameof(ShowNothingToClean), nameof(DeleteSpaceText), nameof(CanDeleteSpace),
+        nameof(SpaceError), nameof(HasSpaceError));
 
     public void CloseSpace()
     {
         _spaceAnalysis?.Cancel();
         IsSpaceOpen = false;
         IsAnalyzingSpace = false;
+        SpaceError = "";
         NotifySpaceList();
+    }
+
+    /// <summary>
+    /// Lo que ocupa el lector ha cambiado (se ha borrado o añadido algo): si se está viendo «Qué ocupa más», se vuelve a
+    /// mirar; si está cerrado, no se abre, y la barra vuelve a la cuenta sencilla (la detallada ya no vale).
+    /// </summary>
+    private async Task SpaceChangedAsync()
+    {
+        if (IsSpaceOpen)
+        {
+            await AnalyzeSpaceAsync();
+            return;
+        }
+        _spaceReport = null;
+        NotifySpace();
     }
 
     /// <summary>Mira todo lo que hay en el lector y enseña lo que más ocupa (solo lee).</summary>
@@ -604,6 +689,7 @@ public sealed class EbookState : INotifyPropertyChanged
         IsSpaceOpen = true;
         IsAnalyzingSpace = true;
         SpaceStatus = $"Mirando todo lo que hay en el {ReaderTitle}…";
+        SpaceError = "";
         NotifySpaceList();
         var library = _allBooks.ToList();
         var installed = reader.Software;
@@ -639,10 +725,22 @@ public sealed class EbookState : INotifyPropertyChanged
         {
             return;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        catch (Exception ex)
         {
-            Log.Warning($"No se ha podido mirar qué ocupa el {ReaderTitle}: {ex.Message}");
-            SpaceStatus = $"No se ha podido leer: {ex.Message}";
+            if (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+            {
+                Log.Warning($"No se ha podido mirar qué ocupa el {ReaderTitle}: {ex.Message}");
+            }
+            else Log.Error($"No se ha podido mirar qué ocupa el {ReaderTitle}", ex);
+            if (cancellation == _spaceAnalysis)
+            {
+                // Lo de antes ya no vale: se quita y se dice por qué no hay nada.
+                _spaceReport = null;
+                foreach (var item in SpaceItems) item.PropertyChanged -= SpaceItem_Changed;
+                SpaceItems.Clear();
+                SpaceRestText = SpaceSystemText = "";
+                SpaceError = $"No se ha podido mirar qué hay en el {ReaderTitle} ({ex.Message.TrimEnd('.')}). Comprueba que sigue conectado y vuelve a intentarlo.";
+            }
         }
         finally
         {
@@ -694,7 +792,7 @@ public sealed class EbookState : INotifyPropertyChanged
         NotifySpace();
         if (deleted.Any(i => i.Book is not null || i.Kind == SpaceKind.Book)) await LoadLibraryAsync();
         if (deleted.Any(i => i.Kind == SpaceKind.Update)) _ = CheckFirmwareAsync();
-        await AnalyzeSpaceAsync();
+        await SpaceChangedAsync();
     }
 
     // ---- Actualizar el Kindle ----
@@ -896,10 +994,9 @@ public sealed class EbookState : INotifyPropertyChanged
         });
         if (Reader != reader) return;
         reader.RefreshSpace();
-        NotifySpace();
         if (outcome == TaskOutcome.Completed) SetCopied(update.Version);
         else if (error is not null) SetFirmware(FirmwareState.Available, $"Hay una actualización: la {update.Version}", $"No se ha podido copiar: {error}");
-        if (_spaceReport is not null) await AnalyzeSpaceAsync();
+        await SpaceChangedAsync();
     }
 
     private static Task OnUi(Action action) => Application.Current.Dispatcher.InvokeAsync(action).Task;

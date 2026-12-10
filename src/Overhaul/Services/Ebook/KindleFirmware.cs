@@ -182,7 +182,7 @@ public static partial class KindleFirmware
             {
                 using var source = File.OpenRead(file);
                 reader.WriteFrom(update.FileName, source, source.Length, done =>
-                    context.Report($"Copiando la actualización al {reader.Name}… {done:P0}", 80 + 20 * done));
+                    context.Report($"Copiando la actualización al {reader.Name}… {done:P0}", 80 + 20 * done), token);
             }, token);
             reader.RefreshSpace();
             Log.Success($"Actualización {update.Version} copiada al {reader.Name} ({update.FileName}). Falta instalarla desde el propio Kindle.");

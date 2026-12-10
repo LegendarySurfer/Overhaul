@@ -9,6 +9,9 @@ public enum ReaderKind { Kindle, Kobo, PocketBook, Tolino, Other }
 public sealed record ReaderFile(string Path, long Size, DateTime Modified, string? MtpId = null)
 {
     public string Name => System.IO.Path.GetFileName(Path);
+
+    /// <summary>Lo que distingue a un archivo de otro: por MTP, su id (puede haber dos con el mismo nombre); si no, la ruta.</summary>
+    public string Key => MtpId is { } id ? "mtp:" + id : Path.ToUpperInvariant();
 }
 
 /// <summary>
@@ -53,17 +56,26 @@ public abstract class EbookReader
     public abstract byte[] Read(ReaderFile file);
     public abstract byte[]? ReadFile(string path);
 
-    public void Write(string path, byte[] data, Action<double>? progress = null)
+    public void Write(string path, byte[] data, Action<double>? progress = null, CancellationToken token = default)
     {
         using var source = new MemoryStream(data, writable: false);
-        WriteFrom(path, source, data.Length, progress);
+        WriteFrom(path, source, data.Length, progress, token);
     }
 
-    /// <summary>Escribe un archivo leyendo de un flujo: para los grandes (una actualización del Kindle pasa de 500 MB).</summary>
-    public abstract void WriteFrom(string path, Stream source, long length, Action<double>? progress = null);
+    /// <summary>
+    /// Escribe un archivo leyendo de un flujo: para los grandes (una actualización del Kindle pasa de 500 MB). Si se cancela
+    /// a medias, no queda nada escrito.
+    /// </summary>
+    public abstract void WriteFrom(string path, Stream source, long length, Action<double>? progress = null, CancellationToken token = default);
 
     /// <summary>Borra un archivo o una carpeta entera. No pasa nada si no existe.</summary>
     public abstract void Delete(string path);
+
+    /// <summary>Borra un archivo ya listado (por MTP puede haber dos con el mismo nombre: se borra justo ese).</summary>
+    public virtual void Delete(ReaderFile file) => Delete(file.Path);
+
+    /// <summary>Si el lector sigue conectado (para no seguir intentándolo cuando se ha desenchufado).</summary>
+    public abstract bool IsConnected();
 
     public abstract void RefreshSpace();
 
@@ -76,8 +88,8 @@ public abstract class EbookReader
 
     private static readonly string[] BookExtensions =
     [
-        ".azw3", ".azw", ".mobi", ".prc", ".kfx", ".azw8", ".pdf", ".epub", ".txt", ".fb2", ".cbz", ".cbr", ".djvu", ".rtf",
-        ".doc", ".docx", ".html", ".htm",
+        ".azw3", ".azw", ".mobi", ".prc", ".kfx", ".azw8", ".azw4", ".azw1", ".tpz", ".pdf", ".epub", ".txt", ".fb2", ".cbz", ".cbr",
+        ".djvu", ".rtf", ".doc", ".docx", ".html", ".htm",
     ];
 
     // Carpetas del sistema de cada lector y las de notas de Kindle (.sdr), que nunca tienen libros.
@@ -109,6 +121,7 @@ public sealed class DriveReader : EbookReader
     public override List<ReaderFile> ListBooks()
     {
         var result = new List<ReaderFile>();
+        if (!Directory.Exists(Root)) throw new DirectoryNotFoundException($"El lector ya no está en {Root.TrimEnd('\\')}");
         var start = Full(BooksFolder);
         if (!Directory.Exists(start)) return result;
         var pending = new Stack<string>([start]);
@@ -166,11 +179,11 @@ public sealed class DriveReader : EbookReader
 
     public override byte[]? ReadFile(string path) => File.Exists(Full(path)) ? File.ReadAllBytes(Full(path)) : null;
 
-    public override void WriteFrom(string path, Stream source, long length, Action<double>? progress = null)
+    public override void WriteFrom(string path, Stream source, long length, Action<double>? progress = null, CancellationToken token = default)
     {
         var target = Full(path);
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        // Primero a un temporal y luego se renombra: si se desconecta a medias, no queda un archivo roto con su nombre.
+        // Primero a un temporal y luego se renombra: si se desconecta o se cancela a medias, no queda un archivo roto con su nombre.
         var temporary = target + ".overhaul-tmp";
         try
         {
@@ -181,6 +194,7 @@ public sealed class DriveReader : EbookReader
                 int read;
                 while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
                 {
+                    token.ThrowIfCancellationRequested();
                     output.Write(buffer, 0, read);
                     done += read;
                     progress?.Invoke(length > 0 ? (double)done / length : 1);
@@ -203,6 +217,8 @@ public sealed class DriveReader : EbookReader
         else if (Directory.Exists(full)) Directory.Delete(full, recursive: true);
     }
 
+    public override bool IsConnected() => Directory.Exists(Root);
+
     public override void RefreshSpace()
     {
         try
@@ -211,7 +227,7 @@ public sealed class DriveReader : EbookReader
             Capacity = drive.TotalSize;
             Free = drive.AvailableFreeSpace;
         }
-        catch (IOException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 }
 
@@ -301,19 +317,39 @@ public sealed class MtpReader : EbookReader
         return session.Find(Full(path)) is { IsFolder: false } item ? session.Read(item.Id) : null;
     }
 
-    public override void WriteFrom(string path, Stream source, long length, Action<double>? progress = null)
+    public override void WriteFrom(string path, Stream source, long length, Action<double>? progress = null, CancellationToken token = default)
     {
         using var session = Mtp.Open(PnpId);
         var parts = Full(path).Split('/');
         var parent = session.Find(parts[0])?.Id ?? throw new IOException($"No se encuentra {parts[0]} en el lector.");
         foreach (var folder in parts[1..^1]) parent = session.EnsureFolder(parent, folder);
-        session.Write(parent, parts[^1], source, length, progress);
+        session.Write(parent, parts[^1], source, length, progress, token);
     }
 
     public override void Delete(string path)
     {
         using var session = Mtp.Open(PnpId);
         if (session.Find(Full(path)) is { } item) session.Delete(item.Id);
+    }
+
+    public override void Delete(ReaderFile file)
+    {
+        if (file.MtpId is null)
+        {
+            Delete(file.Path);
+            return;
+        }
+        using var session = Mtp.Open(PnpId);
+        session.Delete(file.MtpId);
+    }
+
+    public override bool IsConnected()
+    {
+        try { return Mtp.Devices().Any(d => d.PnpId == PnpId); }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidCastException or UnauthorizedAccessException)
+        {
+            return true; // Si no se puede saber, se da por conectado: el siguiente intento lo dirá.
+        }
     }
 
     public override void RefreshSpace()
@@ -323,7 +359,7 @@ public sealed class MtpReader : EbookReader
             using var session = Mtp.Open(PnpId);
             if (session.Find(Storage) is { } storage) (Capacity, Free) = session.StorageSpace(storage.Id);
         }
-        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or IOException) { }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or IOException or UnauthorizedAccessException) { }
     }
 }
 
@@ -374,21 +410,34 @@ public static class EbookReaders
             }
         }
 
-        try
+        List<MtpDeviceInfo> devices;
+        try { devices = Mtp.Devices(); }
+        catch (Exception ex) when (IsMtpError(ex))
         {
-            foreach (var device in Mtp.Devices())
+            Log.Debug($"No se han podido buscar aparatos MTP: {ex.Message}");
+            return readers;
+        }
+        // Cada aparato por separado: uno que no se deja abrir (bloqueado, en «solo carga»…) no deja sin ver a los demás.
+        foreach (var device in devices)
+        {
+            try
             {
                 if (FromMtp(device) is not { } reader) continue;
                 reader.RefreshSpace();
                 readers.Add(reader);
             }
-        }
-        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidCastException)
-        {
-            Log.Debug($"No se han podido buscar aparatos MTP: {ex.Message}");
+            catch (Exception ex) when (IsMtpError(ex))
+            {
+                Log.Debug($"No se ha podido abrir el aparato MTP «{device.FriendlyName}»: {ex.Message}");
+            }
         }
         return readers;
     }
+
+    // Lo que puede dar un aparato MTP que no responde, está bloqueado o se ha desconectado (E_ACCESSDENIED llega como
+    // UnauthorizedAccessException, E_INVALIDARG como ArgumentException y «no encontrado» como FileNotFoundException).
+    private static bool IsMtpError(Exception ex) =>
+        ex is System.Runtime.InteropServices.COMException or InvalidCastException or UnauthorizedAccessException or IOException or ArgumentException;
 
     private static EbookReader? FromDrive(string root, UsbDisk disk, UsbPartition partition)
     {
@@ -438,13 +487,21 @@ public static class EbookReaders
         if (isUsbMass) return null;
 
         var names = $"{device.FriendlyName} {device.Manufacturer} {device.Description}".ToLowerInvariant();
-        var brand = Brands.FirstOrDefault(b => names.Contains(b.Text) || (b.Kind == ReaderKind.Kindle && names.Contains("amazon")));
+        var brand = Brands.FirstOrDefault(b => names.Contains(b.Text));
+        // Si solo dice «Amazon», puede ser una tablet Fire: es un Kindle solo si tiene sus carpetas (abajo).
+        var onlyAmazon = brand.Text is null && names.Contains("amazon");
+        if (onlyAmazon) brand = Brands.First(b => b.Kind == ReaderKind.Kindle);
         if (brand.Text is null) return null;
 
         using var session = Mtp.Open(device.PnpId);
         var storages = session.List("DEVICE");
         var storage = storages.FirstOrDefault(s => s.Name.Contains("Internal", StringComparison.OrdinalIgnoreCase)) ?? storages.FirstOrDefault();
         if (storage is null) return null;
+        if (onlyAmazon && (session.Find($"{storage.Name}/documents") is not { IsFolder: true } ||
+                           session.Find($"{storage.Name}/system/version.txt") is not { IsFolder: false }))
+        {
+            return null;
+        }
         var books = brand.Kind == ReaderKind.Kindle ? "documents"
             : session.List(storage.Id).FirstOrDefault(o => o.IsFolder && o.Name.Equals("Books", StringComparison.OrdinalIgnoreCase))?.Name ?? "";
         var software = "";
@@ -475,6 +532,6 @@ public static class EbookReaders
     private static string ReadText(string path)
     {
         try { return File.Exists(path) ? File.ReadAllText(path) : ""; }
-        catch (IOException) { return ""; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ""; }
     }
 }

@@ -250,8 +250,11 @@ public sealed class MtpSession : IDisposable
         Write(parentId, name, source, data.Length, progress);
     }
 
-    /// <summary>Como Write, pero leyendo de un flujo (para archivos grandes, sin cargarlos enteros en memoria).</summary>
-    public void Write(string parentId, string name, Stream source, long length, Action<double>? progress = null)
+    /// <summary>
+    /// Como Write, pero leyendo de un flujo (para archivos grandes, sin cargarlos enteros en memoria). Si falla o se cancela
+    /// a medias, el archivo nuevo no se crea.
+    /// </summary>
+    public void Write(string parentId, string name, Stream source, long length, Action<double>? progress = null, CancellationToken token = default)
     {
         foreach (var old in List(parentId).Where(o => !o.IsFolder && string.Equals(o.Name, name, StringComparison.OrdinalIgnoreCase)))
         {
@@ -287,11 +290,18 @@ public sealed class MtpSession : IDisposable
                     int read;
                     while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
                     {
+                        token.ThrowIfCancellationRequested();
                         stream.Write(buffer, read, written);
                         done += read;
                         progress?.Invoke(length > 0 ? (double)done / length : 1);
                     }
                     if (done != length) throw new IOException($"Se esperaban {length} bytes y se han leído {done}.");
+                }
+                catch
+                {
+                    // Sin Commit el aparato no crea el archivo; Revert se lo dice ya (si sigue conectado).
+                    try { stream.Revert(); } catch (COMException) { }
+                    throw;
                 }
                 finally { Marshal.FreeCoTaskMem(written); }
                 stream.Commit(0);
