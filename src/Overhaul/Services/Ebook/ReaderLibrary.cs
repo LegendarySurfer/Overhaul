@@ -43,9 +43,10 @@ public sealed class ReaderBook : INotifyPropertyChanged
 
     public string SizeText => FormatSize(File.Size);
 
+    // (Lo que no llega a 1 KB cuenta como 1 KB; solo lo vacío sale como 0 KB.)
     public static string FormatSize(long bytes) => bytes >= 1_000_000
         ? ByteSize.Capacity(bytes)
-        : Math.Max(1, bytes / 1000).ToString(System.Globalization.CultureInfo.GetCultureInfo("es-ES")) + " KB";
+        : (bytes <= 0 ? 0 : Math.Max(1, bytes / 1000)).ToString(System.Globalization.CultureInfo.GetCultureInfo("es-ES")) + " KB";
     public string Details => $"{Format} · {SizeText}";
     public string FileName => File.Name;
     public string Initial => Title.Length > 0 ? char.ToUpperInvariant(Title[0]).ToString() : "?";
@@ -108,8 +109,7 @@ public static partial class ReaderLibrary
                 LoadDetails(reader, book, thumbnails);
             }
             // Un libro raro o dañado se queda con su nombre de archivo, sin cortar la lectura de los demás.
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or BookFormatException
-                                           or NotSupportedException or FileFormatException or InvalidOperationException or ArgumentException)
+            catch (Exception ex) when (ex is UnauthorizedAccessException or BookFormatException || BookImages.IsUnreadable(ex))
             {
                 Log.Debug($"No se han podido leer los datos de {book.File.Path}: {ex.Message}");
             }
@@ -195,7 +195,7 @@ public static partial class ReaderLibrary
     {
         if (cover is null) return null;
         try { return cover.Length > 150_000 ? BookImages.Thumbnail(cover, 360, 85) : cover; }
-        catch (Exception ex) when (ex is NotSupportedException or FileFormatException or InvalidOperationException or ArgumentException or IOException)
+        catch (Exception ex) when (BookImages.IsUnreadable(ex))
         {
             return cover;
         }
@@ -253,9 +253,7 @@ public static partial class ReaderLibrary
                 book.KindleCover = KindleCover.Ok;
                 repaired++;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException
-                                           or BookFormatException or NotSupportedException or FileFormatException or InvalidOperationException
-                                           or ArgumentException)
+            catch (Exception ex) when (ex is UnauthorizedAccessException or BookFormatException || BookImages.IsUnreadable(ex))
             {
                 // Si el que falla es el Kindle (desconectado), no tiene sentido seguir con los demás.
                 if (!reader.IsConnected()) throw;

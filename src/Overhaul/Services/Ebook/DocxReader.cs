@@ -19,11 +19,30 @@ public static class DocxReader
     private static readonly XNamespace V = "urn:schemas-microsoft-com:vml";
     private static readonly XNamespace Rel = "http://schemas.openxmlformats.org/package/2006/relationships";
     private static readonly XNamespace Dc = "http://purl.org/dc/elements/1.1/";
+    private static readonly XNamespace Mc = "http://schemas.openxmlformats.org/markup-compatibility/2006";
 
     public static BookContent Read(string path, CancellationToken token = default)
     {
-        using var zip = ZipFile.OpenRead(path);
-        return new Converter(zip, token).Convert();
+        ZipArchive zip;
+        try
+        {
+            zip = ZipFile.OpenRead(path);
+        }
+        catch (InvalidDataException)
+        {
+            // Un .docx con contraseña no es un zip sino un archivo cifrado de Office (como los .doc antiguos).
+            throw new BookFormatException(IsOfficeContainer(path)
+                ? "El documento de Word está protegido con contraseña (o es un .doc antiguo con otra extensión): quítale la contraseña o guárdalo como .docx en Word y vuelve a añadirlo."
+                : "El documento de Word está dañado: no se puede abrir.");
+        }
+        using (zip) return new Converter(zip, token).Convert();
+    }
+
+    private static bool IsOfficeContainer(string path)
+    {
+        Span<byte> head = stackalloc byte[8];
+        using var file = File.OpenRead(path);
+        return file.ReadAtLeast(head, 8, throwOnEndOfStream: false) == 8 && head.SequenceEqual(new byte[] { 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1 });
     }
 
     private sealed class Converter(ZipArchive zip, CancellationToken token)
@@ -36,6 +55,8 @@ public static class DocxReader
         private readonly Dictionary<string, XElement> endnotes = new(StringComparer.Ordinal);
         private readonly HashSet<string> anchors = new(StringComparer.Ordinal);
         private readonly List<HtmlElement> notes = [];
+        // Los cuadros de texto que van saliendo en el párrafo que se está leyendo.
+        private List<XElement> boxes = [];
         private XElement? defaultParagraph;
         private XElement? defaultRun;
         private string? defaultStyle;
@@ -135,9 +156,17 @@ public static class DocxReader
                     chapter = builder.NewChapter();
                     lists.Clear();
                 }
-                var paragraph = Paragraph(block, level);
+                var paragraph = Paragraph(block, level, out var textBoxes);
                 if (paragraph is null)
                 {
+                    if (textBoxes is not null)
+                    {
+                        // Un párrafo vacío que solo sujeta cuadros de texto.
+                        lists.Clear();
+                        chapter.Append(textBoxes);
+                        empty = 0;
+                        continue;
+                    }
                     // Los párrafos vacíos seguidos (para dejar espacio) quedan en una línea en blanco.
                     if (++empty == 1 && lists.Count == 0 && chapter.Children.LastOrDefault() is HtmlElement { LocalName: "p" or "ul" or "ol" or "table" or "div" } last &&
                         last.Get("class") != "espacio")
@@ -160,11 +189,13 @@ public static class DocxReader
                     }
                     var li = new HtmlElement("li");
                     foreach (var node in paragraph.Children.ToList()) li.Append(node);
+                    if (textBoxes is not null) li.Append(textBoxes);
                     lists[^1].List.Append(li);
                     continue;
                 }
                 lists.Clear();
                 chapter.Append(paragraph);
+                if (textBoxes is not null) chapter.Append(textBoxes);
             }
             TrimSpacers(chapter);
 
@@ -333,12 +364,19 @@ public static class DocxReader
 
         private static bool IsImage(XElement element) => element.Name == A + "blip" || element.Name == V + "imagedata";
 
-        private HtmlElement? Paragraph(XElement paragraph, int level)
+        // El párrafo y, aparte, sus cuadros de texto (como un recuadro para poner detrás de él), o null si no tiene.
+        private HtmlElement? Paragraph(XElement paragraph, int level, out HtmlElement? textBoxes)
         {
             var pPr = paragraph.Element(W + "pPr");
             var styleId = Val(pPr?.Element(W + "pStyle"));
             var element = new HtmlElement(level > 0 ? $"h{level}" : "p");
+            // Lista propia: una nota leída a medio párrafo no se lleva los cuadros de texto del párrafo.
+            var outer = boxes;
+            boxes = [];
             Inline(paragraph, element, styleId.Length > 0 ? styleId : defaultStyle, level > 0);
+            var found = boxes;
+            boxes = outer;
+            textBoxes = TextBoxes(found);
             Unwrap(element);
             // Sangría hecha con un tabulador al principio (habitual en manuscritos)
             var tabIndent = paragraph.Descendants().FirstOrDefault(e => e.Name == W + "t" && e.Value.Length > 0 || e.Name == W + "tab")?.Name == W + "tab";
@@ -367,6 +405,45 @@ public static class DocxReader
             }
             if (classes.Count > 0) element.Set("class", string.Join(' ', classes));
             return element;
+        }
+
+        private HtmlElement? TextBoxes(List<XElement> found)
+        {
+            if (found.Count == 0) return null;
+            var box = new HtmlElement("div");
+            box.Set("class", "recuadro");
+            foreach (var content in found) AppendBlocks(content, box);
+            return box.Children.Count > 0 ? box : null;
+        }
+
+        // Los párrafos y tablas de un cuadro de texto o de una celda, con sus propios cuadros de texto detrás.
+        private void AppendBlocks(XElement parent, HtmlElement into)
+        {
+            foreach (var block in Blocks(parent))
+            {
+                if (block.Name == W + "tbl")
+                {
+                    into.Append(Table(block));
+                    continue;
+                }
+                if (Paragraph(block, 0, out var textBoxes) is { } p)
+                {
+                    p.RemoveAttribute("class");
+                    into.Append(p);
+                }
+                if (textBoxes is not null) into.Append(textBoxes);
+            }
+        }
+
+        // Los elementos de un dibujo sin entrar en sus cuadros de texto (que se leen aparte).
+        private static IEnumerable<XElement> OutsideTextBoxes(XElement parent)
+        {
+            foreach (var element in parent.Elements())
+            {
+                yield return element;
+                if (element.Name == W + "txbxContent") continue;
+                foreach (var inner in OutsideTextBoxes(element)) yield return inner;
+            }
         }
 
         // Quita los espacios del principio y del final (los tabuladores de sangría, sobre todo).
@@ -462,6 +539,10 @@ public static class DocxReader
                 {
                     Inline(name == W + "sdt" ? element.Element(W + "sdtContent") ?? element : element, into, paragraphStyle, heading);
                 }
+                else if (name == Mc + "AlternateContent" && (element.Element(Mc + "Choice") ?? element.Element(Mc + "Fallback")) is { } branch)
+                {
+                    Inline(branch, into, paragraphStyle, heading);
+                }
             }
         }
 
@@ -512,14 +593,32 @@ public static class DocxReader
                 }
                 else if (name == W + "drawing" || name == W + "pict" || name == W + "object")
                 {
-                    var blip = child.Descendants().FirstOrDefault(IsImage);
-                    if (blip is not null && ImageData(blip) is { } data && builder.AddImage(data) is { } src)
+                    // Todas sus imágenes (un grupo puede llevar varias) y, aparte, sus cuadros de texto.
+                    var description = child.Descendants(Wp + "docPr").FirstOrDefault();
+                    var seen = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var element in OutsideTextBoxes(child))
                     {
-                        var img = new HtmlElement("img");
-                        img.Set("src", src);
-                        var description = child.Descendants(Wp + "docPr").FirstOrDefault();
-                        img.Set("alt", description?.Attribute("descr")?.Value ?? description?.Attribute("title")?.Value ?? "");
-                        nodes.Add(img);
+                        if (element.Name == W + "txbxContent") boxes.Add(element);
+                        else if (IsImage(element) && seen.Add(element.Attribute(R + "embed")?.Value ?? element.Attribute(R + "id")?.Value ?? "") &&
+                                 ImageData(element) is { } data && builder.AddImage(data) is { } src)
+                        {
+                            var img = new HtmlElement("img");
+                            img.Set("src", src);
+                            img.Set("alt", description?.Attribute("descr")?.Value ?? description?.Attribute("title")?.Value ?? "");
+                            nodes.Add(img);
+                        }
+                    }
+                }
+                else if (name == Mc + "AlternateContent")
+                {
+                    // Lo nuevo de Word (cuadros de texto, grupos…) con su versión para programas antiguos: vale la primera que dé algo.
+                    foreach (var branch in child.Elements(Mc + "Choice").Concat(child.Elements(Mc + "Fallback")))
+                    {
+                        var before = boxes.Count;
+                        var inner = RunContent(branch);
+                        if (inner.Count == 0 && boxes.Count == before) continue;
+                        nodes.AddRange(inner);
+                        break;
                     }
                 }
                 else if (name == W + "footnoteReference" || name == W + "endnoteReference")
@@ -556,18 +655,21 @@ public static class DocxReader
             var firstParagraph = true;
             foreach (var paragraph in note.Elements(W + "p"))
             {
-                var p = Paragraph(paragraph, 0) ?? (firstParagraph ? new HtmlElement("p") : null);
-                if (p is null) continue;
-                p.RemoveAttribute("class");
-                if (firstParagraph)
+                var p = Paragraph(paragraph, 0, out var textBoxes) ?? (firstParagraph ? new HtmlElement("p") : null);
+                if (p is not null)
                 {
-                    var back = BookBuilder.Element("a", $"{number}.");
-                    back.Set("href", $"#llamada{number}");
-                    p.Insert(0, new HtmlText(" "));
-                    p.Insert(0, back);
-                    firstParagraph = false;
+                    p.RemoveAttribute("class");
+                    if (firstParagraph)
+                    {
+                        var back = BookBuilder.Element("a", $"{number}.");
+                        back.Set("href", $"#llamada{number}");
+                        p.Insert(0, new HtmlText(" "));
+                        p.Insert(0, back);
+                        firstParagraph = false;
+                    }
+                    container.Append(p);
                 }
-                container.Append(p);
+                if (textBoxes is not null) container.Append(textBoxes);
             }
             notes.Add(container);
             return reference;
@@ -586,15 +688,8 @@ public static class DocxReader
                 {
                     var td = new HtmlElement(header ? "th" : "td");
                     if (int.TryParse(Val(cell.Element(W + "tcPr")?.Element(W + "gridSpan")), out var span) && span > 1) td.Set("colspan", span.ToString());
-                    foreach (var block in cell.Elements())
-                    {
-                        if (block.Name == W + "p" && Paragraph(block, 0) is { } p)
-                        {
-                            p.RemoveAttribute("class");
-                            td.Append(p);
-                        }
-                        else if (block.Name == W + "tbl") td.Append(Table(block));
-                    }
+                    // Como en el cuerpo: también lo que va dentro de controles de contenido.
+                    AppendBlocks(cell, td);
                     tr.Append(td);
                 }
                 result.Append(tr);

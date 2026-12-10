@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.IO;
+using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -173,6 +174,19 @@ public static class BookImport
                     cover = PdfCover.Render(stream, 600);
                     break;
                 }
+                case ".cbz":
+                {
+                    // Cómic: un zip de imágenes, una por página. La portada es la primera.
+                    using var zip = ZipFile.OpenRead(path);
+                    var first = zip.Entries.Where(e => BookPath.MediaTypeOf(e.Name).StartsWith("image/", StringComparison.Ordinal))
+                        .OrderBy(e => e.FullName, StringComparer.OrdinalIgnoreCase).FirstOrDefault()
+                        ?? throw new BookFormatException("No es un cómic CBZ: no tiene imágenes dentro.");
+                    using var entry = first.Open();
+                    using var bytes = new MemoryStream();
+                    entry.CopyTo(bytes);
+                    cover = bytes.ToArray();
+                    break;
+                }
                 default:
                 {
                     var book = BookSources.Load(path);
@@ -226,6 +240,15 @@ public static class BookImport
     {
         if (pending.HasDrm) return "Tiene DRM (protección anticopia): este lector no lo puede abrir y no se puede convertir.";
         if (pending.IsOldMobi) return "Es un MOBI antiguo: solo lo leen los Kindle, y no se puede convertir a otros formatos.";
+        if (IsComic(pending.SourcePath))
+        {
+            return kind switch
+            {
+                null => "Los cómics CBZ no se convierten: se pasan tal cual a un Kobo o un PocketBook (conecta uno para añadirlo).",
+                ReaderKind.Kindle => "Los Kindle no leen cómics CBZ y no se convierten: se pueden pasar tal cual a un Kobo o un PocketBook.",
+                _ => "Este lector no lee cómics CBZ: se pueden pasar tal cual a un Kobo o un PocketBook.",
+            };
+        }
         return kind == ReaderKind.Kindle ? "Los Kindle no leen este formato y no se puede convertir." : "Este lector no lee este formato y no se puede convertir.";
     }
 
@@ -250,6 +273,10 @@ public static class BookImport
     private const string PdfTip =
         "Los PDF se copian tal cual: la página se ve igual que en papel, pero la letra no se puede agrandar y en pantallas de 6\" se lee pequeño. Bien para manuales, cómics o documentos con dibujos; para novelas, mejor el original (Word, EPUB…) convertido.";
 
+    private const string CbzTip = "Cómic en imágenes, una por página: este lector lo abre tal cual, sin convertir.";
+
+    private static bool IsComic(string path) => Path.GetExtension(path).Equals(".cbz", StringComparison.OrdinalIgnoreCase);
+
     private static List<FormatChoice> Choices(PendingBook pending, ReaderTarget? target)
     {
         var kind = target?.Kind;
@@ -262,6 +289,12 @@ public static class BookImport
         if (extension == ".pdf")
         {
             choices.Add(new FormatChoice(OutputFormat.AsIs, "PDF tal cual", PdfTip, true));
+            return choices;
+        }
+        if (IsComic(pending.SourcePath))
+        {
+            // Kobo y PocketBook leen los CBZ; no se convierten a nada.
+            if (kind is ReaderKind.Kobo or ReaderKind.PocketBook) choices.Add(new FormatChoice(OutputFormat.AsIs, "CBZ tal cual", CbzTip, true));
             return choices;
         }
 
@@ -383,8 +416,9 @@ public static class BookImport
         }
         book.Metadata.AuthorSort ??= SortName(book.Metadata.Authors.FirstOrDefault() ?? "");
 
-        // Sin portada, una sencilla con el título y el autor: así no sale en blanco en la biblioteca.
-        if (book.CoverImage is null || book.Get(book.CoverImage) is not { IsImage: true })
+        // Sin portada (o con una que no se puede leer, como un SVG o una imagen dañada), una sencilla con el título y el autor:
+        // así no sale en blanco en la biblioteca.
+        if (book.CoverImage is null || book.Get(book.CoverImage) is not { IsImage: true } coverResource || BookImages.Size(coverResource.Data) is null)
         {
             var generated = BookImages.GenerateCover(book.Metadata.Title, book.Metadata.AuthorText);
             book.Add(new BookResource("images/overhaul-portada.jpg", "image/jpeg", generated));
@@ -417,17 +451,22 @@ public static class BookImport
     /// <summary>Dónde va el libro en el lector: carpeta del autor y «Título - Autor».</summary>
     public static string Destination(EbookReader reader, PendingBook pending, string extension)
     {
-        var title = Sanitize(pending.Title.Length > 0 ? pending.Title : Path.GetFileNameWithoutExtension(pending.SourcePath));
-        var author = Sanitize(pending.Author);
         var firstAuthor = pending.Author.Split([" & ", ";"], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? "";
         var folder = Sanitize(pending.AuthorSort is { Length: > 0 } sort && pending.Author.Trim() == pending.OriginalAuthor ? sort : SortName(firstAuthor));
-        var name = author.Length > 0 ? $"{title} - {author}" : title;
-        if (name.Length > 120) name = name[..120].TrimEnd();
         var parts = new List<string>();
         if (reader.BooksFolder.Length > 0) parts.Add(reader.BooksFolder);
         if (folder.Length > 0) parts.Add(folder);
-        parts.Add(name + extension);
+        parts.Add(FileName(pending) + extension);
         return string.Join('/', parts);
+    }
+
+    /// <summary>«Título - Autor» (sin extensión), válido como nombre de archivo.</summary>
+    private static string FileName(PendingBook pending)
+    {
+        var title = Sanitize(pending.Title.Length > 0 ? pending.Title : Path.GetFileNameWithoutExtension(pending.SourcePath));
+        var author = Sanitize(pending.Author);
+        var name = author.Length > 0 ? $"{title} - {author}" : title;
+        return name.Length > 120 ? name[..120].TrimEnd() : name;
     }
 
     /// <summary>Lo convierte y lo copia al lector (con su miniatura de portada, en los Kindle). Devuelve dónde ha quedado.</summary>
@@ -452,8 +491,9 @@ public static class BookImport
         // Kindle con unidad: la portada que enseña es una miniatura aparte (si falta, saca la genérica de Amazon).
         if (reader.CanWriteThumbnails && prepared.Asin is not null && prepared.Cover is not null)
         {
+            // Si la portada no se puede leer, el libro ya está copiado: se avisa sin darlo por fallido.
             try { ReaderLibrary.WriteKindleThumbnail(reader, prepared.Asin, prepared.CdeType ?? "EBOK", prepared.Cover); }
-            catch (Exception ex) when (ex is IOException or NotSupportedException or InvalidOperationException or ArgumentException)
+            catch (Exception ex) when (BookImages.IsUnreadable(ex))
             {
                 Log.Warning($"No se ha podido poner la portada de «{pending.Title}» en el Kindle: {ex.Message}");
             }
@@ -467,11 +507,11 @@ public static class BookImport
     {
         context.Report($"Convirtiendo «{pending.Title}» ({index + 1} de {total})…", 100.0 * index / total);
         var prepared = Prepare(pending, null, context.Token);
-        var title = Sanitize(pending.Title.Length > 0 ? pending.Title : Path.GetFileNameWithoutExtension(pending.SourcePath));
-        var author = Sanitize(pending.Author);
-        var name = (author.Length > 0 ? $"{title} - {author}" : title) + prepared.Extension;
-        var path = Path.Combine(folder, name);
-        File.WriteAllBytes(path, prepared.Data);
+        // Nunca se sobrescribe nada (ni el original, si está en la misma carpeta): «Título - Autor (2).epub», como Windows.
+        var name = FileName(pending);
+        var path = Path.Combine(folder, name + prepared.Extension);
+        for (var n = 2; File.Exists(path) || Directory.Exists(path); n++) path = Path.Combine(folder, $"{name} ({n}){prepared.Extension}");
+        using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write)) output.Write(prepared.Data);
         Log.Success($"«{pending.Title}» guardado en {path}.");
         return path;
     }

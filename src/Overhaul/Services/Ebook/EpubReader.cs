@@ -80,6 +80,7 @@ public static class EpubReader
             }
             book.Spine.AddRange(later.Where(p => !book.Spine.Contains(p)));
             if (book.Spine.Count == 0) throw new BookFormatException("El EPUB no tiene ningún capítulo.");
+            AddLinkedDocuments(book, manifest);
             book.RightToLeft = spine?.Attribute("page-progression-direction")?.Value == "rtl";
 
             ReadMetadata(opf, book.Metadata);
@@ -109,8 +110,57 @@ public static class EpubReader
                     book.Landmarks.Add(new Landmark(type, reference.Attribute("title")?.Value ?? "", fragment is null ? target : $"{target}#{fragment}"));
                 }
             }
+            UseManifestCase(book);
             return book;
         }
+    }
+
+    /// <summary>
+    /// Los HTML del manifiesto que no están en el orden de lectura pero a los que se enlaza (las notas de algunos EPUB 2)
+    /// van al final, como lo no lineal: si no, sus enlaces se quedarían rotos y en AZW3 se perdería su contenido.
+    /// </summary>
+    private static void AddLinkedDocuments(BookContent book, Dictionary<string, (string Path, string MediaType, string Properties)> manifest)
+    {
+        var outside = manifest.Values
+            .Where(i => i.MediaType is "application/xhtml+xml" or "text/html" && !i.Properties.Split(' ').Contains("nav") &&
+                        book.Resources.ContainsKey(i.Path) && !book.Spine.Contains(i.Path, StringComparer.OrdinalIgnoreCase))
+            .ToDictionary(i => i.Path, i => i.Path, StringComparer.OrdinalIgnoreCase);
+        if (outside.Count == 0) return;
+        var pending = new Queue<string>(book.Spine);
+        while (pending.TryDequeue(out var path) && outside.Count > 0)
+        {
+            var html = HtmlParser.Parse(TextDecoding.Decode(book.Get(path)!.Data));
+            foreach (var link in html.Descendants().Where(e => e.LocalName is "a" or "area"))
+            {
+                if (link.Get("href") is not { } href || href.StartsWith('#') || BookPath.IsExternal(href)) continue;
+                if (!outside.Remove(BookPath.Resolve(path, href).Path, out var target)) continue;
+                book.Spine.Add(target);
+                pending.Enqueue(target);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Las rutas de la portada, el índice y la guía, con las mayúsculas del manifiesto. Un mismo archivo puede aparecer
+    /// escrito de otra forma («Images/Cover.jpg» y «../images/cover.jpg»), y los lectores que distinguen mayúsculas (como
+    /// el Kobo) no lo encontrarían.
+    /// </summary>
+    private static void UseManifestCase(BookContent book)
+    {
+        string? Canonical(string? path) => path is null ? null : book.Get(path)?.Path ?? path;
+        string CanonicalHref(string href) => href.IndexOf('#') is var hash and >= 0 ? Canonical(href[..hash]) + href[hash..] : Canonical(href)!;
+        void Toc(List<TocEntry> entries)
+        {
+            foreach (var entry in entries)
+            {
+                entry.Href = CanonicalHref(entry.Href);
+                Toc(entry.Children);
+            }
+        }
+        book.CoverImage = Canonical(book.CoverImage);
+        book.CoverPage = Canonical(book.CoverPage);
+        Toc(book.Toc);
+        for (var i = 0; i < book.Landmarks.Count; i++) book.Landmarks[i] = book.Landmarks[i] with { Href = CanonicalHref(book.Landmarks[i].Href) };
     }
 
     /// <summary>
@@ -295,7 +345,7 @@ public static class EpubReader
         if (guide is not null)
         {
             var path = BookPath.Resolve(opfPath, guide).Path;
-            if (book.Spine.Contains(path)) return path;
+            if (book.Spine.FirstOrDefault(p => p.Equals(path, StringComparison.OrdinalIgnoreCase)) is { } inSpine) return inSpine;
         }
         // Si el primer capítulo es solo una imagen, es la portada.
         var first = book.Spine[0];
