@@ -143,7 +143,8 @@
                 <StackPanel Margin="54,20,0,0" Visibility="{Binding HasSpaceBar, Converter={StaticResource BoolToVisibility}}">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Click="AnalyzeSpace_Click" VerticalAlignment="Center" AutomationProperties.Name="Ver qué ocupa más"
-                                ToolTip="Mira todo lo que hay en el lector y enseña lo que más ocupa, para borrar lo que sobre">
+                                ToolTip="Mira todo lo que hay en el lector y enseña lo que más ocupa, para borrar lo que sobre"
+                                IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource IconText}" Text="&#xE9F9;" FontSize="14" />
                                 <TextBlock Text="Ver qué ocupa más" Margin="8,0,0,0" />
@@ -221,7 +222,8 @@
                                     IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
                             <Button Content="Cambiar modelo" Margin="12,0,0,0" Click="ChangeModel_Click"
                                     ToolTip="¿No es este modelo? Elígelo a mano (se recuerda para este Kindle)"
-                                    Visibility="{Binding CanChangeModel, Converter={StaticResource BoolToVisibility}}" />
+                                    Visibility="{Binding CanChangeModel, Converter={StaticResource BoolToVisibility}}"
+                                    IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
                             <Button Content="{Binding InstallFirmwareText}" Margin="12,0,0,0" Style="{StaticResource AccentButtonStyle}"
                                     Click="InstallFirmware_Click" IsEnabled="{Binding CanInstallFirmware}"
                                     ToolTip="Descarga la actualización oficial de Amazon y la copia a la raíz del Kindle"
@@ -268,6 +270,7 @@
                             <ComboBox ItemsSource="{x:Static ebook:EbookState.KindleModelOptions}" SelectedItem="{Binding PickedModel}"
                                       HorizontalAlignment="Left" MinWidth="360" Margin="0,10,0,0" MaxDropDownHeight="420"
                                       DropDownClosed="ModelPicker_DropDownClosed"
+                                      IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}"
                                       ToolTip="El modelo de tu Kindle (sale en Configuración → Opciones del dispositivo → Información del dispositivo)"
                                       Visibility="{Binding ShowModelPicker, Converter={StaticResource BoolToVisibility}}" />
                             <TextBlock Text="{Binding FirmwareSteps}" Style="{StaticResource SecondaryText}" Margin="0,6,0,0" TextWrapping="Wrap"
@@ -585,7 +588,8 @@
                                     ToolTip="{Binding File.Path}">
                                 <Border.ContextMenu>
                                     <ContextMenu>
-                                        <MenuItem Header="Borrar del lector…" Click="Delete_Click">
+                                        <MenuItem Header="Borrar del lector…" Click="Delete_Click"
+                                                  IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
                                             <MenuItem.Icon>
                                                 <TextBlock Style="{StaticResource IconText}" Text="&#xE74D;" FontSize="14" />
                                             </MenuItem.Icon>

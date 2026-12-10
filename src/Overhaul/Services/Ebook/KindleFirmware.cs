@@ -147,12 +147,8 @@ public static partial class KindleFirmware
         context.Report("Comprobando el espacio del Kindle…");
         var old = await Task.Run(() => OnReader(reader), token);
         reader.RefreshSpace();
-        var available = reader.Free + old.Sum(o => o.File.Size);
-        if (update.Size > 0 && available < update.Size + SpareSpace)
-        {
-            throw new IOException($"No cabe en el {reader.Name}: la actualización ocupa {ReaderBook.FormatSize(update.Size)} y quedan " +
-                                  $"{ReaderBook.FormatSize(reader.Free)} libres. Libera espacio (en «Ver qué ocupa más»).");
-        }
+        // Si Amazon no ha dado el tamaño, se comprueba con lo descargado (antes de quitar nada del Kindle).
+        if (update.Size > 0) EnsureFits(reader, old, update.Size);
 
         var folder = AppPaths.Ensure(Path.Combine(Path.GetTempPath(), "Overhaul", "kindle"));
         var file = Path.Combine(folder, update.FileName);
@@ -170,6 +166,11 @@ public static partial class KindleFirmware
             }, token);
             Check(partial, update);
             File.Move(partial, file, overwrite: true);
+            if (update.Size <= 0)
+            {
+                reader.RefreshSpace();
+                EnsureFits(reader, old, new FileInfo(file).Length);
+            }
 
             foreach (var leftover in old)
             {
@@ -195,6 +196,15 @@ public static partial class KindleFirmware
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Debug($"No se ha podido borrar {path}: {ex.Message}"); }
             }
         }
+    }
+
+    // Cabe si lo libre más lo que ocupan las actualizaciones viejas (que se van a quitar) llega para la nueva y algo de margen.
+    // Si no se ha podido leer el espacio del lector (capacidad 0), no se frena: ya avisará la copia.
+    private static void EnsureFits(EbookReader reader, List<CopiedUpdate> old, long size)
+    {
+        if (reader.Capacity <= 0 || reader.Free + old.Sum(o => o.File.Size) >= size + SpareSpace) return;
+        throw new IOException($"No cabe en el {reader.Name}: la actualización ocupa {ReaderBook.FormatSize(size)} y quedan " +
+                              $"{ReaderBook.FormatSize(reader.Free)} libres. Libera espacio (en «Ver qué ocupa más»).");
     }
 
     // Que lo descargado sea el archivo entero y una actualización de Kindle (empiezan por «SP01», «FC02»…) y no, por

@@ -366,15 +366,20 @@ public sealed class EbookState : INotifyPropertyChanged
     public async Task RepairCoversAsync()
     {
         if (Reader is not { CanWriteThumbnails: true } reader) return;
+        var books = _books.ToList();
         var repaired = 0;
+        List<string> failed = [];
         var outcome = await TaskManager.Current.RunAsync("Reparar las portadas del Kindle", context =>
         {
-            repaired = ReaderLibrary.RepairCovers(reader, _books, context);
+            (repaired, failed) = ReaderLibrary.RepairCovers(reader, books, context);
             return Task.CompletedTask;
         });
         if (outcome == TaskOutcome.Completed)
         {
-            Log.Success(repaired == 1 ? "Portada reparada en 1 libro." : $"Portadas reparadas en {repaired} libros.");
+            var done = repaired == 1 ? "Portada reparada en 1 libro" : $"Portadas reparadas en {repaired} libros";
+            if (failed.Count == 0) Log.Success(done + ".");
+            else Log.Warning($"{done}; {(failed.Count == 1 ? "1 no se ha podido reparar" : $"{failed.Count} no se han podido reparar")}: " +
+                             string.Join(", ", failed.Select(t => $"«{t}»")) + ".");
         }
         NotifyLibrary();
     }
@@ -994,7 +999,9 @@ public sealed class EbookState : INotifyPropertyChanged
         });
         if (Reader != reader) return;
         reader.RefreshSpace();
-        if (outcome == TaskOutcome.Completed) SetCopied(update.Version);
+        // Si entretanto se ha elegido otro modelo, lo copiado era para el anterior: se vuelve a mirar qué hay.
+        if (KindleModel?.Key != update.Model.Key) _ = CheckFirmwareAsync();
+        else if (outcome == TaskOutcome.Completed) SetCopied(update.Version);
         else if (error is not null) SetFirmware(FirmwareState.Available, $"Hay una actualización: la {update.Version}", $"No se ha podido copiar: {error}");
         await SpaceChangedAsync();
     }

@@ -50,9 +50,14 @@ public sealed class ReaderBook : INotifyPropertyChanged
     public string FileName => File.Name;
     public string Initial => Title.Length > 0 ? char.ToUpperInvariant(Title[0]).ToString() : "?";
 
+    // Sin distinguir mayúsculas ni tildes: «perez» encuentra «Pérez».
+    private static readonly System.Globalization.CompareInfo SearchCompare = System.Globalization.CultureInfo.GetCultureInfo("es-ES").CompareInfo;
+    private const System.Globalization.CompareOptions SearchOptions =
+        System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace;
+
     public bool Matches(string query) =>
-        Title.Contains(query, StringComparison.CurrentCultureIgnoreCase) || Author.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
-        File.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase);
+        SearchCompare.IndexOf(Title, query, SearchOptions) >= 0 || SearchCompare.IndexOf(Author, query, SearchOptions) >= 0 ||
+        SearchCompare.IndexOf(File.Name, query, SearchOptions) >= 0;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -220,11 +225,12 @@ public static partial class ReaderLibrary
 
     /// <summary>
     /// Vuelve a poner la portada de los libros que el Kindle enseña sin ella (miniatura que falta o la genérica de Amazon),
-    /// sacándola de cada libro. Devuelve cuántas se han arreglado.
+    /// sacándola de cada libro. Un libro que no se puede leer se salta (y se cuenta) sin parar los demás.
     /// </summary>
-    public static int RepairCovers(EbookReader reader, IEnumerable<ReaderBook> books, TaskContext ctx)
+    public static (int Repaired, List<string> Failed) RepairCovers(EbookReader reader, IEnumerable<ReaderBook> books, TaskContext ctx)
     {
-        if (!reader.CanWriteThumbnails) return 0;
+        var failed = new List<string>();
+        if (!reader.CanWriteThumbnails) return (0, failed);
         var broken = books.Where(b => b.CoverBroken && b.Asin is not null).ToList();
         var repaired = 0;
         for (var i = 0; i < broken.Count; i++)
@@ -232,13 +238,30 @@ public static partial class ReaderLibrary
             ctx.Token.ThrowIfCancellationRequested();
             var book = broken[i];
             ctx.Report($"Portada de «{book.Title}» ({i + 1} de {broken.Count})…", 100.0 * i / broken.Count);
-            using var stream = Open(reader, book.File);
-            if (MobiReader.ReadInfo(stream, out var cover) is null || cover is null) continue;
-            WriteKindleThumbnail(reader, book.Asin!, book.CdeType ?? "EBOK", cover);
-            book.KindleCover = KindleCover.Ok;
-            repaired++;
+            try
+            {
+                using var stream = Open(reader, book.File);
+                if (MobiReader.ReadInfo(stream, out var cover) is null || cover is null)
+                {
+                    Log.Warning($"«{book.Title}»: no se ha encontrado su portada dentro del libro ({book.File.Path}).");
+                    failed.Add(book.Title);
+                    continue;
+                }
+                WriteKindleThumbnail(reader, book.Asin!, book.CdeType ?? "EBOK", cover);
+                book.KindleCover = KindleCover.Ok;
+                repaired++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException
+                                           or BookFormatException or NotSupportedException or FileFormatException or InvalidOperationException
+                                           or ArgumentException)
+            {
+                // Si el que falla es el Kindle (desconectado), no tiene sentido seguir con los demás.
+                if (!reader.IsConnected()) throw;
+                Log.Warning($"«{book.Title}»: no se ha podido reparar su portada ({ex.Message.TrimEnd('.')}).");
+                failed.Add(book.Title);
+            }
         }
-        return repaired;
+        return (repaired, failed);
     }
 
     // ---- Borrar ----

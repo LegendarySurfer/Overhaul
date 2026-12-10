@@ -135,7 +135,9 @@ public sealed class MtpSession : IDisposable
                 var type = Guid(values, WpdKeys.ContentType);
                 var isFolder = type == WpdKeys.FolderType || type == WpdKeys.FunctionalObjectType;
                 var size = (long)ULong(values, WpdKeys.ObjectSize);
-                return new MtpObject(id, name, isFolder, size, DateTime.MinValue);
+                // Para «Añadidos recientemente»: la fecha de modificación o, si el aparato no la da, la de creación.
+                var modified = Date(values, WpdKeys.DateModified) ?? Date(values, WpdKeys.DateCreated) ?? DateTime.MinValue;
+                return new MtpObject(id, name, isFolder, size, modified);
             }
             finally { Marshal.ReleaseComObject(values); }
         }
@@ -357,6 +359,32 @@ public sealed class MtpSession : IDisposable
         }
         catch (COMException) { return 0; }
     }
+
+    /// <summary>Una fecha (WPD la da como VT_DATE; se admite también VT_FILETIME). Null si el aparato no la tiene.</summary>
+    internal static DateTime? Date(IPortableDeviceValues values, PropertyKey key)
+    {
+        var variant = Marshal.AllocCoTaskMem(24);
+        try
+        {
+            Marshal.Copy(new byte[24], 0, variant, 24);
+            values.GetValue(ref key, variant);
+            try
+            {
+                return Marshal.ReadInt16(variant) switch
+                {
+                    7 => DateTime.FromOADate(BitConverter.Int64BitsToDouble(Marshal.ReadInt64(variant, 8))), // VT_DATE
+                    64 => DateTime.FromFileTime(Marshal.ReadInt64(variant, 8)), // VT_FILETIME
+                    _ => null,
+                };
+            }
+            finally { PropVariantClear(variant); }
+        }
+        catch (Exception ex) when (ex is COMException or ArgumentException) { return null; }
+        finally { Marshal.FreeCoTaskMem(variant); }
+    }
+
+    [DllImport("ole32.dll")]
+    private static extern int PropVariantClear(IntPtr variant);
 }
 
 // ---- Definiciones de la API (sacadas de las bibliotecas de tipos de PortableDeviceApi.dll y PortableDeviceTypes.dll) ----
@@ -388,6 +416,8 @@ internal static class WpdKeys
     public static PropertyKey ContentType => new(Object, 7);
     public static PropertyKey ObjectSize => new(Object, 11);
     public static PropertyKey OriginalFileName => new(Object, 12);
+    public static PropertyKey DateCreated => new(Object, 18);
+    public static PropertyKey DateModified => new(Object, 19);
     public static PropertyKey ResourceDefault => new(new Guid("E81E79BE-34F0-41BF-B53F-F1A06AE87842"), 0);
     public static PropertyKey ClientName => new(Client, 2);
     public static PropertyKey ClientMajor => new(Client, 3);
