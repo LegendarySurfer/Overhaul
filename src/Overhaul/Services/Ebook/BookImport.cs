@@ -184,7 +184,8 @@ public static class BookImport
                 }
             }
         }
-        catch (Exception ex) when (ex is BookFormatException or IOException or UnauthorizedAccessException or InvalidDataException or System.Xml.XmlException)
+        catch (Exception ex) when (ex is BookFormatException or IOException or UnauthorizedAccessException or InvalidDataException or System.Xml.XmlException
+                                       or NotSupportedException)
         {
             pending.Status = ex is BookFormatException ? ex.Message : $"No se puede leer: {ex.Message}";
             pending.Unreadable = true;

@@ -107,7 +107,9 @@ public static partial class ReaderLibrary
             {
                 LoadDetails(reader, book, thumbnails);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or BookFormatException)
+            // Un libro raro o dañado se queda con su nombre de archivo, sin cortar la lectura de los demás.
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or BookFormatException
+                                           or NotSupportedException or FileFormatException or InvalidOperationException or ArgumentException)
             {
                 Log.Debug($"No se han podido leer los datos de {book.File.Path}: {ex.Message}");
             }

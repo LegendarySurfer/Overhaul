@@ -1,5 +1,4 @@
 using System.IO;
-using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 
@@ -10,7 +9,6 @@ public static class Fb2Reader
 {
     public static BookContent Read(string path)
     {
-        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         XDocument document;
         try
         {

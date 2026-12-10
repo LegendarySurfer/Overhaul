@@ -14,6 +14,9 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Las codificaciones antiguas (Windows-1252 de los MOBI viejos, las que declaran los FB2, TXT y HTML…) no vienen
+        // de serie en .NET: se añaden una vez para toda la aplicación.
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
         // Abierto por la versión de antes para instalarse en su lugar: hace el cambio y se cierra (ver SelfUpdater).
         if (SelfUpdater.RunInstallerIfAsked(e.Args))
         {

@@ -627,12 +627,6 @@ public static class DocxReader
     /// <summary>Deshace los contenedores de texto sin formato que deja la conversión.</summary>
     internal static void Unwrap(HtmlElement root)
     {
-        foreach (var span in root.Descendants().Where(e => e.Get("data-sin-formato") is not null).ToList())
-        {
-            if (span.Parent is not { } parent) continue;
-            var index = parent.Children.IndexOf(span);
-            foreach (var child in span.Children.ToList()) parent.Insert(index++, child);
-            span.Remove();
-        }
+        foreach (var span in root.Descendants().Where(e => e.Get("data-sin-formato") is not null)) span.Unwrap();
     }
 }

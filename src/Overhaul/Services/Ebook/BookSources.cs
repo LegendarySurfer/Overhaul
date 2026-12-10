@@ -163,13 +163,7 @@ public static partial class BookSources
         if (!string.IsNullOrWhiteSpace(author)) builder.Metadata.Authors.Add(author.Trim());
         builder.Metadata.Language = html.Get("lang") ?? html.Get("xml:lang") ?? "es";
 
-        string? Local(string? href)
-        {
-            if (string.IsNullOrWhiteSpace(href) || BookPath.IsExternal(href) || href.StartsWith('#')) return null;
-            var (relative, _) = BookPath.Resolve("x", href);
-            var full = Path.GetFullPath(Path.Combine(folder, relative.Replace('/', Path.DirectorySeparatorChar)));
-            return File.Exists(full) ? full : null;
-        }
+        string? Local(string? href) => FileNear(folder, href);
 
         // Estilos: las hojas enlazadas y los <style>, con sus imágenes de fondo y fuentes.
         foreach (var element in html.Descendants())
@@ -187,9 +181,13 @@ public static partial class BookSources
             css = CssUrl().Replace(css, m =>
             {
                 var target = m.Groups[2].Value.Trim();
+                if (BookPath.IsData(target))
+                {
+                    var data = BookPath.DataContent(target);
+                    return (data is null ? null : builder.AddFile(data, null)) is { } inner ? $"url(\"../{inner}\")" : "url()";
+                }
                 if (BookPath.IsExternal(target)) return m.Value;
-                var full = Path.GetFullPath(Path.Combine(cssFolder, Uri.UnescapeDataString(target.Split('#', '?')[0]).Replace('/', Path.DirectorySeparatorChar)));
-                if (!File.Exists(full)) return "url()";
+                if (FileNear(cssFolder, target) is not { } full) return "url()";
                 var added = builder.AddFile(File.ReadAllBytes(full), Path.GetFileName(full));
                 return added is null ? "url()" : $"url(\"../{added}\")";
             });
@@ -203,6 +201,7 @@ public static partial class BookSources
         {
             body = body.Children.OfType<HtmlElement>().First();
         }
+        RemoveOfficeMarkup(body);
 
         foreach (var element in body.Descendants())
         {
@@ -212,8 +211,10 @@ public static partial class BookSources
                     element.Remove();
                     break;
                 case "img":
-                    var src = Local(element.Get("src"));
-                    var image = src is null ? null : builder.AddImage(File.ReadAllBytes(src));
+                    // Las imágenes metidas en el propio HTML («data:») o en un archivo junto a él.
+                    var src = element.Get("src") ?? "";
+                    var bytes = BookPath.IsData(src) ? BookPath.DataContent(src) : Local(src) is { } file ? File.ReadAllBytes(file) : null;
+                    var image = bytes is null ? null : builder.AddImage(bytes);
                     if (image is null) element.Remove();
                     else element.Set("src", image);
                     break;
@@ -236,6 +237,49 @@ public static partial class BookSources
             chapter.Append(node);
         }
         return builder.Build();
+    }
+
+    /// <summary>
+    /// Las páginas guardadas desde Word llevan etiquetas y atributos de Office («o:p», «v:shape», «v:shapes="…"»…) que, sin
+    /// sus espacios de nombres, dejan el XHTML mal formado. Los dibujos VML y los datos de Word se quitan; del resto de
+    /// etiquetas se deja su contenido. Lo que va dentro de un SVG o de MathML se respeta.
+    /// </summary>
+    private static void RemoveOfficeMarkup(HtmlElement body)
+    {
+        foreach (var element in body.Descendants())
+        {
+            if (element.Parent is null || InForeign(element)) continue;
+            element.Attributes.RemoveAll(a => a.Name.Contains(':') && !a.Name.StartsWith("xml:", StringComparison.OrdinalIgnoreCase) &&
+                                              !a.Name.StartsWith("xmlns", StringComparison.OrdinalIgnoreCase));
+            if (!element.Name.Contains(':')) continue;
+            if (element.Name.StartsWith("v:", StringComparison.OrdinalIgnoreCase) || element.Name.StartsWith("w:", StringComparison.OrdinalIgnoreCase)) element.Remove();
+            else element.Unwrap();
+        }
+
+        static bool InForeign(HtmlElement element)
+        {
+            for (var e = element; e is not null; e = e.Parent)
+            {
+                if (e.LocalName is "svg" or "math") return true;
+            }
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// El archivo al que apunta un enlace relativo desde una carpeta («img/a.png», «../imagenes/a.png»). Null si no es local
+    /// o no existe.
+    /// </summary>
+    private static string? FileNear(string folder, string? href)
+    {
+        if (string.IsNullOrWhiteSpace(href) || BookPath.IsExternal(href) || href.StartsWith('#')) return null;
+        try
+        {
+            var relative = Uri.UnescapeDataString(href.Split('#', '?')[0].Trim());
+            var full = Path.GetFullPath(Path.Combine(folder, relative.Replace('/', Path.DirectorySeparatorChar)));
+            return File.Exists(full) ? full : null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException) { return null; }
     }
 
     [GeneratedRegex(@"url\(\s*(['""]?)([^'"")]+)\1\s*\)", RegexOptions.IgnoreCase)]

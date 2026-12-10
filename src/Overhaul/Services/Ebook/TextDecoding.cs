@@ -6,9 +6,8 @@ namespace Overhaul.Services.Ebook;
 /// <summary>Convierte a texto los archivos de los libros, adivinando su codificación si no la dicen.</summary>
 public static partial class TextDecoding
 {
+    // Las codificaciones antiguas (Windows-1252 y demás) las registra App al arrancar.
     private static readonly UTF8Encoding StrictUtf8 = new(false, throwOnInvalidBytes: true);
-
-    static TextDecoding() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
     public static string Decode(byte[] data)
     {

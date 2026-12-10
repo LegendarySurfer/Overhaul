@@ -141,6 +141,26 @@ public static class BookPath
         href.StartsWith("tel:", StringComparison.OrdinalIgnoreCase) || href.StartsWith("data:", StringComparison.OrdinalIgnoreCase) ||
         href.StartsWith("javascript:", StringComparison.OrdinalIgnoreCase);
 
+    public static bool IsData(string href) => href.StartsWith("data:", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Lo que lleva dentro un «data:» («data:image/png;base64,…»: las imágenes metidas en el propio HTML o CSS). Null si
+    /// no es uno o está mal.
+    /// </summary>
+    public static byte[]? DataContent(string href)
+    {
+        var comma = href.IndexOf(',');
+        if (!IsData(href) || comma < 0) return null;
+        var payload = Unescape(href[(comma + 1)..]);
+        try
+        {
+            return href[..comma].EndsWith(";base64", StringComparison.OrdinalIgnoreCase)
+                ? Convert.FromBase64String(payload.Trim())
+                : System.Text.Encoding.UTF8.GetBytes(payload);
+        }
+        catch (FormatException) { return null; }
+    }
+
     private static string Unescape(string href)
     {
         try { return Uri.UnescapeDataString(href); }

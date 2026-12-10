@@ -73,7 +73,7 @@ internal sealed class Kf8Build(BookContent book, CancellationToken token)
     private readonly List<byte[]> _flows = [[]];
     private readonly Dictionary<string, int> _cssFlows = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _inlineCss = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, int> _svgFlows = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string?> _svgImages = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<FileParts> _files = [];
     private readonly Dictionary<string, FileParts> _byPath = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<(string Path, string? Fragment)> _links = [];
@@ -257,7 +257,10 @@ internal sealed class Kf8Build(BookContent book, CancellationToken token)
                     break;
                 case "img":
                     var src = element.Get("src");
-                    var reference = src is null || BookPath.IsExternal(src) ? null : ImageReference(BookPath.Resolve(path, src).Path);
+                    var reference = src is null ? null
+                        : BookPath.IsData(src) ? EmbedData(src)
+                        : BookPath.IsExternal(src) ? null
+                        : ImageReference(BookPath.Resolve(path, src).Path);
                     if (reference is null) element.Remove();
                     else element.Set("src", reference);
                     break;
@@ -304,12 +307,9 @@ internal sealed class Kf8Build(BookContent book, CancellationToken token)
     private void PrepareSvg(HtmlElement svg, string path)
     {
         var inside = svg.Descendants();
-        var images = inside.Where(e => e.LocalName == "image").ToList();
-        var drawing = inside.Any(e => e.LocalName is not ("image" or "title" or "desc" or "g" or "defs" or "metadata"));
-        if (images.Count == 1 && !drawing)
+        if (SingleImage(svg) is { } single)
         {
-            var href = images[0].Get("xlink:href") ?? images[0].Get("href");
-            var reference = href is null ? null : ImageReference(BookPath.Resolve(path, href).Path);
+            var reference = SingleImageReference(single, path);
             if (reference is null)
             {
                 svg.Remove();
@@ -334,13 +334,31 @@ internal sealed class Kf8Build(BookContent book, CancellationToken token)
             if (element.LocalName != "image") continue;
             var attribute = element.Get("xlink:href") is not null ? "xlink:href" : "href";
             var href = element.Get(attribute);
-            if (href is null || BookPath.IsExternal(href)) continue;
-            var reference = Embed(BookPath.Resolve(path, href).Path);
+            if (href is null || (BookPath.IsExternal(href) && !BookPath.IsData(href))) continue;
+            var reference = BookPath.IsData(href) ? EmbedData(href) : Embed(BookPath.Resolve(path, href).Path);
             if (reference is null) element.Remove();
             else element.Set(attribute, reference);
         }
         if (usesXlink && svg.Get("xmlns:xlink") is null) svg.Set("xmlns:xlink", "http://www.w3.org/1999/xlink");
     }
+
+    // Un SVG que solo enmarca una imagen (las portadas de Sigil, Calibre y otros): su <image>. Null si dibuja algo más.
+    private static HtmlElement? SingleImage(HtmlElement svg)
+    {
+        var inside = svg.Descendants();
+        var images = inside.Where(e => e.LocalName == "image").ToList();
+        var drawing = inside.Any(e => e.LocalName is not ("image" or "title" or "desc" or "g" or "defs" or "metadata"));
+        return images.Count == 1 && !drawing ? images[0] : null;
+    }
+
+    // La referencia a la imagen de ese SVG (su ruta es relativa al archivo donde está el SVG).
+    private string? SingleImageReference(HtmlElement image, string path) =>
+        (image.Get("xlink:href") ?? image.Get("href")) switch
+        {
+            null => null,
+            var href when BookPath.IsData(href) => EmbedData(href),
+            var href => ImageReference(BookPath.Resolve(path, href).Path),
+        };
 
     private static bool IsForeign(HtmlElement element)
     {
@@ -512,6 +530,7 @@ internal sealed class Kf8Build(BookContent book, CancellationToken token)
     private string RewriteCssUrls(string css, string basePath) => Kf8Writer.CssUrl().Replace(css, m =>
     {
         var href = m.Groups[2].Value.Trim();
+        if (BookPath.IsData(href)) return EmbedData(href) is { } inner ? $"url({inner})" : m.Value;
         if (BookPath.IsExternal(href) || href.StartsWith('#') || href.StartsWith("kindle:", StringComparison.Ordinal)) return m.Value;
         var reference = Embed(BookPath.Resolve(basePath, href).Path);
         return reference is null ? m.Value : $"url({reference})";
@@ -521,16 +540,22 @@ internal sealed class Kf8Build(BookContent book, CancellationToken token)
     {
         if (book.Get(path) is { MediaType: "image/svg+xml" } svg)
         {
-            if (!_svgFlows.TryGetValue(path, out var flow))
+            if (_svgImages.TryGetValue(path, out var known)) return known;
+            _svgImages[path] = null; // Mientras se prepara (por si el SVG se enlaza a sí mismo).
+            var element = HtmlParser.Parse(TextDecoding.Decode(svg.Data)).Descendants().FirstOrDefault(e => e.LocalName == "svg");
+            string? reference = null;
+            if (element is not null && SingleImage(element) is { } single)
             {
-                var root = HtmlParser.Parse(TextDecoding.Decode(svg.Data));
-                var element = root.Descendants().FirstOrDefault(e => e.LocalName == "svg");
-                if (element is null) return null;
-                PrepareSvg(element, path);
-                flow = AddFlow(XhtmlWriter.ToBytes(element));
-                _svgFlows[path] = flow;
+                // Un SVG que solo enmarca una imagen (una portada): la imagen misma, que todos los Kindle muestran.
+                reference = SingleImageReference(single, path);
             }
-            return $"kindle:flow:{KindleIndex.ToBase32(flow, 4)}?mime=image/svg+xml";
+            else if (element is not null)
+            {
+                PrepareSvg(element, path);
+                reference = $"kindle:flow:{KindleIndex.ToBase32(AddFlow(XhtmlWriter.ToBytes(element)), 4)}?mime=image/svg+xml";
+            }
+            _svgImages[path] = reference;
+            return reference;
         }
         return Embed(path);
     }
@@ -542,11 +567,7 @@ internal sealed class Kf8Build(BookContent book, CancellationToken token)
         string? reference = null;
         if (book.Get(path) is { } resource)
         {
-            if (resource.IsImage && BookImages.ForKindle(resource.Data) is { } image)
-            {
-                _resources.Add(image.Data);
-                reference = $"kindle:embed:{KindleIndex.ToBase32(_resources.Count, 4)}?mime={image.MediaType}";
-            }
+            if (resource.IsImage) reference = AddImage(resource.Data);
             else if (resource.IsFont && FontFiles.ToSfnt(resource.Data) is { } font)
             {
                 _resources.Add(FontRecord(font));
@@ -557,6 +578,23 @@ internal sealed class Kf8Build(BookContent book, CancellationToken token)
         }
         _embedded[path] = reference;
         return reference;
+    }
+
+    // Una imagen metida en el propio XHTML o CSS («data:image/png;base64,…»): se añade como las demás.
+    private string? EmbedData(string uri)
+    {
+        if (_embedded.TryGetValue(uri, out var known)) return known;
+        var reference = BookPath.DataContent(uri) is { } data ? AddImage(data) : null;
+        _embedded[uri] = reference;
+        return reference;
+    }
+
+    // Una imagen como recurso del libro (pasada a un formato que lea el Kindle); null si no se puede.
+    private string? AddImage(byte[] data)
+    {
+        if (BookImages.ForKindle(data) is not { } image) return null;
+        _resources.Add(image.Data);
+        return $"kindle:embed:{KindleIndex.ToBase32(_resources.Count, 4)}?mime={image.MediaType}";
     }
 
     private static byte[] FontRecord(byte[] font)

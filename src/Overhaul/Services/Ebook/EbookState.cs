@@ -145,9 +145,11 @@ public sealed class EbookState : INotifyPropertyChanged
 #endif
             var previous = Reader;
             LogChanges(readers);
+            var same = previous is null ? null : readers.FirstOrDefault(r => r.Key == previous.Key && r.Kind == previous.Kind);
+            // El mismo lector se queda con el objeto de antes: así la lista de lectores lo sigue teniendo elegido.
+            if (same is not null && !reloadLibrary) readers[readers.IndexOf(same)] = previous!;
             Readers = readers;
             Notify(nameof(Readers), nameof(HasSeveralReaders));
-            var same = previous is null ? null : readers.FirstOrDefault(r => r.Key == previous.Key && r.Kind == previous.Kind);
             if (same is not null && !reloadLibrary)
             {
                 // El mismo lector: se actualiza el espacio libre sin recargar la biblioteca.

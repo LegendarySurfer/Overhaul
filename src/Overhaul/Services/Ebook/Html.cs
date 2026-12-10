@@ -79,6 +79,15 @@ public sealed class HtmlElement(string name) : HtmlNode
         node.Parent = null;
     }
 
+    /// <summary>Quita la etiqueta y deja su contenido en su sitio.</summary>
+    public void Unwrap()
+    {
+        if (Parent is not { } parent) return;
+        var index = parent.Children.IndexOf(this);
+        foreach (var child in Children.ToList()) parent.Insert(index++, child);
+        Remove();
+    }
+
     /// <summary>Todos los elementos de dentro, en orden de documento. Es una lista: se puede modificar el árbol mientras se recorre.</summary>
     public List<HtmlElement> Descendants()
     {
