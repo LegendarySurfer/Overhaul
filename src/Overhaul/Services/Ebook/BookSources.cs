@@ -35,11 +35,9 @@ public static partial class BookSources
             ".txt" or ".md" => FromText(path),
             _ => throw new BookFormatException($"No se pueden convertir archivos {extension}."),
         };
-        if (book.Metadata.Title.Length == 0) book.Metadata.Title = ReaderLibrary.FromFileName(Path.GetFileName(path)).Title;
-        if (book.Metadata.Authors.Count == 0 && ReaderLibrary.FromFileName(Path.GetFileName(path)).Author is { Length: > 0 } author)
-        {
-            book.Metadata.Authors.Add(author);
-        }
+        var (fileTitle, fileAuthor) = ReaderLibrary.FromFileName(Path.GetFileName(path));
+        if (book.Metadata.Title.Length == 0) book.Metadata.Title = fileTitle;
+        if (book.Metadata.Authors.Count == 0 && fileAuthor.Length > 0) book.Metadata.Authors.Add(fileAuthor);
         return book;
     }
 
@@ -158,7 +156,7 @@ public static partial class BookSources
         var html = HtmlParser.Parse(TextDecoding.Decode(File.ReadAllBytes(path)), xml: path.EndsWith(".xhtml", StringComparison.OrdinalIgnoreCase));
         var head = HtmlParser.Head(html);
         var builder = new BookBuilder();
-        builder.Metadata.Title = string.Join(' ', (head?.Find("title")?.InnerText ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        builder.Metadata.Title = BookText.Collapse(head?.Find("title")?.InnerText);
         var author = head?.Descendants().FirstOrDefault(e => e.LocalName == "meta" && e.Get("name")?.ToLowerInvariant() is "author" or "dc.creator")?.Get("content");
         if (!string.IsNullOrWhiteSpace(author)) builder.Metadata.Authors.Add(author.Trim());
         builder.Metadata.Language = html.Get("lang") ?? html.Get("xml:lang") ?? "es";
@@ -248,21 +246,12 @@ public static partial class BookSources
     {
         foreach (var element in body.Descendants())
         {
-            if (element.Parent is null || InForeign(element)) continue;
+            if (element.Parent is null || element.IsForeign) continue;
             element.Attributes.RemoveAll(a => a.Name.Contains(':') && !a.Name.StartsWith("xml:", StringComparison.OrdinalIgnoreCase) &&
                                               !a.Name.StartsWith("xmlns", StringComparison.OrdinalIgnoreCase));
             if (!element.Name.Contains(':')) continue;
             if (element.Name.StartsWith("v:", StringComparison.OrdinalIgnoreCase) || element.Name.StartsWith("w:", StringComparison.OrdinalIgnoreCase)) element.Remove();
             else element.Unwrap();
-        }
-
-        static bool InForeign(HtmlElement element)
-        {
-            for (var e = element; e is not null; e = e.Parent)
-            {
-                if (e.LocalName is "svg" or "math") return true;
-            }
-            return false;
         }
     }
 
@@ -331,7 +320,6 @@ internal sealed class BookBuilder
     public BookBuilder() => AddStyle(DefaultCss);
 
     public BookMetadata Metadata => book.Metadata;
-    public bool RightToLeft { get => book.RightToLeft; set => book.RightToLeft = value; }
 
     /// <summary>La portada (ruta dentro del libro).</summary>
     public string? CoverImage { get; set; }
@@ -444,7 +432,7 @@ internal sealed class BookBuilder
             var first = true;
             foreach (var heading in chapter.Body.Descendants().Where(e => e.LocalName is "h1" or "h2" or "h3"))
             {
-                var title = string.Join(' ', TextWithBreaks(heading).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+                var title = BookText.Collapse(TextWithBreaks(heading));
                 if (title.Length == 0) continue;
                 var level = heading.LocalName[1] - '0';
                 var atStart = first && Squeeze(chapter.Body.InnerText).StartsWith(Squeeze(heading.InnerText), StringComparison.Ordinal);
@@ -525,7 +513,7 @@ internal sealed class BookBuilder
         }
         html.Append(head);
         html.Append(chapter.Body);
-        return [.. "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!DOCTYPE html>\n"u8, .. XhtmlWriter.ToBytes(html)];
+        return XhtmlWriter.ToDocument(html);
     }
 
     private static bool LooksLikeSvg(byte[] data)

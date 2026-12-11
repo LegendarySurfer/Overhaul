@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using Overhaul.Services;
 using Overhaul.Services.Ebook;
 
 namespace Overhaul.Views;
@@ -115,7 +116,7 @@ public partial class EbookView : UserControl
         var (count, size, hasBooks, warnings) = State.SpaceSelection;
         if (count == 0) return;
         var what = count == 1 ? "1 elemento" : $"{count} elementos";
-        var message = $"¿Borrar {what} del {State.ReaderTitle}? Se liberan {ReaderBook.FormatSize(size)}." +
+        var message = $"¿Borrar {what} del {State.ReaderTitle}? Se liberan {ByteSize.FileSize(size)}." +
                       (hasBooks ? "\n\nLos libros se borran con sus notas y subrayados." : "") +
                       (warnings.Count > 0 ? "\n\n" + string.Join("\n", warnings.Select(w => "• " + w)) : "") +
                       "\n\nNo se puede deshacer.";
@@ -136,7 +137,7 @@ public partial class EbookView : UserControl
     private async void InstallFirmware_Click(object sender, RoutedEventArgs e)
     {
         if (State.AvailableUpdate is not { } update) return;
-        var size = update.Size > 0 ? $" ({ReaderBook.FormatSize(update.Size)})" : "";
+        var size = update.Size > 0 ? $" ({ByteSize.FileSize(update.Size)})" : "";
         var answer = MessageBox.Show(Window.GetWindow(this)!,
             $"Se descarga de Amazon la actualización oficial {update.Version} para el {update.Model.Name}{size} y se copia a la raíz del Kindle " +
             "(quitando antes las actualizaciones viejas que haya ahí).\n\nNo se instala sola: después la instalas desde el propio Kindle, " +

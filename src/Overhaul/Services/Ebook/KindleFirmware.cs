@@ -1,5 +1,4 @@
 using System.IO;
-using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -161,7 +160,7 @@ public static partial class KindleFirmware
             {
                 var size = total ?? expected;
                 context.Report($"Descargando la actualización {update.Version} de Amazon… " +
-                               $"{ReaderBook.FormatSize(done)}{(size > 0 ? $" de {ReaderBook.FormatSize(size)}" : "")}",
+                               $"{ByteSize.Amount(done)}{(size > 0 ? $" de {ByteSize.Amount(size)}" : "")}",
                     size > 0 ? 80.0 * done / size : null);
             }, token);
             Check(partial, update);
@@ -203,8 +202,8 @@ public static partial class KindleFirmware
     private static void EnsureFits(EbookReader reader, List<CopiedUpdate> old, long size)
     {
         if (reader.Capacity <= 0 || reader.Free + old.Sum(o => o.File.Size) >= size + SpareSpace) return;
-        throw new IOException($"No cabe en el {reader.Name}: la actualización ocupa {ReaderBook.FormatSize(size)} y quedan " +
-                              $"{ReaderBook.FormatSize(reader.Free)} libres. Libera espacio (en «Ver qué ocupa más»).");
+        throw new IOException($"No cabe en el {reader.Name}: la actualización ocupa {ByteSize.FileSize(size)} y quedan " +
+                              $"{ByteSize.FileSize(reader.Free)} libres. Libera espacio (en «Ver qué ocupa más»).");
     }
 
     // Que lo descargado sea el archivo entero y una actualización de Kindle (empiezan por «SP01», «FC02»…) y no, por
@@ -214,7 +213,7 @@ public static partial class KindleFirmware
         var length = new FileInfo(path).Length;
         if (update.Size > 0 && length != update.Size)
         {
-            throw new IOException($"La descarga no está completa ({ReaderBook.FormatSize(length)} de {ReaderBook.FormatSize(update.Size)}).");
+            throw new IOException($"La descarga no está completa ({ByteSize.FileSize(length)} de {ByteSize.FileSize(update.Size)}).");
         }
         var header = new byte[4];
         using (var stream = File.OpenRead(path)) stream.ReadExactly(header);

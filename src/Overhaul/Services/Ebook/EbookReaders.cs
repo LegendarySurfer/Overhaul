@@ -52,7 +52,6 @@ public abstract class EbookReader
     /// <summary>Los archivos de una carpeta, sin entrar en sus subcarpetas («» es la raíz).</summary>
     public abstract List<ReaderFile> ListFolder(string folder);
 
-    public abstract bool Exists(string path);
     public abstract byte[] Read(ReaderFile file);
     public abstract byte[]? ReadFile(string path);
 
@@ -85,7 +84,6 @@ public abstract class EbookReader
     /// <summary>Para elegir entre varios lectores: «Kindle (F:)» o «Kindle (MTP)».</summary>
     public string DisplayName => this is DriveReader drive ? $"{Name} ({drive.Root.TrimEnd('\\')})" : $"{Name} (MTP)";
 
-    public string FreeText => $"{ByteSize.Capacity(Free)} libres de {ByteSize.Capacity(Capacity)}";
 
     // ---- Qué es un libro ----
 
@@ -95,7 +93,8 @@ public abstract class EbookReader
         ".djvu", ".rtf", ".doc", ".docx", ".html", ".htm",
     ];
 
-    // Carpetas del sistema de cada lector y las de notas de Kindle (.sdr), que nunca tienen libros.
+    // Carpetas donde nunca hay libros: las del sistema de cada lector, fuentes, capturas, audiolibros, voces… (las de notas,
+    // .sdr, y las ocultas las salta IsSkippedFolder).
     private static readonly string[] SkippedFolders =
     [
         "system", ".kobo", ".kobo-images", ".adobe-digital-editions", "dictionaries", "System Volume Information", "$RECYCLE.BIN",
@@ -173,8 +172,6 @@ public sealed class DriveReader : EbookReader
             .Select(f => new ReaderFile(Path.GetRelativePath(Root, f.FullName).Replace('\\', '/'), f.Length, f.LastWriteTime))
             .ToList();
     }
-
-    public override bool Exists(string path) => File.Exists(Full(path)) || Directory.Exists(Full(path));
 
     public override byte[] Read(ReaderFile file) => File.ReadAllBytes(Full(file.Path));
 
@@ -305,12 +302,6 @@ public sealed class MtpReader : EbookReader
         return session.List(start.Id).Where(o => !o.IsFolder)
             .Select(o => new ReaderFile(folder.Length == 0 ? o.Name : $"{folder}/{o.Name}", o.Size, o.Modified, o.Id))
             .ToList();
-    }
-
-    public override bool Exists(string path)
-    {
-        using var session = Mtp.Open(PnpId);
-        return session.Find(Full(path)) is not null;
     }
 
     public override byte[] Read(ReaderFile file)

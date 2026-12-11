@@ -27,7 +27,7 @@ public sealed class SpaceItem : INotifyPropertyChanged
     /// <summary>Lo que ocupa comparado con lo que más ocupa (0 a 1), para la barrita.</summary>
     public double Share { get; set; }
 
-    public string SizeText => ReaderBook.FormatSize(Size);
+    public string SizeText => ByteSize.FileSize(Size);
     public bool HasWarning => Warning is not null;
 
     public string KindText => Kind switch
@@ -69,7 +69,7 @@ public enum SpaceSegmentKind { Books, Extras, System, Other, Free }
 /// <summary>Una parte de la barra de espacio del lector.</summary>
 public sealed record SpaceSegment(SpaceSegmentKind Kind, string Name, long Size)
 {
-    public string SizeText => ReaderBook.FormatSize(Size);
+    public string SizeText => ByteSize.FileSize(Size);
     public double Weight => Size;
     public string ToolTip => $"{Name}: {SizeText}";
 }
@@ -80,13 +80,12 @@ public sealed record SpaceReport(
     long Books,
     long Extras,
     long System,
-    long Other,
     int Files);
 
 /// <summary>
 /// Qué ocupa el lector: recorre todos sus archivos y los agrupa en lo que se puede borrar (libros con sus notas,
-/// diccionarios, audiolibros, notas de libros que ya no están, capturas, actualizaciones ya instaladas) y lo que no
-/// (el sistema del lector y lo demás).
+/// diccionarios, audiolibros, notas de libros que ya no están, capturas y archivos de actualización, con las ya
+/// instaladas marcadas) y lo que no (el sistema del lector y lo demás).
 /// </summary>
 public static class ReaderSpace
 {
@@ -130,7 +129,7 @@ public static class ReaderSpace
         var screenshots = new List<ReaderFile>();
         var dictionaries = new List<ReaderFile>();
         var audiobooks = new List<ReaderFile>();
-        long system = 0, other = 0;
+        long system = 0;
 
         foreach (var file in files)
         {
@@ -147,8 +146,8 @@ public static class ReaderSpace
                 var stem = folder[..^4];
                 // Solo son «de libros que ya no están» si no queda ningún archivo con su nombre: las de dos libros que se
                 // llaman igual, o las de un archivo que no se cuenta como libro, se quedan (y cuentan en «Otros»).
-                if (sharedStems.Contains(stem) || otherStems.Contains(stem)) other += file.Size;
-                else if (stems.TryGetValue(stem, out var bookKey)) sidecars[bookKey] = sidecars.GetValueOrDefault(bookKey) + file.Size;
+                if (sharedStems.Contains(stem) || otherStems.Contains(stem)) continue;
+                if (stems.TryGetValue(stem, out var bookKey)) sidecars[bookKey] = sidecars.GetValueOrDefault(bookKey) + file.Size;
                 else orphans[folder] = orphans.GetValueOrDefault(folder) + file.Size;
             }
             else if (bookFiles.ContainsKey(file.Key))
@@ -172,10 +171,7 @@ public static class ReaderSpace
             {
                 audiobooks.Add(file);
             }
-            else
-            {
-                other += file.Size;
-            }
+            // Lo demás cuenta en «Otros», que EbookState calcula como lo usado que no es libros, extras ni sistema.
         }
 
         var items = new List<SpaceItem>();
@@ -222,7 +218,6 @@ public static class ReaderSpace
         if (orphans.Count > 0)
         {
             var size = orphans.Values.Sum();
-            other += size;
             items.Add(new SpaceItem
             {
                 Kind = SpaceKind.OrphanNotes,
@@ -234,7 +229,6 @@ public static class ReaderSpace
         if (screenshots.Count > 0)
         {
             var size = screenshots.Sum(f => f.Size);
-            other += size;
             items.Add(new SpaceItem
             {
                 Kind = SpaceKind.Screenshots, Title = "Capturas de pantalla",
@@ -244,7 +238,6 @@ public static class ReaderSpace
         }
         foreach (var file in updates)
         {
-            other += file.Size;
             var version = KindleFirmware.VersionOf(file.Name);
             var installed = version is not null && installedVersion.Length > 0 && KindleFirmware.Compare(version, installedVersion) <= 0;
             items.Add(new SpaceItem
@@ -260,7 +253,7 @@ public static class ReaderSpace
         items.Sort((a, b) => b.Size.CompareTo(a.Size));
         var largest = Math.Max(1, items.Count > 0 ? items[0].Size : 1);
         foreach (var item in items) item.Share = (double)item.Size / largest;
-        return new SpaceReport(items, books, extras, system, other, files.Count);
+        return new SpaceReport(items, books, extras, system, files.Count);
     }
 
     private const string DictionaryWarning = "Si lo borras, el Kindle lo puede volver a descargar (con wifi) al buscar una palabra.";
@@ -271,7 +264,8 @@ public static class ReaderSpace
         return top.Length > 0 && SystemFolders.Contains(top, StringComparer.OrdinalIgnoreCase);
     }
 
-    // Carpetas que no son de libros aunque tengan archivos que lo parezcan (los diccionarios se cuentan aparte).
+    // Carpetas y archivos que no son libros aunque lo parezcan: diccionarios (se cuentan aparte), audiolibros, capturas,
+    // fuentes, «My Clippings.txt» y las actualizaciones de la raíz.
     private static bool IsSpecialFolder(string path) =>
         path.StartsWith("documents/dictionaries/", StringComparison.OrdinalIgnoreCase) ||
         path.StartsWith("audible/", StringComparison.OrdinalIgnoreCase) ||

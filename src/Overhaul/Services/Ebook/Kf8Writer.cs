@@ -219,7 +219,7 @@ internal sealed class Kf8Build(BookContent book, CancellationToken token)
         body.Set("aid", NextAid());
         foreach (var element in body.Descendants())
         {
-            if (IsForeign(element) || HtmlParser.VoidElements.Contains(element.LocalName)) continue;
+            if (element.IsForeign || HtmlParser.VoidElements.Contains(element.LocalName)) continue;
             element.Set("aid", NextAid());
         }
 
@@ -243,7 +243,7 @@ internal sealed class Kf8Build(BookContent book, CancellationToken token)
         {
             if (element.Parent is null || IsDetached(element, body)) continue;
             var name = element.LocalName;
-            if (Removed.Contains(name) && !IsForeign(element))
+            if (Removed.Contains(name) && !element.IsForeign)
             {
                 element.Remove();
                 continue;
@@ -252,7 +252,7 @@ internal sealed class Kf8Build(BookContent book, CancellationToken token)
 
             switch (name)
             {
-                case "svg" when !IsForeign(element.Parent!):
+                case "svg" when !element.Parent!.IsForeign:
                     PrepareSvg(element, path);
                     break;
                 case "img":
@@ -359,15 +359,6 @@ internal sealed class Kf8Build(BookContent book, CancellationToken token)
             var href when BookPath.IsData(href) => EmbedData(href),
             var href => ImageReference(BookPath.Resolve(path, href).Path),
         };
-
-    private static bool IsForeign(HtmlElement element)
-    {
-        for (var e = element; e is not null; e = e.Parent)
-        {
-            if (e.LocalName is "svg" or "math") return true;
-        }
-        return false;
-    }
 
     private static string TargetId(HtmlElement element) => element.Get("id") ?? element.Get("name") ?? "";
 
@@ -661,7 +652,7 @@ internal sealed class Kf8Build(BookContent book, CancellationToken token)
             if (file.Path == book.CoverPage) continue;
             var html = HtmlParser.Parse(TextDecoding.Decode(book.Get(file.Path)!.Data));
             var heading = HtmlParser.Body(html).Descendants().FirstOrDefault(e => e.LocalName is "h1" or "h2" or "h3")?.InnerText;
-            heading = string.Join(' ', (heading ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            heading = BookText.Collapse(heading);
             if (heading.Length > 0) toc.Add(new TocEntry(heading, file.Path));
         }
         if (toc.Count == 0) toc.Add(new TocEntry("Inicio", StartPath()));
@@ -674,7 +665,7 @@ internal sealed class Kf8Build(BookContent book, CancellationToken token)
         return _files.FirstOrDefault(f => f.Path != book.CoverPage)?.Path ?? _files[0].Path;
     }
 
-    private (List<byte[]> Records, int Cncx) BuildNcx(List<TocEntry> toc, int textLength)
+    private List<byte[]> BuildNcx(List<TocEntry> toc, int textLength)
     {
         // Por niveles (todos los del primer nivel, luego los del segundo…): así los hijos de cada entrada quedan seguidos.
         var nodes = new List<NcxNode>();
@@ -717,7 +708,7 @@ internal sealed class Kf8Build(BookContent book, CancellationToken token)
         var cncxRecords = cncx.Records();
         var records = KindleIndex.Build(tags, entries, cncxRecords.Count);
         records.AddRange(cncxRecords);
-        return (records, cncxRecords.Count);
+        return records;
     }
 
     private List<byte[]> BuildGuide()
@@ -821,7 +812,7 @@ internal sealed class Kf8Build(BookContent book, CancellationToken token)
         var guideIndex = records.Count;
         records.AddRange(BuildGuide());
         var ncxIndex = records.Count;
-        records.AddRange(BuildNcx(TableOfContents(), flow0Length).Records);
+        records.AddRange(BuildNcx(TableOfContents(), flow0Length));
 
         // Recursos (imágenes y fuentes)
         var firstImage = records.Count;

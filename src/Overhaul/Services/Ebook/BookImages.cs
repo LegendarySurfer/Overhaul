@@ -165,7 +165,8 @@ public static class BookImages
         return frame;
     }
 
-    // Reduce (o amplía, si se pide) para caber en width×height, conservando la proporción, y pasa a 32 bits con fondo blanco.
+    // Reduce (o amplía, si se pide) para caber en width×height, conservando la proporción, y pasa a 32 bits (BGRA, con su
+    // transparencia: el fondo blanco lo pone EncodeJpeg; el PNG la conserva).
     private static BitmapSource Fit(BitmapSource source, int width, int height, bool upscale = false)
     {
         var scale = Math.Min((double)width / source.PixelWidth, (double)height / source.PixelHeight);

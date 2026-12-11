@@ -415,7 +415,7 @@
                         <TextBlock Text="Arrastra aquí tus libros" HorizontalAlignment="Center" Margin="0,8,0,0"
                                    Style="{StaticResource BodyStrongTextBlockStyle}" />
                         <TextBlock HorizontalAlignment="Center" Margin="0,2,0,0" Style="{StaticResource SecondaryText}" TextAlignment="Center"
-                                   Text="EPUB, Word (DOCX), PDF, AZW3, MOBI, FB2, TXT o HTML" />
+                                   Text="EPUB, Word (DOCX), PDF, AZW3, MOBI, FB2, cómics CBZ, TXT, Markdown o HTML" />
                         <Button HorizontalAlignment="Center" Margin="0,12,0,0" Click="Choose_Click" AutomationProperties.Name="Elegir archivos">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource IconText}" Text="&#xE8E5;" FontSize="14" />

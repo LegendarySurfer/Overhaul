@@ -12,7 +12,7 @@ public sealed record MtpDeviceInfo(string PnpId, string FriendlyName, string Man
 
 /// <summary>
 /// Acceso a los aparatos MTP con la API Windows Portable Devices (la que usa el Explorador para los móviles): listar,
-/// leer, escribir y borrar archivos. Cada operación abre y cierra su propia conexión.
+/// leer, escribir y borrar archivos. Cada conexión (Open) sirve para varias operaciones seguidas y hay que cerrarla.
 /// </summary>
 public static class Mtp
 {
@@ -185,8 +185,8 @@ public sealed class MtpSession : IDisposable
         return current;
     }
 
-    /// <summary>Lee un archivo entero (o solo sus primeros bytes, si se indica).</summary>
-    public byte[] Read(string id, long limit = long.MaxValue)
+    /// <summary>Lee un archivo entero.</summary>
+    public byte[] Read(string id)
     {
         _content.Transfer(out var resources);
         try
@@ -201,7 +201,7 @@ public sealed class MtpSession : IDisposable
                 var readPointer = Marshal.AllocCoTaskMem(4);
                 try
                 {
-                    while (output.Length < limit)
+                    while (true)
                     {
                         stream.Read(buffer, buffer.Length, readPointer);
                         var read = Marshal.ReadInt32(readPointer);
@@ -245,16 +245,9 @@ public sealed class MtpSession : IDisposable
         finally { Marshal.ReleaseComObject(values); }
     }
 
-    /// <summary>Escribe un archivo nuevo en una carpeta (si ya había uno con ese nombre, se borra antes).</summary>
-    public void Write(string parentId, string name, byte[] data, Action<double>? progress = null)
-    {
-        using var source = new MemoryStream(data, writable: false);
-        Write(parentId, name, source, data.Length, progress);
-    }
-
     /// <summary>
-    /// Como Write, pero leyendo de un flujo (para archivos grandes, sin cargarlos enteros en memoria). Si falla o se cancela
-    /// a medias, el archivo nuevo no se crea.
+    /// Escribe un archivo nuevo en una carpeta (si ya había uno con ese nombre, se borra antes), leyendo de un flujo para no
+    /// cargar los archivos grandes enteros en memoria. Si falla o se cancela a medias, el archivo nuevo no se crea.
     /// </summary>
     public void Write(string parentId, string name, Stream source, long length, Action<double>? progress = null, CancellationToken token = default)
     {

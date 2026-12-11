@@ -26,8 +26,6 @@ public static partial class KindleToBook
         return Convert(kf8, token);
     }
 
-    private sealed record Target(int File, int Offset);
-
     public static BookContent Convert(MobiReader.Kf8Content kf8, CancellationToken token = default)
     {
         var book = new BookContent();
@@ -172,7 +170,7 @@ public static partial class KindleToBook
                         resources.TryGetValue(KindleIndex.FromBase32(m.Groups[1].Value), out var r) ? BookPath.Relative(path, r) : ""));
                 }
             }
-            book.Add(new BookResource(path, "application/xhtml+xml", [.. "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!DOCTYPE html>\n"u8, .. XhtmlWriter.ToBytes(html)]));
+            book.Add(new BookResource(path, "application/xhtml+xml", XhtmlWriter.ToDocument(html)));
             book.Spine.Add(path);
         }
         if (book.Spine.Count == 0) throw new BookFormatException("El libro de Kindle no tiene texto.");
@@ -203,11 +201,8 @@ public static partial class KindleToBook
 
         // Datos y portada
         var metadata = book.Metadata;
-        metadata.Title = header.Text(503) is { Length: > 0 } title ? title : header.FullName;
-        foreach (var author in header.Texts(100).SelectMany(a => a.Split([" & ", ";"], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)))
-        {
-            if (!metadata.Authors.Contains(author)) metadata.Authors.Add(author);
-        }
+        metadata.Title = header.Title;
+        metadata.Authors.AddRange(header.Authors);
         metadata.Language = header.Text(524) ?? "";
         metadata.Publisher = header.Text(101) ?? "";
         metadata.Description = header.Text(103) is { } description && description.Contains('<')
@@ -216,16 +211,12 @@ public static partial class KindleToBook
         metadata.Isbn = header.Text(104) ?? "";
         metadata.Date = header.Text(106) ?? "";
         metadata.Subjects.AddRange(header.Texts(105));
-        metadata.Identifier = header.Text(113) ?? header.Text(504) ?? "";
+        metadata.Identifier = header.Asin ?? "";
         book.RightToLeft = header.Text(527) == "rtl";
         if (header.Number(201) is { } coverIndex && coverIndex >= 0 && resources.TryGetValue(coverIndex + 1, out var cover)) book.CoverImage = cover;
 
         // Si el primer capítulo es solo la portada, es la página de portada.
-        if (book.CoverImage is not null)
-        {
-            var body = HtmlParser.Body(parsed[0]);
-            if (body.InnerText.Trim().Length < 40 && body.Descendants().Count(e => e.LocalName is "img" or "image") == 1) book.CoverPage = book.Spine[0];
-        }
+        if (book.CoverImage is not null && EpubReader.IsImageOnly(HtmlParser.Body(parsed[0]))) book.CoverPage = book.Spine[0];
         return book;
     }
 

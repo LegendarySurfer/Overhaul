@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Overhaul.Services.Ebook;
 
-/// <summary>Un campo de las entradas de un índice: su número, cuántos valores lleva y su bit en el byte de control.</summary>
+/// <summary>Un campo de las entradas de un índice: su número, cuántos valores lleva y su máscara en el byte de control (uno o varios bits).</summary>
 public sealed record IndexTag(int Tag, int ValuesPerEntry, int Mask);
 
 /// <summary>Una entrada de un índice: su clave y los valores de cada campo.</summary>

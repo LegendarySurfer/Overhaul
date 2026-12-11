@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.IO;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
-using System.Security.Cryptography;
 using System.Text;
 using System.Windows.Media.Imaging;
 
@@ -43,7 +42,7 @@ public sealed class PendingBook : INotifyPropertyChanged
     public string FileName => Path.GetFileName(SourcePath);
     public string SourceFormat => ReaderLibrary.FormatOf(SourcePath);
     public long Size { get; init; }
-    public string SizeText => ReaderBook.FormatSize(Size);
+    public string SizeText => ByteSize.FileSize(Size);
 
     public string Title { get; set => Set(ref field, value); } = "";
     public string Author { get; set => Set(ref field, value); } = "";
@@ -92,12 +91,10 @@ public sealed class PendingBook : INotifyPropertyChanged
         {
             Set(ref field, value);
             OnPropertyChanged(nameof(Tip));
-            OnPropertyChanged(nameof(FormatText));
         }
     }
 
     public string Tip => Selected?.Tip ?? "";
-    public string FormatText => Selected is null ? SourceFormat : $"{SourceFormat} → {Selected.Label}";
 
     public PendingState State
     {
@@ -208,10 +205,7 @@ public static class BookImport
                     var first = zip.Entries.Where(e => BookPath.MediaTypeOf(e.Name).StartsWith("image/", StringComparison.Ordinal))
                         .OrderBy(e => e.FullName, StringComparer.OrdinalIgnoreCase).FirstOrDefault()
                         ?? throw new BookFormatException("No es un cómic CBZ: no tiene imágenes dentro.");
-                    using var entry = first.Open();
-                    using var bytes = new MemoryStream();
-                    entry.CopyTo(bytes);
-                    cover = bytes.ToArray();
+                    cover = BookZip.Read(first);
                     break;
                 }
                 default:
@@ -307,11 +301,14 @@ public static class BookImport
 
     private static bool IsComic(string path) => Path.GetExtension(path).Equals(".cbz", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Los libros de Kindle (extensión en minúsculas, con el punto).</summary>
+    private static bool IsKindleExtension(string extension) => extension is ".azw3" or ".mobi" or ".azw" or ".prc";
+
     private static List<FormatChoice> Choices(PendingBook pending, ReaderTarget? target)
     {
         var kind = target?.Kind;
         var extension = Path.GetExtension(pending.SourcePath).ToLowerInvariant();
-        var isKindleFile = extension is ".azw3" or ".mobi" or ".azw" or ".prc";
+        var isKindleFile = IsKindleExtension(extension);
         var isEpub = extension is ".epub" or ".kepub";
         var convertible = BookSources.IsConvertible(pending.SourcePath) && !pending.HasDrm && !pending.IsOldMobi;
         var choices = new List<FormatChoice>();
@@ -405,7 +402,10 @@ public static class BookImport
 
     // ---- Conversión y copia ----
 
-    /// <summary>El resultado de preparar un libro: el archivo, su nombre y, para los Kindle, su identidad y portada.</summary>
+    /// <summary>
+    /// El resultado de preparar un libro: el archivo y su extensión, su identidad para los Kindle (ASIN y tipo) y la portada
+    /// (para la miniatura del Kindle y para comprobarla al convertir).
+    /// </summary>
     public sealed record Prepared(byte[] Data, string Extension, string? Asin, string? CdeType, byte[]? Cover);
 
     /// <summary>Convierte (o prepara) el libro en el formato elegido.</summary>
@@ -421,11 +421,11 @@ public static class BookImport
         {
             var data = File.ReadAllBytes(source);
             // A un Kindle, con su identidad (ASIN y tipo) para que muestre la portada; a otros lectores, sin tocar.
-            if (kind == ReaderKind.Kindle && extension is ".azw3" or ".mobi" or ".azw" or ".prc" && !pending.HasDrm && MobiPatcher.EnsureIdentity(data) is { } patched)
+            if (kind == ReaderKind.Kindle && IsKindleExtension(extension) && !pending.HasDrm && MobiPatcher.EnsureIdentity(data) is { } patched)
             {
                 return new Prepared(patched.Data, extension == ".prc" ? ".mobi" : extension, patched.Asin, patched.CdeType, pending.CoverData);
             }
-            if (extension is ".azw3" or ".mobi" or ".azw" or ".prc")
+            if (IsKindleExtension(extension))
             {
                 using var stream = new MemoryStream(data);
                 var info = MobiReader.ReadInfo(stream, out _, withCover: false);
@@ -483,8 +483,7 @@ public static class BookImport
         var key = book.Metadata.Identifier.Length > 0
             ? book.Metadata.Identifier
             : $"{book.Metadata.Title}|{book.Metadata.AuthorText}|{Path.GetFileName(source)}";
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(key));
-        return new Guid(hash.AsSpan(0, 16)).ToString();
+        return MobiPatcher.HashAsin(Encoding.UTF8.GetBytes(key));
     }
 
     /// <summary>Dónde va el libro en el lector: carpeta del autor y «Título - Autor».</summary>
@@ -499,10 +498,15 @@ public static class BookImport
         return string.Join('/', parts);
     }
 
-    /// <summary>«Título - Autor» (sin extensión), válido como nombre de archivo.</summary>
+    /// <summary>
+    /// «Título - Autor» (sin extensión), válido como nombre de archivo. Sin título, el que se saca del nombre del archivo,
+    /// con la misma regla que al analizarlo (ReaderLibrary.FromFileName: sin «.kepub.epub» ni el ASIN de Amazon).
+    /// </summary>
     private static string FileName(PendingBook pending)
     {
-        var title = Sanitize(pending.Title.Length > 0 ? pending.Title : Path.GetFileNameWithoutExtension(pending.SourcePath));
+        var title = Sanitize(pending.Title);
+        if (title.Length == 0) title = Sanitize(ReaderLibrary.FromFileName(pending.FileName).Title);
+        if (title.Length == 0) title = "Libro";
         var author = Sanitize(pending.Author);
         var name = author.Length > 0 ? $"{title} - {author}" : title;
         return name.Length > 120 ? name[..120].TrimEnd() : name;
@@ -520,7 +524,7 @@ public static class BookImport
         reader.RefreshSpace();
         if (reader.Free > 0 && prepared.Data.Length + 5_000_000 > reader.Free)
         {
-            throw new IOException($"No cabe: el lector tiene {UsbDisksFormat(reader.Free)} libres y el libro ocupa {UsbDisksFormat(prepared.Data.Length)}.");
+            throw new IOException($"No cabe: el lector tiene {ByteSize.FileSize(reader.Free)} libres y el libro ocupa {ByteSize.FileSize(prepared.Data.Length)}.");
         }
         var destination = Destination(reader, pending, prepared.Extension);
         context.Report($"Copiando «{pending.Title}» al {reader.Name} ({index + 1} de {total})…", start + step / 2);
@@ -555,7 +559,6 @@ public static class BookImport
         return path;
     }
 
-    private static string UsbDisksFormat(long bytes) => ReaderBook.FormatSize(bytes);
 
     // ---- Nombres ----
 
