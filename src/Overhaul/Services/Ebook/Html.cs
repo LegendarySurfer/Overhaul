@@ -39,6 +39,19 @@ public sealed class HtmlElement(string name) : HtmlNode
         }
     }
 
+    /// <summary>Si es un svg o un math, o está dentro de uno: ahí las reglas son las de XML, no las de HTML.</summary>
+    public bool IsForeign
+    {
+        get
+        {
+            for (HtmlElement? e = this; e is not null; e = e.Parent)
+            {
+                if (e.LocalName is "svg" or "math") return true;
+            }
+            return false;
+        }
+    }
+
     public string? Get(string name) => Attributes.Find(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase))?.Value;
 
     public void Set(string name, string value)
@@ -490,8 +503,6 @@ public sealed class XhtmlWriter(Stream output)
     /// <summary>Se llama con cada elemento que tiene id (o name, en los enlaces antiguos) y la posición de su «&lt;».</summary>
     public Action<HtmlElement, long>? OnTarget { get; init; }
 
-    public long Position => output.Position;
-
     public void Write(string text)
     {
         if (text.Length == 0) return;
@@ -539,18 +550,9 @@ public sealed class XhtmlWriter(Stream output)
         if (!IsEmptyTag(element)) Write("</" + element.Name + ">");
     }
 
-    // Las etiquetas vacías de HTML («br», «img»…) y las de SVG sin contenido se escriben como <x/>; el resto, <x></x>.
+    // Las etiquetas vacías de HTML («br», «img»…) y las de SVG o MathML sin contenido se escriben como <x/>; el resto, <x></x>.
     private static bool IsEmptyTag(HtmlElement element) =>
-        element.Children.Count == 0 && (HtmlParser.VoidElements.Contains(element.LocalName) || IsForeign(element));
-
-    private static bool IsForeign(HtmlElement element)
-    {
-        for (var e = element; e is not null; e = e.Parent)
-        {
-            if (e.LocalName is "svg" or "math") return true;
-        }
-        return false;
-    }
+        element.Children.Count == 0 && (HtmlParser.VoidElements.Contains(element.LocalName) || element.IsForeign);
 
     public static string Escape(string text, bool attribute)
     {
@@ -586,4 +588,8 @@ public sealed class XhtmlWriter(Stream output)
         new XhtmlWriter(stream).WriteNode(node);
         return stream.ToArray();
     }
+
+    /// <summary>Un documento XHTML completo: la declaración XML, el doctype de HTML5 y el elemento html.</summary>
+    public static byte[] ToDocument(HtmlElement html) =>
+        [.. "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!DOCTYPE html>\n"u8, .. ToBytes(html)];
 }

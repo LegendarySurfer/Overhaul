@@ -62,20 +62,16 @@ public sealed class PdbFile
 public sealed class MobiHeader
 {
     public int Compression { get; private init; }
-    public int TextLength { get; private init; }
     public int TextRecords { get; private init; }
     public int Encryption { get; private init; }
-    public int HeaderLength { get; private init; }
     public int TextEncoding { get; private init; }
     public int Version { get; private init; }
-    public int FirstNonBook { get; private init; }
     public int FirstImage { get; private init; }
     public int ExtraFlags { get; private init; }
     public int FdstIndex { get; private init; }
     public int NcxIndex { get; private init; }
     public int ChunkIndex { get; private init; }
     public int SkeletonIndex { get; private init; }
-    public int GuideIndex { get; private init; }
     public string FullName { get; private init; } = "";
     public Dictionary<int, List<byte[]>> Exth { get; } = [];
 
@@ -91,20 +87,16 @@ public sealed class MobiHeader
         var header = new MobiHeader
         {
             Compression = BinaryPrimitives.ReadUInt16BigEndian(record),
-            TextLength = (int)U32(4),
             TextRecords = BinaryPrimitives.ReadUInt16BigEndian(record.AsSpan(8)),
             Encryption = BinaryPrimitives.ReadUInt16BigEndian(record.AsSpan(12)),
-            HeaderLength = headerLength,
             TextEncoding = encoding,
             Version = (int)U32(36),
-            FirstNonBook = Index(80),
             FirstImage = Index(108),
             ExtraFlags = headerLength >= 0xE4 && 16 + 0xE4 <= record.Length ? BinaryPrimitives.ReadUInt16BigEndian(record.AsSpan(242)) : 0,
             FdstIndex = headerLength >= 0xE4 ? Index(192) : -1,
             NcxIndex = headerLength >= 0xE8 ? Index(244) : -1,
             ChunkIndex = headerLength >= 0xEC ? Index(248) : -1,
             SkeletonIndex = headerLength >= 0xF0 ? Index(252) : -1,
-            GuideIndex = headerLength >= 0xF8 ? Index(260) : -1,
             FullName = ReadFullName(record, (int)U32(84), (int)U32(88), encoding),
         };
         if ((U32(128) & 0x40) != 0) ReadExth(record, 16 + headerLength, header.Exth);
@@ -144,22 +136,31 @@ public sealed class MobiHeader
         ? list.Select(v => Decode(v, TextEncoding).Trim('\0', ' ')).Where(t => t.Length > 0)
         : [];
 
+    /// <summary>El título: el actualizado (EXTH 503) o, si no hay, el de la cabecera.</summary>
+    public string Title => Text(503) is { Length: > 0 } updated ? updated : FullName;
+
+    /// <summary>Los autores (EXTH 100), una vez cada uno aunque vengan juntos con « &amp; » o «;».</summary>
+    public List<string> Authors => Texts(100)
+        .SelectMany(a => a.Split([" & ", ";"], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        .Distinct()
+        .ToList();
+
+    /// <summary>El ASIN (EXTH 113 o, si no hay, 504), o null.</summary>
+    public string? Asin => Text(113) is { Length: > 0 } asin ? asin : Text(504) is { Length: > 0 } other ? other : null;
+
     public int? Number(int type) => Exth.TryGetValue(type, out var list) && list.Count > 0 && list[0].Length == 4
         ? (int)BinaryPrimitives.ReadUInt32BigEndian(list[0])
         : null;
 }
 
-/// <summary>Lo que se muestra de un libro de Kindle en la biblioteca.</summary>
+/// <summary>Los datos de un libro de Kindle: para la biblioteca del lector y para saber cómo añadirlo (DRM, KF8, ASIN).</summary>
 public sealed record MobiInfo(
     string Title,
     IReadOnlyList<string> Authors,
     string? Asin,
     string? CdeType,
-    string Language,
     bool HasDrm,
     bool IsKf8,
-    string Publisher,
-    string Description,
     bool IsDictionary);
 
 /// <summary>Lee libros MOBI, AZW y AZW3: sus datos, la portada y (en KF8) el texto de cada capítulo.</summary>
@@ -175,14 +176,9 @@ public static class MobiReader
             var header = MobiHeader.Parse(pdb.Record(0));
             if (header is null) return null;
 
-            var title = header.Text(503) is { Length: > 0 } updated ? updated : header.FullName;
-            var authors = header.Texts(100)
-                .SelectMany(a => a.Split([" & ", ";"], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                .Distinct()
-                .ToList();
-            var asin = header.Text(113) is { Length: > 0 } a113 ? a113 : header.Text(504);
-            var info = new MobiInfo(title, authors, string.IsNullOrWhiteSpace(asin) ? null : asin, header.Text(501), header.Text(524) ?? "",
-                header.Encryption != 0, header.IsKf8 || header.Exth.ContainsKey(121), header.Text(101) ?? "", header.Text(103) ?? "",
+            var asin = header.Asin;
+            var info = new MobiInfo(header.Title, header.Authors, string.IsNullOrWhiteSpace(asin) ? null : asin, header.Text(501),
+                header.Encryption != 0, header.IsKf8 || header.Exth.ContainsKey(121),
                 header.Exth.ContainsKey(531) || header.Exth.ContainsKey(532) || header.Exth.ContainsKey(547));
             if (withCover) cover = ReadCover(pdb, header);
             return info;
@@ -216,10 +212,9 @@ public static class MobiReader
         public List<IndexEntry> Skeletons { get; init; } = [];
         public List<IndexEntry> Ncx { get; init; } = [];
         public Dictionary<int, string> NcxStrings { get; init; } = [];
-        public byte[] Text { get; init; } = [];
     }
 
-    /// <summary>Lee un AZW3 (o la parte KF8 de un MOBI mixto) entero. Para comprobar las conversiones y pasar de Kindle a EPUB.</summary>
+    /// <summary>Lee un AZW3 (o la parte KF8 de un MOBI mixto) entero. Para pasarlo a EPUB o KEPUB (KindleToBook).</summary>
     public static Kf8Content ReadKf8(Stream stream)
     {
         var pdb = PdbFile.Open(stream) ?? throw new BookFormatException("No es un libro de Kindle.");
@@ -263,7 +258,6 @@ public static class MobiReader
         var content = new Kf8Content
         {
             Header = header,
-            Text = raw,
             Skeletons = header.SkeletonIndex >= 0 ? KindleIndex.Read(records, start + header.SkeletonIndex).Entries : [],
             Chunks = header.ChunkIndex >= 0 ? KindleIndex.Read(records, start + header.ChunkIndex).Entries : [],
         };
@@ -340,6 +334,9 @@ public static class MobiReader
 /// </summary>
 public static class MobiPatcher
 {
+    /// <summary>Un ASIN sacado de unos datos (el propio libro, o su identificador): los mismos datos dan siempre el mismo.</summary>
+    public static string HashAsin(ReadOnlySpan<byte> data) => new Guid(System.Security.Cryptography.SHA256.HashData(data).AsSpan(0, 16)).ToString();
+
     /// <summary>
     /// Devuelve el libro con ASIN (si no tenía) y tipo EBOK (si no tenía tipo), y el ASIN y el tipo con los que queda. Null si
     /// no se puede (DRM, formato raro).
@@ -354,9 +351,7 @@ public static class MobiPatcher
         if (header is null || header.Encryption != 0) return null;
 
         // Sin ASIN, uno sacado del propio archivo: si se vuelve a enviar, es el mismo libro (y la misma miniatura, sin dejar otra suelta).
-        var asin = header.Text(113) is { Length: > 0 } existing ? existing
-            : header.Text(504) is { Length: > 0 } other ? other
-            : new Guid(System.Security.Cryptography.SHA256.HashData(file).AsSpan(0, 16)).ToString();
+        var asin = header.Asin ?? HashAsin(file);
         var cdeType = header.Text(501) is { Length: 4 } type ? type : "EBOK";
 
         var changes = new Dictionary<int, byte[]>

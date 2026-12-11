@@ -38,7 +38,7 @@ public static partial class EpubWriter
                 var html = HtmlParser.Parse(TextDecoding.Decode(data), xml: resource.MediaType == "application/xhtml+xml");
                 html.Set("xmlns", "http://www.w3.org/1999/xhtml");
                 if (kepub) KoboSpans.Apply(HtmlParser.Body(html));
-                data = [.. "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!DOCTYPE html>\n"u8, .. XhtmlWriter.ToBytes(html)];
+                data = XhtmlWriter.ToDocument(html);
             }
             documents[path] = data;
             if (Encoding.UTF8.GetString(data).Contains("<svg", StringComparison.OrdinalIgnoreCase)) svgDocuments.Add(path);
@@ -155,7 +155,7 @@ public static partial class EpubWriter
     {
         try
         {
-            using var reader = XmlReader.Create(new MemoryStream(data), new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null });
+            using var reader = BookXml.Reader(new MemoryStream(data));
             while (reader.Read()) { }
             return true;
         }
@@ -187,7 +187,7 @@ public static partial class EpubWriter
         foreach (var entry in entries)
         {
             var children = CleanToc(entry.Children, documents);
-            var title = string.Join(' ', entry.Title.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            var title = BookText.Collapse(entry.Title);
             if (title.Length == 0 || !documents.ContainsKey(BookPath.Resolve("x", entry.Href).Path))
             {
                 result.AddRange(children);
@@ -200,7 +200,7 @@ public static partial class EpubWriter
         return result;
     }
 
-    // Sin índice: uno por capítulo, con su primer título; si no hay ninguno, solo «Inicio».
+    // Sin índice: una entrada por cada capítulo que tiene título (h1 a h3), con el primero; si no hay ninguno, solo «Inicio».
     private static List<TocEntry> FallbackToc(List<string> spine, Dictionary<string, byte[]> documents)
     {
         var result = new List<TocEntry>();
@@ -208,7 +208,7 @@ public static partial class EpubWriter
         {
             var body = HtmlParser.Body(HtmlParser.Parse(TextDecoding.Decode(documents[path])));
             var heading = body.Descendants().FirstOrDefault(e => e.LocalName is "h1" or "h2" or "h3");
-            var title = heading is null ? "" : string.Join(' ', heading.InnerText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            var title = BookText.Collapse(heading?.InnerText);
             if (title.Length > 0) result.Add(new TocEntry(title, path));
         }
         if (result.Count == 0 && spine.Count > 0) result.Add(new TocEntry("Inicio", spine[0]));
@@ -268,7 +268,6 @@ public static partial class EpubWriter
                 text.Append("</navPoint>\n");
             }
         }
-        var points = new StringBuilder();
         Points(toc, 1);
         return $"""
             <?xml version="1.0" encoding="utf-8"?>

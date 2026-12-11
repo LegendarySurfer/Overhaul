@@ -30,7 +30,6 @@ public sealed class BookResource(string path, string mediaType, byte[] data)
     public byte[] Data { get; set; } = data;
 
     public bool IsHtml => MediaType is "application/xhtml+xml" or "text/html";
-    public bool IsCss => MediaType == "text/css";
     public bool IsImage => MediaType.StartsWith("image/", StringComparison.Ordinal);
 
     public bool IsFont => MediaType.Contains("font", StringComparison.Ordinal) || MediaType.Contains("opentype", StringComparison.Ordinal) ||
@@ -189,4 +188,25 @@ public static class BookPath
         ".js" => "text/javascript",
         _ => "application/octet-stream",
     };
+}
+
+/// <summary>Texto de los libros.</summary>
+internal static class BookText
+{
+    /// <summary>Junta en un solo espacio los espacios, tabuladores y saltos de línea seguidos, y quita los de los extremos.</summary>
+    public static string Collapse(string? text) => string.Join(' ', (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+}
+
+/// <summary>Los libros que son zips (EPUB, Word, CBZ).</summary>
+internal static class BookZip
+{
+    /// <summary>Lo que hay en una entrada del zip, o null si ocupa más de maxLength (un zip dañado o hecho para llenar la memoria).</summary>
+    public static byte[]? Read(System.IO.Compression.ZipArchiveEntry entry, long maxLength = long.MaxValue)
+    {
+        if (entry.Length > maxLength) return null;
+        using var stream = entry.Open();
+        using var buffer = new System.IO.MemoryStream();
+        stream.CopyTo(buffer);
+        return buffer.ToArray();
+    }
 }

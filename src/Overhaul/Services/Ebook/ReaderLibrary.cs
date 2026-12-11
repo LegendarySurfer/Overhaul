@@ -4,7 +4,6 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Windows.Media.Imaging;
-using Overhaul.Services.Usb;
 
 namespace Overhaul.Services.Ebook;
 
@@ -23,7 +22,6 @@ public sealed class ReaderBook : INotifyPropertyChanged
     public string? CdeType { get; set; }
     public bool HasDrm { get; set => Set(ref field, value); }
     public BitmapSource? Cover { get; set => Set(ref field, value); }
-    public bool DetailsLoaded { get; set; }
 
     /// <summary>Los diccionarios del Kindle: no se enseñan (son del sistema).</summary>
     public bool IsDictionary { get; set; }
@@ -41,18 +39,12 @@ public sealed class ReaderBook : INotifyPropertyChanged
 
     public bool CoverBroken => KindleCover != KindleCover.Ok;
 
-    public string SizeText => FormatSize(File.Size);
-
-    // (Lo que no llega a 1 KB cuenta como 1 KB; solo lo vacío sale como 0 KB.)
-    public static string FormatSize(long bytes) => bytes >= 1_000_000
-        ? ByteSize.Capacity(bytes)
-        : (bytes <= 0 ? 0 : Math.Max(1, bytes / 1000)).ToString(System.Globalization.CultureInfo.GetCultureInfo("es-ES")) + " KB";
+    public string SizeText => ByteSize.FileSize(File.Size);
     public string Details => $"{Format} · {SizeText}";
-    public string FileName => File.Name;
     public string Initial => Title.Length > 0 ? char.ToUpperInvariant(Title[0]).ToString() : "?";
 
     // Sin distinguir mayúsculas ni tildes: «perez» encuentra «Pérez».
-    private static readonly System.Globalization.CompareInfo SearchCompare = System.Globalization.CultureInfo.GetCultureInfo("es-ES").CompareInfo;
+    private static readonly System.Globalization.CompareInfo SearchCompare = MachineInfo.Spanish.CompareInfo;
     private const System.Globalization.CompareOptions SearchOptions =
         System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace;
 
@@ -162,7 +154,6 @@ public static partial class ReaderLibrary
             if (info.Cover is null && book.KindleCover != KindleCover.Ok) book.KindleCover = KindleCover.Ok;
         }
         book.Cover = coverKey is null ? null : Displayed.GetOrAdd(coverKey, _ => BookImages.ForDisplay(coverData(), CoverWidth));
-        book.DetailsLoaded = true;
     }
 
     private static CachedInfo ReadInfo(EbookReader reader, ReaderBook book)
@@ -285,7 +276,7 @@ public static partial class ReaderLibrary
         // Las notas (.sdr) las dejan junto al libro los Kindle y también KOReader en Kobo o PocketBook. Si otro libro se
         // llama igual («Libro.pdf» y «Libro.azw3» comparten «Libro.sdr»), son también suyas y se quedan.
         var stem = Stem(book.File.Path);
-        var folder = book.File.Path.Contains('/') ? book.File.Path[..book.File.Path.LastIndexOf('/')] : "";
+        var folder = BookPath.Folder(book.File.Path);
         var shared = reader.ListFolder(folder).Any(f => f.Key != book.File.Key && EbookReader.IsBook(f.Name) &&
                                                          Stem(f.Path).Equals(stem, StringComparison.OrdinalIgnoreCase));
         reader.Delete(book.File);

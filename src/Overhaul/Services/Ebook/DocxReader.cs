@@ -1,6 +1,5 @@
 using System.IO;
 using System.IO.Compression;
-using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 
@@ -73,7 +72,7 @@ public static class DocxReader
             using var stream = entry.Open();
             try
             {
-                return XDocument.Load(XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null }));
+                return BookXml.Load(stream);
             }
             catch (XmlException ex)
             {
@@ -81,15 +80,7 @@ public static class DocxReader
             }
         }
 
-        private byte[]? Bytes(string name)
-        {
-            var entry = zip.GetEntry(name);
-            if (entry is null || entry.Length > 100_000_000) return null;
-            using var stream = entry.Open();
-            using var buffer = new MemoryStream();
-            stream.CopyTo(buffer);
-            return buffer.ToArray();
-        }
+        private byte[]? Bytes(string name) => zip.GetEntry(name) is { } entry ? BookZip.Read(entry, 100_000_000) : null;
 
         private static string Val(XElement? element, string name = "val") => element?.Attribute(W + name)?.Value ?? "";
 
@@ -123,7 +114,8 @@ public static class DocxReader
 
             var blocks = Blocks(body).ToList();
 
-            // Se parte en capítulos por los títulos de nivel 1 (o de nivel 2 si no hay de 1).
+            // Se parte en capítulos por el nivel de título más alto que haya, si hay al menos dos de ese nivel (con uno solo
+            // no se parte: sería todo un capítulo igualmente).
             var levels = blocks.Where(b => b.Name == W + "p").Select(HeadingLevel).Where(l => l > 0).ToList();
             var splitLevel = levels.Count == 0 ? 0 : levels.Min();
             if (levels.Count(l => l == splitLevel) < 2) splitLevel = 0;

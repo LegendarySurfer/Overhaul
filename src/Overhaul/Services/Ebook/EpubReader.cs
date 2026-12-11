@@ -33,14 +33,7 @@ public static class EpubReader
                 entries.TryAdd(BookPath.Normalize(entry.FullName), entry);
             }
 
-            byte[]? ReadEntry(string name)
-            {
-                if (!entries.TryGetValue(name, out var entry)) return null;
-                using var s = entry.Open();
-                using var buffer = new MemoryStream();
-                s.CopyTo(buffer);
-                return buffer.ToArray();
-            }
+            byte[]? ReadEntry(string name) => entries.TryGetValue(name, out var entry) ? BookZip.Read(entry) : null;
 
             var container = ReadEntry("META-INF/container.xml") ?? throw new BookFormatException("El EPUB no tiene META-INF/container.xml.");
             var opfPath = LoadXml(container).Descendants().FirstOrDefault(e => e.Name.LocalName == "rootfile")?.Attribute("full-path")?.Value;
@@ -176,14 +169,7 @@ public static class EpubReader
             var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in zip.Entries) entries.TryAdd(BookPath.Normalize(entry.FullName), entry);
 
-            byte[]? ReadEntry(string name)
-            {
-                if (!entries.TryGetValue(name, out var entry) || entry.Length > 50_000_000) return null;
-                using var s = entry.Open();
-                using var buffer = new MemoryStream();
-                s.CopyTo(buffer);
-                return buffer.ToArray();
-            }
+            byte[]? ReadEntry(string name) => entries.TryGetValue(name, out var entry) ? BookZip.Read(entry, 50_000_000) : null;
 
             var container = ReadEntry("META-INF/container.xml");
             if (container is null) return null;
@@ -255,7 +241,6 @@ public static class EpubReader
         var meta = opf.Descendants().FirstOrDefault(e => e.Name.LocalName == "metadata");
         if (meta is null) return;
         var all = meta.Descendants().ToList();
-        string Clean(string? text) => string.Join(' ', (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
         // EPUB 3 refina los datos con <meta refines="#id" property="…">
         string? Refine(XElement element, string property)
@@ -268,38 +253,38 @@ public static class EpubReader
 
         var titles = all.Where(e => e.Name.LocalName == "title" && e.Name.NamespaceName.Contains("purl.org/dc", StringComparison.Ordinal)).ToList();
         var main = titles.FirstOrDefault(t => Refine(t, "title-type") == "main") ?? titles.FirstOrDefault();
-        metadata.Title = Clean(main?.Value);
+        metadata.Title = BookText.Collapse(main?.Value);
 
         foreach (var creator in all.Where(e => e.Name.LocalName == "creator"))
         {
             var role = creator.Attributes().FirstOrDefault(a => a.Name.LocalName == "role")?.Value ?? Refine(creator, "role");
             if (role is not null && role != "aut") continue;
-            var name = Clean(creator.Value);
+            var name = BookText.Collapse(creator.Value);
             if (name.Length == 0 || metadata.Authors.Contains(name)) continue;
             metadata.Authors.Add(name);
             metadata.AuthorSort ??= creator.Attributes().FirstOrDefault(a => a.Name.LocalName == "file-as")?.Value ?? Refine(creator, "file-as");
         }
         if (metadata.Authors.Count == 0)
         {
-            foreach (var creator in all.Where(e => e.Name.LocalName == "creator").Take(1)) metadata.Authors.Add(Clean(creator.Value));
+            foreach (var creator in all.Where(e => e.Name.LocalName == "creator").Take(1)) metadata.Authors.Add(BookText.Collapse(creator.Value));
         }
 
-        metadata.Language = Clean(all.FirstOrDefault(e => e.Name.LocalName == "language")?.Value);
-        metadata.Publisher = Clean(all.FirstOrDefault(e => e.Name.LocalName == "publisher")?.Value);
+        metadata.Language = BookText.Collapse(all.FirstOrDefault(e => e.Name.LocalName == "language")?.Value);
+        metadata.Publisher = BookText.Collapse(all.FirstOrDefault(e => e.Name.LocalName == "publisher")?.Value);
         var description = all.FirstOrDefault(e => e.Name.LocalName == "description")?.Value ?? "";
-        metadata.Description = Clean(description.Contains('<') ? HtmlParser.Parse(description, xml: false).InnerText : description);
+        metadata.Description = BookText.Collapse(description.Contains('<') ? HtmlParser.Parse(description, xml: false).InnerText : description);
         foreach (var subject in all.Where(e => e.Name.LocalName == "subject"))
         {
-            var text = Clean(subject.Value);
+            var text = BookText.Collapse(subject.Value);
             if (text.Length > 0 && !metadata.Subjects.Contains(text)) metadata.Subjects.Add(text);
         }
         var date = all.FirstOrDefault(e => e.Name.LocalName == "date" && e.Attributes().All(a => a.Name.LocalName != "event" || a.Value == "publication"));
-        metadata.Date = Clean(date?.Value);
+        metadata.Date = BookText.Collapse(date?.Value);
 
         var uniqueId = opf.Root?.Attribute("unique-identifier")?.Value;
         foreach (var identifier in all.Where(e => e.Name.LocalName == "identifier"))
         {
-            var value = Clean(identifier.Value);
+            var value = BookText.Collapse(identifier.Value);
             var scheme = identifier.Attributes().FirstOrDefault(a => a.Name.LocalName == "scheme")?.Value ?? "";
             if (identifier.Attribute("id")?.Value == uniqueId) metadata.Identifier = value;
             var digits = new string(value.Where(c => char.IsDigit(c) || c is 'X' or 'x').ToArray());
@@ -350,10 +335,12 @@ public static class EpubReader
         // Si el primer capítulo es solo una imagen, es la portada.
         var first = book.Spine[0];
         if (book.Get(first) is not { } resource) return null;
-        var body = HtmlParser.Body(HtmlParser.Parse(TextDecoding.Decode(resource.Data)));
-        var images = body.Descendants().Count(e => e.LocalName is "img" or "image");
-        return images == 1 && body.InnerText.Trim().Length < 40 ? first : null;
+        return IsImageOnly(HtmlParser.Body(HtmlParser.Parse(TextDecoding.Decode(resource.Data)))) ? first : null;
     }
+
+    /// <summary>Si una página es solo una imagen (como mucho, un pie de menos de 40 letras): la de la portada.</summary>
+    internal static bool IsImageOnly(HtmlElement body) =>
+        body.Descendants().Count(e => e.LocalName is "img" or "image") == 1 && body.InnerText.Trim().Length < 40;
 
     internal static string? FirstImageOf(BookContent book, string page)
     {
@@ -411,7 +398,7 @@ public static class EpubReader
                     };
                     if (landmark is null) continue;
                     var (target, fragment) = BookPath.Resolve(nav.Path, a.Get("href")!);
-                    book.Landmarks.Add(new Landmark(landmark, Squeeze(a.InnerText), fragment is null ? target : $"{target}#{fragment}"));
+                    book.Landmarks.Add(new Landmark(landmark, BookText.Collapse(a.InnerText), fragment is null ? target : $"{target}#{fragment}"));
                 }
             }
         }
@@ -423,7 +410,7 @@ public static class EpubReader
         {
             var link = li.Children.OfType<HtmlElement>().FirstOrDefault(e => e.LocalName is "a" or "span");
             var sub = li.Children.OfType<HtmlElement>().FirstOrDefault(e => e.LocalName == "ol");
-            var title = Squeeze(link?.InnerText ?? "");
+            var title = BookText.Collapse(link?.InnerText ?? "");
             var href = link?.Get("href");
             TocEntry? entry = null;
             if (href is not null && !BookPath.IsExternal(href))
@@ -450,7 +437,7 @@ public static class EpubReader
         {
             foreach (var point in parent.Elements().Where(e => e.Name.LocalName == "navPoint"))
             {
-                var title = Squeeze(point.Elements().FirstOrDefault(e => e.Name.LocalName == "navLabel")?.Value ?? "");
+                var title = BookText.Collapse(point.Elements().FirstOrDefault(e => e.Name.LocalName == "navLabel")?.Value ?? "");
                 var src = point.Elements().FirstOrDefault(e => e.Name.LocalName == "content")?.Attribute("src")?.Value;
                 if (src is null || BookPath.IsExternal(src))
                 {
@@ -465,8 +452,6 @@ public static class EpubReader
         }
         Walk(navMap, book.Toc);
     }
-
-    private static string Squeeze(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     // ---- Fuentes protegidas ----
 
@@ -523,11 +508,9 @@ public static class EpubReader
 
     internal static XDocument LoadXml(byte[] data)
     {
-        var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null };
         try
         {
-            using var reader = XmlReader.Create(new MemoryStream(data), settings);
-            return XDocument.Load(reader);
+            return BookXml.Load(new MemoryStream(data));
         }
         catch (XmlException)
         {
@@ -535,7 +518,7 @@ public static class EpubReader
             var text = TextDecoding.Decode(data);
             var fixedText = System.Text.RegularExpressions.Regex.Replace(text, "&([A-Za-z][A-Za-z0-9]*);", m =>
                 m.Groups[1].Value is "amp" or "lt" or "gt" or "quot" or "apos" ? m.Value : XhtmlWriter.Escape(HtmlParser.Decode(m.Value, 0, m.Value.Length), false));
-            using var reader = XmlReader.Create(new StringReader(fixedText), settings);
+            using var reader = BookXml.Reader(new StringReader(fixedText));
             return XDocument.Load(reader);
         }
     }

@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
-using System.Runtime.CompilerServices;
 using System.Windows;
 using Overhaul.Services.Usb;
 
@@ -316,7 +315,7 @@ public sealed class EbookState : INotifyPropertyChanged
         IEnumerable<ReaderBook> books = _books;
         var query = Search.Trim();
         if (query.Length > 0) books = books.Where(b => b.Matches(query));
-        var culture = StringComparer.Create(new System.Globalization.CultureInfo("es-ES"), ignoreCase: true);
+        var culture = StringComparer.Create(MachineInfo.Spanish, ignoreCase: true);
         books = SortIndex switch
         {
             // Los que no tienen autor, al final.
@@ -601,7 +600,10 @@ public sealed class EbookState : INotifyPropertyChanged
     private CancellationTokenSource? _spaceAnalysis;
     private const int VisibleSpaceItems = 40;
 
-    /// <summary>Las partes de la barra de espacio: libros, diccionarios y audiolibros, sistema, otros y libre (sin las que no ocupan nada).</summary>
+    /// <summary>
+    /// Las partes de la barra de espacio (sin las que no ocupan nada): libros, diccionarios y audiolibros, sistema, otros y
+    /// libre tras mirar qué ocupa; antes, solo libros, «Sistema y otros» y libre.
+    /// </summary>
     public IReadOnlyList<SpaceSegment> SpaceSegments =>
         [.. AllSpaceSegments().Where(s => s.Size > 0 || s.Kind == SpaceSegmentKind.Free)];
 
@@ -633,7 +635,7 @@ public sealed class EbookState : INotifyPropertyChanged
     public bool HasSpaceBar => Reader is { Capacity: > 0 };
 
     public string SpaceText => Reader is { Capacity: > 0 } reader
-        ? $"Quedan {ReaderBook.FormatSize(reader.Free)} libres de {ReaderBook.FormatSize(reader.Capacity)}"
+        ? $"Quedan {ByteSize.FileSize(reader.Free)} libres de {ByteSize.FileSize(reader.Capacity)}"
         : "";
 
     /// <summary>Poco sitio: menos del 10 % o de 300 MB.</summary>
@@ -662,7 +664,7 @@ public sealed class EbookState : INotifyPropertyChanged
         {
             var selected = SelectedSpaceItems;
             return selected.Count == 0 ? "Borrar lo marcado"
-                : $"Borrar {(selected.Count == 1 ? "1 elemento" : $"{selected.Count} elementos")} ({ReaderBook.FormatSize(selected.Sum(i => i.Size))})";
+                : $"Borrar {(selected.Count == 1 ? "1 elemento" : $"{selected.Count} elementos")} ({ByteSize.FileSize(selected.Sum(i => i.Size))})";
         }
     }
 
@@ -745,12 +747,12 @@ public sealed class EbookState : INotifyPropertyChanged
             }
             var rest = report.Items.Skip(VisibleSpaceItems).ToList();
             SpaceRestText = rest.Count == 0 ? ""
-                : $"Y {rest.Count} más pequeños, que juntos ocupan {ReaderBook.FormatSize(rest.Sum(i => i.Size))}.";
+                : $"Y {rest.Count} más pequeños, que juntos ocupan {ByteSize.FileSize(rest.Sum(i => i.Size))}.";
             SpaceSystemText = report.System > 0
-                ? $"El sistema del {ReaderTitle} ocupa {ReaderBook.FormatSize(report.System)} y no se puede borrar."
+                ? $"El sistema del {ReaderTitle} ocupa {ByteSize.FileSize(report.System)} y no se puede borrar."
                 : "";
-            Log.Info($"Espacio del {ReaderTitle}: {report.Files} archivos; libros {ReaderBook.FormatSize(report.Books)}, " +
-                     $"diccionarios y audiolibros {ReaderBook.FormatSize(report.Extras)}, sistema {ReaderBook.FormatSize(report.System)}.");
+            Log.Info($"Espacio del {ReaderTitle}: {report.Files} archivos; libros {ByteSize.FileSize(report.Books)}, " +
+                     $"diccionarios y audiolibros {ByteSize.FileSize(report.Extras)}, sistema {ByteSize.FileSize(report.System)}.");
         }
         catch (OperationCanceledException)
         {
@@ -818,7 +820,7 @@ public sealed class EbookState : INotifyPropertyChanged
             }
         });
         if (deleted.Count == 0) return;
-        Log.Success($"Borrados {deleted.Count} elementos del {ReaderTitle}: {ReaderBook.FormatSize(deleted.Sum(i => i.Size))} libres más.");
+        Log.Success($"Borrados {deleted.Count} elementos del {ReaderTitle}: {ByteSize.FileSize(deleted.Sum(i => i.Size))} libres más.");
         await Task.Run(reader.RefreshSpace);
         NotifySpace();
         if (deleted.Any(i => i.Book is not null || i.Kind == SpaceKind.Book)) await LoadLibraryAsync();
@@ -830,7 +832,6 @@ public sealed class EbookState : INotifyPropertyChanged
 
     private readonly Dictionary<string, KindleUpdate> _latest = [];
     private KindleUpdate? _update;
-    private string? _copiedVersion;
     private int _firmwareCheck;
 
     /// <summary>El modelo del Kindle conectado (por su número de serie, o el que se eligió a mano).</summary>
@@ -862,11 +863,10 @@ public sealed class EbookState : INotifyPropertyChanged
     public bool ShowInstallFirmware => FirmwareState == FirmwareState.Available;
     public bool CanInstallFirmware => FirmwareState == FirmwareState.Available && !TaskManager.Current.IsBusy && NetworkStatus.Current.HasInternet;
     public bool IsFirmwareCopied => FirmwareState == FirmwareState.Copied;
-    public bool IsFirmwareUpToDate => FirmwareState == FirmwareState.UpToDate;
     public string FirmwareTitle { get; private set; } = "";
     public string FirmwareDetail { get; private set; } = "";
     public string InstallFirmwareText => _update is { Size: > 0 } update
-        ? $"Descargar y copiar al Kindle ({ReaderBook.FormatSize(update.Size)})"
+        ? $"Descargar y copiar al Kindle ({ByteSize.FileSize(update.Size)})"
         : "Descargar y copiar al Kindle";
 
     /// <summary>Lo que se descarga, para confirmarlo antes.</summary>
@@ -887,7 +887,6 @@ public sealed class EbookState : INotifyPropertyChanged
     {
         _firmwareCheck++;
         _update = null;
-        _copiedVersion = null;
         ShowModelPicker = false;
         KindleModel = Reader is { Kind: ReaderKind.Kindle } reader
             ? KindleModels.FromSerial(reader.SerialNumber) ?? KindleModels.Remembered(reader.SerialNumber)
@@ -907,7 +906,7 @@ public sealed class EbookState : INotifyPropertyChanged
         FirmwareTitle = title;
         FirmwareDetail = detail;
         Notify(nameof(FirmwareState), nameof(ShowFirmware), nameof(IsCheckingFirmware), nameof(CanChangeModel), nameof(ShowInstallFirmware),
-            nameof(CanInstallFirmware), nameof(IsFirmwareCopied), nameof(IsFirmwareUpToDate), nameof(FirmwareTitle), nameof(FirmwareDetail),
+            nameof(CanInstallFirmware), nameof(IsFirmwareCopied), nameof(FirmwareTitle), nameof(FirmwareDetail),
             nameof(InstallFirmwareText), nameof(FirmwareSteps), nameof(KindleModel), nameof(PickedModel), nameof(ShowModelPicker), nameof(ShowRetryFirmware),
             nameof(ReaderDetails), nameof(HasReaderDetails));
     }
@@ -972,7 +971,7 @@ public sealed class EbookState : INotifyPropertyChanged
     }
 
     private static string KnownNote(KindleUpdate known, string why) =>
-        $" ({why}: es lo que dijo Amazon el {known.Checked.ToString("d", System.Globalization.CultureInfo.GetCultureInfo("es-ES"))}.)";
+        $" ({why}: es lo que dijo Amazon el {known.Checked.ToString("d", MachineInfo.Spanish)}.)";
 
     private void ShowLatest(KindleModel model, KindleUpdate latest, string installed, string? pending, string note)
     {
@@ -1005,7 +1004,6 @@ public sealed class EbookState : INotifyPropertyChanged
 
     private void SetCopied(string version)
     {
-        _copiedVersion = version;
         SetFirmware(FirmwareState.Copied, $"La actualización {version} ya está en el Kindle: falta instalarla", "");
     }
 

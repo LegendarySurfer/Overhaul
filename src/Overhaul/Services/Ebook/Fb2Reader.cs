@@ -13,7 +13,7 @@ public static class Fb2Reader
         try
         {
             using var stream = File.OpenRead(path);
-            document = XDocument.Load(XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null }));
+            document = BookXml.Load(stream);
         }
         catch (XmlException ex)
         {
@@ -26,8 +26,6 @@ public static class Fb2Reader
     private static IEnumerable<XElement> Children(XElement element, string name) => element.Elements().Where(e => e.Name.LocalName == name);
 
     private static XElement? Child(XElement? element, string name) => element?.Elements().FirstOrDefault(e => e.Name.LocalName == name);
-
-    private static string Clean(string? text) => string.Join(' ', (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     // El enlace de una imagen o de un «a» (l:href, con cualquier prefijo).
     private static string? Href(XElement element) => element.Attributes().FirstOrDefault(a => a.Name.LocalName == "href")?.Value;
@@ -51,25 +49,25 @@ public static class Fb2Reader
 
             var info = Child(Child(root, "description"), "title-info");
             var metadata = builder.Metadata;
-            metadata.Title = Clean(Child(info, "book-title")?.Value);
+            metadata.Title = BookText.Collapse(Child(info, "book-title")?.Value);
             foreach (var author in info is null ? [] : Children(info, "author"))
             {
-                var first = Clean(Child(author, "first-name")?.Value);
-                var middle = Clean(Child(author, "middle-name")?.Value);
-                var last = Clean(Child(author, "last-name")?.Value);
-                var name = Clean($"{first} {middle} {last}");
-                if (name.Length == 0) name = Clean(Child(author, "nickname")?.Value);
+                var first = BookText.Collapse(Child(author, "first-name")?.Value);
+                var middle = BookText.Collapse(Child(author, "middle-name")?.Value);
+                var last = BookText.Collapse(Child(author, "last-name")?.Value);
+                var name = BookText.Collapse($"{first} {middle} {last}");
+                if (name.Length == 0) name = BookText.Collapse(Child(author, "nickname")?.Value);
                 if (name.Length == 0 || metadata.Authors.Contains(name)) continue;
                 metadata.Authors.Add(name);
-                if (metadata.AuthorSort is null && last.Length > 0) metadata.AuthorSort = Clean($"{last}, {first} {middle}");
+                if (metadata.AuthorSort is null && last.Length > 0) metadata.AuthorSort = BookText.Collapse($"{last}, {first} {middle}");
             }
-            metadata.Language = Clean(Child(info, "lang")?.Value);
-            metadata.Description = Clean(Child(info, "annotation")?.Value);
-            foreach (var genre in info is null ? [] : Children(info, "genre")) metadata.Subjects.Add(Clean(genre.Value));
-            metadata.Date = Clean(Child(info, "date")?.Value);
+            metadata.Language = BookText.Collapse(Child(info, "lang")?.Value);
+            metadata.Description = BookText.Collapse(Child(info, "annotation")?.Value);
+            foreach (var genre in info is null ? [] : Children(info, "genre")) metadata.Subjects.Add(BookText.Collapse(genre.Value));
+            metadata.Date = BookText.Collapse(Child(info, "date")?.Value);
             var publish = Child(Child(root, "description"), "publish-info");
-            metadata.Publisher = Clean(Child(publish, "publisher")?.Value);
-            var isbn = new string(Clean(Child(publish, "isbn")?.Value).Where(c => char.IsDigit(c) || c is 'X' or 'x').ToArray());
+            metadata.Publisher = BookText.Collapse(Child(publish, "publisher")?.Value);
+            var isbn = new string(BookText.Collapse(Child(publish, "isbn")?.Value).Where(c => char.IsDigit(c) || c is 'X' or 'x').ToArray());
             if (isbn.Length is 10 or 13) metadata.Isbn = isbn;
 
             if (Child(Child(info, "coverpage"), "image") is { } coverImage && Binary(Href(coverImage)) is { } cover) builder.SetCover(cover);
@@ -95,7 +93,7 @@ public static class Fb2Reader
             {
                 var chapter = builder.NewChapter();
                 var title = Child(notes, "title");
-                chapter.Append(BookBuilder.Element("h1", title is null ? "Notas" : Clean(title.Value)));
+                chapter.Append(BookBuilder.Element("h1", title is null ? "Notas" : BookText.Collapse(title.Value)));
                 foreach (var section in Children(notes, "section")) Note(section, chapter);
             }
             return builder.Build();
@@ -204,7 +202,7 @@ public static class Fb2Reader
                                 container.Append(title);
                                 break;
                             case "date":
-                                container.Append(BookBuilder.Element("p", Clean(child.Value), "derecha"));
+                                container.Append(BookBuilder.Element("p", BookText.Collapse(child.Value), "derecha"));
                                 break;
                             case "stanza":
                                 foreach (var v in child.Elements())
@@ -336,7 +334,7 @@ public static class Fb2Reader
                     anchor.Set("id", groupId);
                     into.Append(anchor);
                 }
-                if (Clean(Child(section, "title")?.Value) is { Length: > 0 } group) into.Append(BookBuilder.Element("h2", group));
+                if (BookText.Collapse(Child(section, "title")?.Value) is { Length: > 0 } group) into.Append(BookBuilder.Element("h2", group));
                 foreach (var element in section.Elements().Where(e => e.Name.LocalName != "title"))
                 {
                     if (element.Name.LocalName == "section") Note(element, into);
@@ -348,7 +346,7 @@ public static class Fb2Reader
             var id = section.Attribute("id")?.Value;
             var container = BookBuilder.Element("div", null, "nota");
             if (id is not null) container.Set("id", id);
-            var title = Clean(Child(section, "title")?.Value);
+            var title = BookText.Collapse(Child(section, "title")?.Value);
             var first = true;
             foreach (var element in section.Elements().Where(e => e.Name.LocalName != "title"))
             {
