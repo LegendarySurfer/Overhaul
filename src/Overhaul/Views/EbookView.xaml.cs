@@ -1,7 +1,6 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Interop;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Overhaul.Services.Ebook;
@@ -10,14 +9,8 @@ namespace Overhaul.Views;
 
 public partial class EbookView : UserControl
 {
-    private const int WmDeviceChange = 0x0219;
-    private const int DbtDeviceArrival = 0x8000;
-    private const int DbtDeviceRemoveComplete = 0x8004;
-    private const int DbtDevNodesChanged = 0x0007; // Los lectores MTP (Kindle de 2024 en adelante) no traen unidad: solo avisan así.
-
-    // Al conectar un lector llegan varios avisos seguidos: se espera un momento y se busca una sola vez.
+    // Al conectar un lector llegan varios avisos seguidos (ver MainWindow.DevicesChanged): se espera un momento y se busca una sola vez.
     private readonly DispatcherTimer _deviceChanged = new() { Interval = TimeSpan.FromSeconds(1.5) };
-    private HwndSource? _window;
 
     private static EbookState State => EbookState.Current;
 
@@ -31,29 +24,21 @@ public partial class EbookView : UserControl
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        if (Window.GetWindow(this) is { } window)
-        {
-            _window = HwndSource.FromHwnd(new WindowInteropHelper(window).Handle);
-            _window?.AddHook(WindowMessage);
-        }
+        MainWindow.DevicesChanged -= DevicesChanged;
+        MainWindow.DevicesChanged += DevicesChanged;
         await State.OpenAsync();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        _window?.RemoveHook(WindowMessage);
-        _window = null;
+        MainWindow.DevicesChanged -= DevicesChanged;
         _deviceChanged.Stop();
     }
 
-    private IntPtr WindowMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    private void DevicesChanged()
     {
-        if (message == WmDeviceChange && (wParam == DbtDeviceArrival || wParam == DbtDeviceRemoveComplete || wParam == DbtDevNodesChanged))
-        {
-            _deviceChanged.Stop();
-            _deviceChanged.Start();
-        }
-        return IntPtr.Zero;
+        _deviceChanged.Stop();
+        _deviceChanged.Start();
     }
 
     private async void DeviceChanged_Tick(object? sender, EventArgs e)

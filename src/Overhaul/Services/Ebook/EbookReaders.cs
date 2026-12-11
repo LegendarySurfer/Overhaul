@@ -74,6 +74,9 @@ public abstract class EbookReader
     /// <summary>Borra un archivo ya listado (por MTP puede haber dos con el mismo nombre: se borra justo ese).</summary>
     public virtual void Delete(ReaderFile file) => Delete(file.Path);
 
+    /// <summary>Borra una carpeta solo si está vacía (sin archivos ni carpetas dentro). No pasa nada si no existe.</summary>
+    public abstract void DeleteFolderIfEmpty(string folder);
+
     /// <summary>Si el lector sigue conectado (para no seguir intentándolo cuando se ha desenchufado).</summary>
     public abstract bool IsConnected();
 
@@ -217,6 +220,12 @@ public sealed class DriveReader : EbookReader
         else if (Directory.Exists(full)) Directory.Delete(full, recursive: true);
     }
 
+    public override void DeleteFolderIfEmpty(string folder)
+    {
+        var full = Full(folder);
+        if (Directory.Exists(full) && !Directory.EnumerateFileSystemEntries(full).Any()) Directory.Delete(full);
+    }
+
     public override bool IsConnected() => Directory.Exists(Root);
 
     public override void RefreshSpace()
@@ -330,6 +339,12 @@ public sealed class MtpReader : EbookReader
     {
         using var session = Mtp.Open(PnpId);
         if (session.Find(Full(path)) is { } item) session.Delete(item.Id);
+    }
+
+    public override void DeleteFolderIfEmpty(string folder)
+    {
+        using var session = Mtp.Open(PnpId);
+        if (session.Find(Full(folder)) is { IsFolder: true } item && session.List(item.Id).Count == 0) session.Delete(item.Id);
     }
 
     public override void Delete(ReaderFile file)

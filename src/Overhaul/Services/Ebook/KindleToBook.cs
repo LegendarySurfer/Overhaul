@@ -11,7 +11,7 @@ namespace Overhaul.Services.Ebook;
 /// </summary>
 public static partial class KindleToBook
 {
-    public static BookContent Read(string path)
+    public static BookContent Read(string path, CancellationToken token = default)
     {
         using var stream = File.OpenRead(path);
         MobiReader.Kf8Content kf8;
@@ -23,12 +23,12 @@ public static partial class KindleToBook
         {
             throw new BookFormatException("Este MOBI es del formato antiguo (anterior a KF8) y no se puede convertir. A un Kindle sí se puede copiar tal cual.");
         }
-        return Convert(kf8);
+        return Convert(kf8, token);
     }
 
     private sealed record Target(int File, int Offset);
 
-    public static BookContent Convert(MobiReader.Kf8Content kf8)
+    public static BookContent Convert(MobiReader.Kf8Content kf8, CancellationToken token = default)
     {
         var book = new BookContent();
         var header = kf8.Header;
@@ -89,11 +89,15 @@ public static partial class KindleToBook
             // Dentro de una etiqueta o justo en su «<»: cuenta esa etiqueta.
             var end = open == offset || (close >= 0 && (open < 0 || close < open)) ? close + 1 : offset;
             if (end <= 0) end = offset;
-            var before = Encoding.UTF8.GetString(data, 0, Math.Min(end, data.Length));
-            var tags = StartTag().Matches(before);
-            for (var k = tags.Count - 1; k >= 0; k--)
+            end = Math.Min(end, data.Length);
+            // Hacia atrás, etiqueta a etiqueta, hasta la primera de apertura con id o aid (casi siempre la más cercana).
+            // Leer todo lo anterior en cada enlace tardaba minutos en los libros con miles de notas.
+            for (var lt = Array.LastIndexOf(data, (byte)'<', end - 1); lt >= 0; lt = lt > 0 ? Array.LastIndexOf(data, (byte)'<', lt - 1) : -1)
             {
-                var tag = tags[k].Value;
+                var gt = Array.IndexOf(data, (byte)'>', lt);
+                if (gt < 0 || gt >= end) continue;
+                var tag = Encoding.UTF8.GetString(data, lt, gt - lt + 1);
+                if (!StartTag().IsMatch(tag)) continue;
                 if (IdAttribute().Match(tag) is { Success: true } id) return $"{paths[file]}#{id.Groups[2].Value}";
                 if (AidAttribute().Match(tag) is { Success: true } aid)
                 {
@@ -111,6 +115,7 @@ public static partial class KindleToBook
         var parsed = new List<HtmlElement>();
         foreach (var file in kf8.Files)
         {
+            token.ThrowIfCancellationRequested();
             var html = HtmlParser.Parse(file);
             foreach (var element in html.Descendants())
             {
@@ -126,6 +131,7 @@ public static partial class KindleToBook
 
         for (var i = 0; i < parsed.Count; i++)
         {
+            token.ThrowIfCancellationRequested();
             var html = parsed[i];
             var path = paths[i];
             html.Set("xmlns", "http://www.w3.org/1999/xhtml");

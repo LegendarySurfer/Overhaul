@@ -23,7 +23,7 @@ public sealed class EbookState : INotifyPropertyChanged
 
     private EbookState()
     {
-        Pending.CollectionChanged += (_, _) => Notify(nameof(HasPending), nameof(SendText), nameof(CanSend), nameof(HasFinished));
+        Pending.CollectionChanged += (_, _) => Notify(nameof(HasPending), nameof(SendText), nameof(CanSend), nameof(HasFinished), nameof(HasToSend));
         TaskManager.Current.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName != nameof(TaskManager.IsBusy)) return;
@@ -152,8 +152,8 @@ public sealed class EbookState : INotifyPropertyChanged
             Notify(nameof(Readers), nameof(HasSeveralReaders));
             if (same is not null && !reloadLibrary)
             {
-                // El mismo lector: se actualiza el espacio libre sin recargar la biblioteca.
-                previous!.RefreshSpace();
+                // El mismo lector: se actualiza el espacio libre sin recargar la biblioteca (fuera del hilo de la ventana: por MTP es lento).
+                await Task.Run(previous!.RefreshSpace);
                 NotifySpace();
                 return;
             }
@@ -195,7 +195,8 @@ public sealed class EbookState : INotifyPropertyChanged
 
     // ---- Biblioteca ----
 
-    public IReadOnlyList<ReaderBook> Books { get; private set; } = [];
+    /// <summary>Los libros que se ven (los que coinciden con la búsqueda, en su orden). Se cambia lo justo: buscar no rehace las tarjetas.</summary>
+    public ObservableCollection<ReaderBook> Books { get; } = [];
     public bool IsLoadingLibrary { get; private set; }
     public string LibraryStatus { get; private set; } = "";
     public string LibraryTitle => Reader is null ? "" : $"Libros en el {ReaderTitle}";
@@ -318,13 +319,31 @@ public sealed class EbookState : INotifyPropertyChanged
         var culture = StringComparer.Create(new System.Globalization.CultureInfo("es-ES"), ignoreCase: true);
         books = SortIndex switch
         {
-            1 => books.OrderBy(b => b.Author, culture).ThenBy(b => b.Title, culture),
+            // Los que no tienen autor, al final.
+            1 => books.OrderBy(b => b.Author.Trim().Length == 0).ThenBy(b => b.Author, culture).ThenBy(b => b.Title, culture),
             2 => books.OrderByDescending(b => b.File.Modified),
             3 => books.OrderByDescending(b => b.File.Size),
             _ => books.OrderBy(b => TitleKey(b.Title), culture),
         };
-        Books = books.ToList();
+        Sync(Books, books.ToList());
         NotifyLibrary();
+    }
+
+    // Deja la lista como «wanted» quitando, moviendo y añadiendo solo lo que cambia (las tarjetas que siguen no se rehacen).
+    private static void Sync<T>(ObservableCollection<T> list, List<T> wanted) where T : class
+    {
+        var keep = wanted.ToHashSet(ReferenceEqualityComparer.Instance);
+        for (var i = list.Count - 1; i >= 0; i--)
+        {
+            if (!keep.Contains(list[i])) list.RemoveAt(i);
+        }
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            if (i < list.Count && ReferenceEquals(list[i], wanted[i])) continue;
+            var at = list.IndexOf(wanted[i]);
+            if (at >= 0) list.Move(at, i);
+            else list.Insert(i, wanted[i]);
+        }
     }
 
     // «El nombre del viento» se ordena por «nombre del viento», como en las librerías.
@@ -337,7 +356,7 @@ public sealed class EbookState : INotifyPropertyChanged
         return title;
     }
 
-    private void NotifyLibrary() => Notify(nameof(Books), nameof(IsLoadingLibrary), nameof(LibraryStatus), nameof(ShowNoBooks), nameof(ShowNoMatches),
+    private void NotifyLibrary() => Notify(nameof(IsLoadingLibrary), nameof(LibraryStatus), nameof(ShowNoBooks), nameof(ShowNoMatches),
         nameof(BrokenCovers), nameof(BrokenCoversText), nameof(CanRepairCovers), nameof(BookCountText), nameof(LibraryError), nameof(HasLibraryError));
 
     public string BookCountText => _books.Count switch
@@ -360,7 +379,7 @@ public sealed class EbookState : INotifyPropertyChanged
         Log.Success($"«{book.Title}» borrado del {ReaderTitle}.");
         _books.Remove(book);
         _allBooks.Remove(book);
-        reader.RefreshSpace();
+        await Task.Run(reader.RefreshSpace);
         ApplyFilter();
         await SpaceChangedAsync();
     }
@@ -390,7 +409,10 @@ public sealed class EbookState : INotifyPropertyChanged
 
     public ObservableCollection<PendingBook> Pending { get; } = [];
     public bool HasPending => Pending.Count > 0;
-    public bool HasFinished => Pending.Any(p => p.IsDone || p.IsFailed);
+    public bool HasFinished => Pending.Any(p => p.IsFinished);
+
+    /// <summary>Si queda alguno por añadir (listo o todavía leyéndose): si no, el botón de añadir no hace falta.</summary>
+    public bool HasToSend => Pending.Any(p => !p.IsFinished);
 
     public string DropHint => Reader is null
         ? "Sin lector conectado, los libros se convierten y se guardan en una carpeta del equipo."
@@ -401,8 +423,9 @@ public sealed class EbookState : INotifyPropertyChanged
         get
         {
             var count = Pending.Count(p => p.IsReady);
-            var books = count == 1 ? "1 libro" : $"{count} libros";
-            return Reader is null ? $"Convertir {books} y guardar…" : $"Añadir {books} al {ReaderTitle}";
+            // Mientras se leen, sin número (no «Añadir 0 libros»).
+            var books = count switch { 0 => "", 1 => " 1 libro", _ => $" {count} libros" };
+            return Reader is null ? $"Convertir{books} y guardar…" : $"Añadir{books} al {ReaderTitle}";
         }
     }
 
@@ -428,7 +451,7 @@ public sealed class EbookState : INotifyPropertyChanged
             var pending = new PendingBook { SourcePath = path, Size = new FileInfo(path).Length };
             pending.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(PendingBook.State)) Notify(nameof(SendText), nameof(CanSend), nameof(HasFinished));
+                if (e.PropertyName == nameof(PendingBook.State)) Notify(nameof(SendText), nameof(CanSend), nameof(HasFinished), nameof(HasToSend));
             };
             Pending.Add(pending);
             _ = AnalyzeAsync(pending);
@@ -460,7 +483,7 @@ public sealed class EbookState : INotifyPropertyChanged
 
     public void ClearFinished()
     {
-        foreach (var pending in Pending.Where(p => p.IsDone || p.IsFailed).ToList()) Pending.Remove(pending);
+        foreach (var pending in Pending.Where(p => p.IsFinished).ToList()) Pending.Remove(pending);
     }
 
     /// <summary>Convierte y copia al lector los libros listos.</summary>
@@ -491,7 +514,7 @@ public sealed class EbookState : INotifyPropertyChanged
                     await OnUi(() =>
                     {
                         pending.State = PendingState.Done;
-                        pending.Status = $"Añadido: {destination.Replace('/', '\\')}";
+                        pending.Status = destination.Replace('/', '\\');
                     });
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException &&
@@ -531,7 +554,7 @@ public sealed class EbookState : INotifyPropertyChanged
         }
         else if (copied > 0 && Reader == reader)
         {
-            reader.RefreshSpace();
+            await Task.Run(reader.RefreshSpace);
             await LoadLibraryAsync();
             await SpaceChangedAsync();
         }
@@ -555,7 +578,7 @@ public sealed class EbookState : INotifyPropertyChanged
                     await OnUi(() =>
                     {
                         pending.State = PendingState.Done;
-                        pending.Status = $"Guardado en {path}";
+                        pending.Status = path;
                     });
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -710,7 +733,8 @@ public sealed class EbookState : INotifyPropertyChanged
                     Notify(nameof(SpaceStatus));
                 }), cancellation.Token), cancellation.Token);
             if (cancellation.IsCancellationRequested || Reader != reader) return;
-            reader.RefreshSpace();
+            await Task.Run(reader.RefreshSpace);
+            if (cancellation.IsCancellationRequested || Reader != reader) return;
             _spaceReport = report;
             foreach (var item in SpaceItems) item.PropertyChanged -= SpaceItem_Changed;
             SpaceItems.Clear();
@@ -795,7 +819,7 @@ public sealed class EbookState : INotifyPropertyChanged
         });
         if (deleted.Count == 0) return;
         Log.Success($"Borrados {deleted.Count} elementos del {ReaderTitle}: {ReaderBook.FormatSize(deleted.Sum(i => i.Size))} libres más.");
-        reader.RefreshSpace();
+        await Task.Run(reader.RefreshSpace);
         NotifySpace();
         if (deleted.Any(i => i.Book is not null || i.Kind == SpaceKind.Book)) await LoadLibraryAsync();
         if (deleted.Any(i => i.Kind == SpaceKind.Update)) _ = CheckFirmwareAsync();
@@ -1000,7 +1024,7 @@ public sealed class EbookState : INotifyPropertyChanged
             }
         });
         if (Reader != reader) return;
-        reader.RefreshSpace();
+        await Task.Run(reader.RefreshSpace);
         // Si entretanto se ha elegido otro modelo, lo copiado era para el anterior: se vuelve a mirar qué hay.
         if (KindleModel?.Key != update.Model.Key) _ = CheckFirmwareAsync();
         else if (outcome == TaskOutcome.Completed) SetCopied(update.Version);
