@@ -30,7 +30,7 @@ public sealed record ReaderTarget(ReaderKind Kind, bool IsMtp);
 /// <summary>Una opción de formato para un libro, con su consejo.</summary>
 public sealed record FormatChoice(OutputFormat Format, string Label, string Tip, bool Recommended)
 {
-    public string DisplayName => Recommended ? $"{Label} (recomendado)" : Label;
+    public string DisplayName => Recommended ? $"{Label} · recomendado" : Label;
     public override string ToString() => DisplayName;
 }
 
@@ -65,6 +65,13 @@ public sealed class PendingBook : INotifyPropertyChanged
 
     /// <summary>MOBI antiguo (sin parte KF8): se puede copiar a un Kindle, pero no convertir.</summary>
     public bool IsOldMobi { get; set; }
+
+    /// <summary>
+    /// Lo que se convirtió al analizarlo (Word, FB2, TXT, HTML) y la fecha del archivo entonces: al enviarlo se usa en vez de
+    /// convertirlo otra vez. Se suelta al usarlo o al quitar el libro de la lista.
+    /// </summary>
+    internal BookContent? Analyzed { get; set; }
+    internal DateTime AnalyzedWriteTime { get; set; }
 
     public IReadOnlyList<FormatChoice> Choices
     {
@@ -104,6 +111,9 @@ public sealed class PendingBook : INotifyPropertyChanged
             OnPropertyChanged(nameof(IsFailed));
             OnPropertyChanged(nameof(CanEdit));
             OnPropertyChanged(nameof(CanRemove));
+            OnPropertyChanged(nameof(IsFinished));
+            OnPropertyChanged(nameof(ShortName));
+            OnPropertyChanged(nameof(Outcome));
         }
     }
 
@@ -115,7 +125,24 @@ public sealed class PendingBook : INotifyPropertyChanged
     public bool IsFailed => State == PendingState.Failed;
     public bool CanEdit => State == PendingState.Ready;
 
-    public string Status { get; set => Set(ref field, value); } = "Leyendo el archivo…";
+    /// <summary>Añadido (o guardado) o fallido: se enseña en una línea, sin las cajas.</summary>
+    public bool IsFinished => IsDone || IsFailed;
+
+    /// <summary>El título o, si no se ha podido leer, el nombre del archivo.</summary>
+    public string ShortName => Unreadable || Title.Trim().Length == 0 ? FileName : Title.Trim();
+
+    /// <summary>Lo que sigue al nombre en la línea de un libro terminado: dónde ha quedado, o por qué ha fallado.</summary>
+    public string Outcome => IsDone ? $" → {Status}" : $" · {Status}";
+
+    public string Status
+    {
+        get;
+        set
+        {
+            Set(ref field, value);
+            OnPropertyChanged(nameof(Outcome));
+        }
+    } = "Leyendo el archivo…";
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -189,7 +216,10 @@ public static class BookImport
                 }
                 default:
                 {
+                    var writeTime = File.GetLastWriteTimeUtc(path);
                     var book = BookSources.Load(path);
+                    pending.Analyzed = book;
+                    pending.AnalyzedWriteTime = writeTime;
                     title = book.Metadata.Title;
                     author = book.Metadata.AuthorText;
                     pending.AuthorSort = book.Metadata.AuthorSort;
@@ -363,9 +393,9 @@ public static class BookImport
                 // Sin lector: convertir y guardar en el equipo.
                 if (convertible)
                 {
-                    choices.Add(new FormatChoice(OutputFormat.Azw3, "AZW3 (para Kindle)", Azw3Tip, isEpub || !isKindleFile));
+                    choices.Add(new FormatChoice(OutputFormat.Azw3, "AZW3 para Kindle", Azw3Tip, isEpub || !isKindleFile));
                     choices.Add(new FormatChoice(OutputFormat.Epub, "EPUB", EpubTip, isKindleFile));
-                    choices.Add(new FormatChoice(OutputFormat.Kepub, "KEPUB (para Kobo)", KepubTip, false));
+                    choices.Add(new FormatChoice(OutputFormat.Kepub, "KEPUB para Kobo", KepubTip, false));
                     choices.Sort((a, b) => b.Recommended.CompareTo(a.Recommended));
                 }
                 break;
@@ -405,7 +435,7 @@ public static class BookImport
         }
 
         token.ThrowIfCancellationRequested();
-        var book = BookSources.Load(source, token);
+        var book = TakeAnalyzed(pending) ?? BookSources.Load(source, token);
         token.ThrowIfCancellationRequested();
         if (title.Length > 0) book.Metadata.Title = title;
         if (author.Length > 0 && author != book.Metadata.AuthorText)
@@ -418,7 +448,7 @@ public static class BookImport
 
         // Sin portada (o con una que no se puede leer, como un SVG o una imagen dañada), una sencilla con el título y el autor:
         // así no sale en blanco en la biblioteca.
-        if (book.CoverImage is null || book.Get(book.CoverImage) is not { IsImage: true } coverResource || BookImages.Size(coverResource.Data) is null)
+        if (book.CoverImage is null || book.Get(book.CoverImage) is not { IsImage: true } coverResource || !BookImages.CanDecode(coverResource.Data))
         {
             var generated = BookImages.GenerateCover(book.Metadata.Title, book.Metadata.AuthorText);
             book.Add(new BookResource("images/overhaul-portada.jpg", "image/jpeg", generated));
@@ -436,6 +466,15 @@ public static class BookImport
                 var asin = StableAsin(book, source);
                 return new Prepared(Kf8Writer.Write(book, asin, cdeType, token), ".azw3", asin, cdeType, cover);
         }
+    }
+
+    // Lo convertido al analizarlo, si el archivo no ha cambiado desde entonces. Solo vale una vez: lo de abajo lo modifica
+    // (título, autor, portada), y si el envío falla y se reintenta, se vuelve a leer del archivo.
+    private static BookContent? TakeAnalyzed(PendingBook pending)
+    {
+        var book = pending.Analyzed;
+        pending.Analyzed = null;
+        return book is not null && File.GetLastWriteTimeUtc(pending.SourcePath) == pending.AnalyzedWriteTime ? book : null;
     }
 
     // El mismo libro da siempre el mismo identificador: si se vuelve a enviar, el Kindle lo trata como el mismo.

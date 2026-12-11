@@ -28,7 +28,7 @@ public static partial class BookSources
         var book = extension switch
         {
             ".epub" or ".kepub" => EpubReader.Read(path),
-            ".azw3" or ".mobi" or ".azw" or ".prc" => KindleToBook.Read(path),
+            ".azw3" or ".mobi" or ".azw" or ".prc" => KindleToBook.Read(path, token),
             ".docx" => DocxReader.Read(path, token),
             ".fb2" => Fb2Reader.Read(path),
             ".html" or ".htm" or ".xhtml" => FromHtml(path),

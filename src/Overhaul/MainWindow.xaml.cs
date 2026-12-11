@@ -41,6 +41,13 @@ public partial class MainWindow : Window
     private const int WmDeviceChange = 0x0219;
     private const int DbtDeviceArrival = 0x8000;
     private const int DbtDeviceRemoveComplete = 0x8004;
+    private const int DbtDevNodesChanged = 0x0007; // Los lectores MTP (Kindle de 2024 en adelante) no traen unidad: solo avisan así.
+
+    /// <summary>
+    /// Windows avisa de que se ha conectado o quitado un dispositivo, con o sin unidad. Solo esta ventana escucha esos avisos;
+    /// las secciones que los necesitan (Ebook) se apuntan aquí. Llegan varios seguidos: cada una espera un momento antes de mirar.
+    /// </summary>
+    public static event Action? DevicesChanged;
 
     // Al conectar un USB llegan varios avisos seguidos y Windows tarda un poco en montarlo: se espera y se mira una vez.
     private readonly DispatcherTimer _usbChanged = new() { Interval = TimeSpan.FromSeconds(2) };
@@ -107,11 +114,13 @@ public partial class MainWindow : Window
 
     private IntPtr WindowMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (message == WmDeviceChange && (wParam == DbtDeviceArrival || wParam == DbtDeviceRemoveComplete))
+        if (message != WmDeviceChange) return IntPtr.Zero;
+        if (wParam == DbtDeviceArrival || wParam == DbtDeviceRemoveComplete)
         {
             _usbChanged.Stop();
             _usbChanged.Start();
         }
+        if (wParam == DbtDeviceArrival || wParam == DbtDeviceRemoveComplete || wParam == DbtDevNodesChanged) DevicesChanged?.Invoke();
         return IntPtr.Zero;
     }
 

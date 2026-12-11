@@ -84,6 +84,11 @@ public static partial class ReaderLibrary
     // Lo ya leído en esta sesión (sobre todo para MTP, donde leer un libro es lento): por lector, ruta, tamaño y fecha.
     private static readonly ConcurrentDictionary<string, CachedInfo> Cache = new();
 
+    // Para no repetirlo en cada recarga: si cada miniatura del Kindle (por nombre y tamaño) es la genérica de Amazon, y cada
+    // portada ya preparada para la pantalla.
+    private static readonly ConcurrentDictionary<string, bool> Placeholders = new();
+    private static readonly ConcurrentDictionary<string, BitmapSource?> Displayed = new();
+
     /// <summary>Los libros del lector, con el título sacado del nombre del archivo (los datos de verdad, con LoadDetails).</summary>
     public static List<ReaderBook> List(EbookReader reader)
     {
@@ -132,7 +137,9 @@ public static partial class ReaderLibrary
         book.HasDrm = info.HasDrm;
         book.IsDictionary = info.IsDictionary;
 
-        var cover = info.Cover;
+        // La portada que se enseña: la del libro o, si no tiene, la miniatura del Kindle.
+        var coverKey = info.Cover is null ? null : key;
+        Func<byte[]?> coverData = () => info.Cover;
         if (thumbnails is not null && book.Asin is not null && book.Format is "AZW3" or "AZW" or "MOBI" or "KFX")
         {
             // El Kindle enseña la miniatura de system\thumbnails, no la portada del libro.
@@ -140,15 +147,21 @@ public static partial class ReaderLibrary
             if (!thumbnails.TryGetValue(name, out var length)) book.KindleCover = book.CdeType == "PDOC" ? KindleCover.Ok : KindleCover.Missing;
             else
             {
-                var data = length < 200_000 ? reader.ReadFile($"system/thumbnails/{name}") : null;
-                var placeholder = data is not null && BookImages.Size(data) is { } size && size.Width < 100;
+                var thumbnailKey = $"{reader.Key}|{name}|{length}";
+                byte[]? data = null;
+                byte[]? Data() => data ??= length < 200_000 ? reader.ReadFile($"system/thumbnails/{name}") : null;
+                var placeholder = Placeholders.GetOrAdd(thumbnailKey, _ => Data() is { } read && BookImages.Size(read) is { } size && size.Width < 100);
                 book.KindleCover = placeholder ? KindleCover.Placeholder : KindleCover.Ok;
-                if (cover is null && !placeholder) cover = data;
+                if (coverKey is null && !placeholder)
+                {
+                    coverKey = thumbnailKey;
+                    coverData = Data;
+                }
             }
             // Un libro sin portada propia no se puede arreglar: no se marca.
             if (info.Cover is null && book.KindleCover != KindleCover.Ok) book.KindleCover = KindleCover.Ok;
         }
-        book.Cover = BookImages.ForDisplay(cover, CoverWidth);
+        book.Cover = coverKey is null ? null : Displayed.GetOrAdd(coverKey, _ => BookImages.ForDisplay(coverData(), CoverWidth));
         book.DetailsLoaded = true;
     }
 
@@ -278,6 +291,8 @@ public static partial class ReaderLibrary
         reader.Delete(book.File);
         if (!shared) reader.Delete(stem + ".sdr");
         if (reader.CanWriteThumbnails && book.Asin is not null) reader.Delete($"system/thumbnails/{ThumbnailName(book.Asin, book.CdeType ?? "EBOK")}");
+        // La carpeta del autor, si se ha quedado vacía (solo la del libro, y nunca la de todos los libros ni la raíz).
+        if (folder.Length > 0 && !folder.Equals(reader.BooksFolder, StringComparison.OrdinalIgnoreCase)) reader.DeleteFolderIfEmpty(folder);
     }
 
     /// <summary>

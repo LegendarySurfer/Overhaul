@@ -395,6 +395,8 @@ internal sealed class Kf8Build(BookContent book, CancellationToken token)
 
         foreach (var child in parent.Children.ToList())
         {
+            // (Un capítulo enorme, como el de las notas, también se puede cancelar.)
+            token.ThrowIfCancellationRequested();
             var ids = new List<(string Id, long Offset)>();
             byte[] bytes;
             using (var buffer = new MemoryStream())

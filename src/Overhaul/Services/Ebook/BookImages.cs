@@ -56,7 +56,8 @@ public static class BookImages
         if (type is null) return null;
         try
         {
-            var frame = Decode(data);
+            // Primero solo la cabecera: la mayoría de las imágenes ya valen tal cual y no hace falta decodificarlas.
+            var frame = Open(data);
             var big = Math.Max(frame.PixelWidth, frame.PixelHeight) > MaxSide || data.Length > MaxBytes;
             var odd = type is "image/bmp" or "image/webp" or "image/tiff" ||
                       (type == "image/jpeg" && (IsProgressiveJpeg(data) || frame.Format == PixelFormats.Cmyk32));
@@ -81,7 +82,7 @@ public static class BookImages
     /// <summary>La portada en JPEG para el libro: la original si ya vale, o convertida (con fondo blanco si era transparente).</summary>
     public static byte[] CoverJpeg(byte[] data)
     {
-        var frame = Decode(data);
+        var frame = Open(data);
         if (Sniff(data) == "image/jpeg" && !IsProgressiveJpeg(data) && frame.Format != PixelFormats.Cmyk32 &&
             Math.Max(frame.PixelWidth, frame.PixelHeight) <= MaxSide && data.Length <= MaxBytes)
         {
@@ -98,17 +99,31 @@ public static class BookImages
         return EncodeJpeg(Fit(frame, width, height, upscale: true), quality);
     }
 
-    /// <summary>Ancho y alto de una imagen, o null si no se puede leer.</summary>
+    /// <summary>Ancho y alto de una imagen (leídos de su cabecera), o null si no se puede leer.</summary>
     public static (int Width, int Height)? Size(byte[] data)
     {
         try
         {
-            var frame = Decode(data);
+            var frame = Open(data);
             return (frame.PixelWidth, frame.PixelHeight);
         }
         catch (Exception ex) when (IsUnreadable(ex))
         {
             return null;
+        }
+    }
+
+    /// <summary>Si la imagen se puede decodificar entera (una cabecera buena no basta: el resto puede estar dañado).</summary>
+    public static bool CanDecode(byte[] data)
+    {
+        try
+        {
+            Decode(data);
+            return true;
+        }
+        catch (Exception ex) when (IsUnreadable(ex))
+        {
+            return false;
         }
     }
 
@@ -135,6 +150,11 @@ public static class BookImages
     }
 
     // ---- Interno ----
+
+    // Solo abre la imagen: las medidas y el formato salen de la cabecera, y los píxeles se decodifican cuando se usan.
+    private static BitmapFrame Open(byte[] data) =>
+        BitmapDecoder.Create(new MemoryStream(data, writable: false), BitmapCreateOptions.PreservePixelFormat | BitmapCreateOptions.IgnoreColorProfile,
+            BitmapCacheOption.None).Frames[0];
 
     private static BitmapSource Decode(byte[] data)
     {
