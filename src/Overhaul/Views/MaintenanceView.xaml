@@ -15,7 +15,7 @@
         <RadioButton x:Name="RepairTab" Style="{StaticResource PivotTab}" GroupName="MaintenanceTabs"
                      Content="Reparar Windows" Checked="RepairTab_Checked" />
         <RadioButton x:Name="DisksTab" Style="{StaticResource PivotTab}" GroupName="MaintenanceTabs"
-                     Content="Revisar discos" Checked="DisksTab_Checked" />
+                     Content="Reparar discos" Checked="DisksTab_Checked" />
     </WrapPanel>
 
     <!-- ===== Programas al iniciar: lo mismo que el Administrador de tareas ===== -->
@@ -127,7 +127,7 @@
         </Border>
     </StackPanel>
 
-    <!-- ===== Revisar discos: chkdsk con MSFT_Volume ===== -->
+    <!-- ===== Reparar discos: chkdsk con MSFT_Volume (Equipo › Estado del equipo solo enseña cómo están) ===== -->
     <StackPanel DataContext="{x:Static maintenance:DiskCheckState.Current}"
                 Visibility="{Binding IsChecked, ElementName=DisksTab, Converter={StaticResource BoolToVisibility}}">
         <!-- Reinicio pendiente para reparar -->
@@ -156,12 +156,12 @@
                                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                     </Grid>
                     <StackPanel Margin="12,0,16,0">
-                        <TextBlock Text="Revisar los discos en busca de errores" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Text="Reparar los errores de los discos" Style="{StaticResource SubtitleTextBlockStyle}" />
                         <TextBlock Text="{Binding SummaryText}" Margin="0,4,0,0" TextWrapping="Wrap" />
                         <TextBlock Margin="0,4,0,0" TextWrapping="Wrap"
-                                   Text="Busca errores en cómo están guardados los archivos (por ejemplo, después de un apagón o de un cuelgue), como chkdsk. La revisión se hace con el equipo funcionando y no cambia nada; si encuentra errores, los repara Windows al reiniciar, antes de arrancar." />
+                                   Text="Busca errores en cómo están guardados los archivos (por ejemplo, después de un apagón o de un cuelgue), como chkdsk, y los repara. La revisión se hace con el equipo funcionando; lo que no se puede corregir en marcha lo repara Windows al reiniciar, antes de arrancar." />
                         <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                                   Text="Tarda de uno a varios minutos por disco. Cómo está el disco por dentro (su desgaste y sus fallos) lo ves en Equipo › Salud de los discos." />
+                                   Text="Tarda de uno a varios minutos por disco. Cómo están los discos (su desgaste, sus fallos y los errores que ya conoce Windows) lo ves en Equipo › Estado del equipo." />
                         <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
                                    Visibility="{Binding IsNotAdministrator, Converter={StaticResource BoolToVisibility}}"
                                    Text="Para revisar y reparar los discos hace falta abrir Overhaul con permisos de administrador." />

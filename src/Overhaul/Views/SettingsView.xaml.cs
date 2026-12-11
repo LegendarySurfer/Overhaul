@@ -11,7 +11,7 @@ public partial class SettingsView : UserControl
     private const string UsbOfflineNote =
         "Sin internet no se pueden descargar Ventoy ni las ISO. Preparar un USB con el Ventoy ya descargado sí funciona.";
 
-    // La pestaña que se ha pedido desde fuera (por su nombre: GeneralTab o UsbTab), para Ajustes abierto o el próximo.
+    // La pestaña que se ha pedido desde fuera (por su nombre: UpdatesTab o UsbTab), para Ajustes abierto o el próximo.
     private static string? _requestedTab;
     private static event Action? TabRequested;
 
@@ -32,8 +32,8 @@ public partial class SettingsView : UserControl
     /// <summary>Hace que Ajustes muestre la pestaña Preparar USB (ya, si está abierto, o la próxima vez que se abra).</summary>
     public static void ShowPrepareUsb() => RequestTab(nameof(UsbTab));
 
-    /// <summary>Hace que Ajustes muestre la pestaña General, la de las actualizaciones de Overhaul.</summary>
-    public static void ShowGeneral() => RequestTab(nameof(GeneralTab));
+    /// <summary>Hace que Ajustes muestre la pestaña de las actualizaciones de Overhaul.</summary>
+    public static void ShowUpdates() => RequestTab(nameof(UpdatesTab));
 
     private static void RequestTab(string tab)
     {
@@ -46,7 +46,7 @@ public partial class SettingsView : UserControl
         var tab = _requestedTab switch
         {
             nameof(UsbTab) => UsbTab,
-            nameof(GeneralTab) => GeneralTab,
+            nameof(UpdatesTab) => UpdatesTab,
             _ => null,
         };
         _requestedTab = null;

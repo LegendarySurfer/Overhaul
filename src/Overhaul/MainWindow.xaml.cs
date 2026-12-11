@@ -80,17 +80,17 @@ public partial class MainWindow : Window
         if (SelfUpdater.FailedUpdate is { } reason)
         {
             Dispatcher.BeginInvoke(() => MessageBox.Show(this,
-                $"No se ha podido instalar la versión nueva de Overhaul: {reason}\n\nSigue la versión {AppInfo.Version}. Puedes volver a probar desde Ajustes.",
+                $"No se ha podido instalar la versión nueva de Overhaul: {reason}\n\nSigue la versión {AppInfo.Version}. Puedes volver a probar desde Ajustes › Actualizaciones.",
                 "Actualizar Overhaul", MessageBoxButton.OK, MessageBoxImage.Warning), DispatcherPriority.ApplicationIdle);
         }
     }
 
     // ---- Actualizaciones de Overhaul ----
 
-    /// <summary>El aviso de versión nueva lleva a Ajustes › General, donde se instala (también si ya se está en Ajustes).</summary>
+    /// <summary>El aviso de versión nueva lleva a Ajustes › Actualizaciones, donde se instala (también si ya se está en Ajustes).</summary>
     private void NewVersion_Click(object sender, RoutedEventArgs e)
     {
-        SettingsView.ShowGeneral();
+        SettingsView.ShowUpdates();
         Navigate(Sections.Settings);
         PageScroller?.ScrollToTop();
     }

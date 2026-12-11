@@ -11,7 +11,7 @@ namespace Overhaul.Services.Maintenance;
 
 public enum DiskCheckStatus { NotChecked, Checking, Clean, FixedOnline, NeedsRepair, Retry, Failed, Scheduled, CheckedAtBoot }
 
-/// <summary>Un disco de la lista de Revisar discos y cómo está.</summary>
+/// <summary>Un disco de la lista de Reparar discos y cómo está.</summary>
 public sealed class DiskCheckItem(CheckableVolume volume) : INotifyPropertyChanged
 {
     private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
@@ -91,8 +91,8 @@ public sealed class DiskCheckItem(CheckableVolume volume) : INotifyPropertyChang
 }
 
 /// <summary>
-/// Estado de Mantenimiento › Revisar discos: los discos, revisarlos (con el equipo en uso) y dejar marcados para reparar
-/// al reiniciar los que tengan errores. Lo último de cada disco se guarda en datos\ajustes\revisar-discos.json: así, después del
+/// Estado de Mantenimiento › Reparar discos: los discos, revisarlos (con el equipo en uso) y dejar marcados para reparar
+/// al reiniciar los que tengan errores (Equipo › Estado del equipo solo enseña cómo están). Lo último de cada disco se guarda en datos\ajustes\revisar-discos.json: así, después del
 /// reinicio, se sabe que ya se revisó al arrancar (y lo que apuntó Windows va al registro).
 /// </summary>
 public sealed class DiskCheckState : INotifyPropertyChanged
@@ -220,7 +220,7 @@ public sealed class DiskCheckState : INotifyPropertyChanged
                 SaveAll();
                 RecordCheck(unconfirmed); // Después del reinicio para reparar: Inicio lo sabe sin abrir esta pestaña.
             }
-            Log.Debug($"Revisar discos: {string.Join(", ", items.Select(i => $"{i.Volume.Letter}: {i.Volume.Condition}/{i.Status}"))}.");
+            Log.Debug($"Reparar discos: {string.Join(", ", items.Select(i => $"{i.Volume.Letter}: {i.Volume.Condition}/{i.Status}"))}.");
         }
         finally
         {
@@ -362,7 +362,7 @@ public sealed class DiskCheckState : INotifyPropertyChanged
     {
         if (checks.Count == 0)
         {
-            Log.Info("Revisar discos: desde el reinicio no hay ninguna revisión de los discos al arrancar en el registro de Windows.");
+            Log.Info("Reparar discos: desde el reinicio no hay ninguna revisión de los discos al arrancar en el registro de Windows.");
             return;
         }
         foreach (var (time, text) in checks)
