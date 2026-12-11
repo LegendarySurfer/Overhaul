@@ -8,6 +8,8 @@
     <StackPanel Orientation="Horizontal" Margin="0,-6,0,10">
         <RadioButton x:Name="GeneralTab" Style="{StaticResource PivotTab}" GroupName="SettingsTabs" IsChecked="True"
                      Content="General" />
+        <RadioButton x:Name="UpdatesTab" Style="{StaticResource PivotTab}" GroupName="SettingsTabs"
+                     Content="Actualizaciones" />
         <RadioButton x:Name="UsbTab" Style="{StaticResource PivotTab}" GroupName="SettingsTabs"
                      Content="Preparar USB" Checked="UsbTab_Changed" Unchecked="UsbTab_Changed" />
     </StackPanel>
@@ -19,9 +21,8 @@
         <ContentControl x:Name="UsbHost" Focusable="False" />
     </StackPanel>
 
-    <!-- ===== General ===== -->
-    <StackPanel Visibility="{Binding IsChecked, ElementName=GeneralTab, Converter={StaticResource BoolToVisibility}}">
-        <!-- Actualizaciones de Overhaul: desde las versiones publicadas en GitHub (ver SelfUpdater) -->
+    <!-- ===== Actualizaciones de Overhaul: desde las versiones publicadas en GitHub (ver SelfUpdater) ===== -->
+    <StackPanel Visibility="{Binding IsChecked, ElementName=UpdatesTab, Converter={StaticResource BoolToVisibility}}">
         <Border Style="{StaticResource Card}" DataContext="{x:Static update:SelfUpdateState.Current}">
             <StackPanel>
                 <DockPanel>
@@ -128,9 +129,11 @@
                 </DockPanel>
             </StackPanel>
         </Border>
+    </StackPanel>
 
-        <!-- Preferencias: se guardan en datos\ajustes\ajustes.json (ver Preferences) -->
-        <Border Style="{StaticResource Card}" Margin="0,16,0,0" DataContext="{x:Static services:Preferences.Current}">
+    <!-- ===== General: las preferencias, que se guardan en datos\ajustes\ajustes.json (ver Preferences) ===== -->
+    <StackPanel Visibility="{Binding IsChecked, ElementName=GeneralTab, Converter={StaticResource BoolToVisibility}}">
+        <Border Style="{StaticResource Card}" DataContext="{x:Static services:Preferences.Current}">
             <StackPanel>
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Style="{StaticResource IconText}" Text="&#xE713;" FontSize="20"

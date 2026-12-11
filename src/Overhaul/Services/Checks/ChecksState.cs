@@ -290,7 +290,7 @@ public sealed class ChecksState : INotifyPropertyChanged
             new("mantenimiento", "Mantenimiento", "\uE90F", "",
             [
                 Stored(CheckResults.DiskCheck, "Errores en los discos", "Revisa si los discos tienen errores en el sistema de archivos.",
-                    new("Pulsa para ir a Mantenimiento › Revisar discos.", maintenance, nameof(MaintenanceView.DisksTab))),
+                    new("Pulsa para ir a Mantenimiento › Reparar discos.", maintenance, nameof(MaintenanceView.DisksTab))),
                 Stored(CheckResults.Repair, "Archivos de Windows", "Comprueba con DISM y SFC si hay archivos de Windows dañados.",
                     new("Pulsa para ir a Mantenimiento › Reparar Windows.", maintenance, nameof(MaintenanceView.RepairTab))),
                 Live("espacio", _space, "Espacio libre", "Mirando el espacio libre del disco de Windows…",

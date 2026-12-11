@@ -1,8 +1,13 @@
+using Overhaul.Services.Checks;
+using Overhaul.Services.Maintenance;
 using static Overhaul.Services.Health.ComponentBuilder;
 
 namespace Overhaul.Services.Health;
 
-/// <summary>Discos internos: salud según Windows, SMART, desgaste, datos escritos, temperatura y velocidad de lectura.</summary>
+/// <summary>
+/// Discos internos: salud según Windows, SMART, desgaste, datos escritos, temperatura, velocidad de lectura y errores del
+/// sistema de archivos (estos solo se enseñan: se revisan y se reparan en Mantenimiento › Reparar discos).
+/// </summary>
 internal static class DiskHealth
 {
     private const string StorageScope = @"root\Microsoft\Windows\Storage";
@@ -35,6 +40,7 @@ internal static class DiskHealth
             probe.Report(i * share, $"Comprobando {disk.Text("FriendlyName")}…");
             CheckDisk(builder, disk, counters.GetValueOrDefault(disk.Text("DeviceId")), ata, probe, i * share, share);
         }
+        CheckFileSystems(builder);
 
         return builder.Build(disks.Count == 1 ? "El disco está en buen estado." : $"Los {disks.Count} discos están en buen estado.");
     }
@@ -161,6 +167,63 @@ internal static class DiskHealth
         else
         {
             b.Detail($"{name}: no se ha podido medir la velocidad de lectura (hacen falta permisos de administrador).");
+        }
+    }
+
+    /// <summary>
+    /// Errores del sistema de archivos de cada volumen: lo que ya sabe Windows (sin revisar nada, es instantáneo) y lo que
+    /// dijo la última revisión de Mantenimiento › Reparar discos, la que también enseña Inicio.
+    /// </summary>
+    private static void CheckFileSystems(ComponentBuilder b)
+    {
+        List<CheckableVolume> volumes;
+        try
+        {
+            volumes = DiskCheck.Volumes();
+        }
+        catch (Exception ex)
+        {
+            Log.Debug($"No se ha podido mirar si los discos tienen errores en el sistema de archivos: {ex.Message}");
+            return;
+        }
+        if (volumes.Count == 0) return;
+
+        var flagged = false;
+        foreach (var volume in volumes)
+        {
+            if (volume.Condition == VolumeCondition.RepairNeeded)
+            {
+                b.Problem(HealthStatus.Bad,
+                    $"Windows ha visto errores en el sistema de archivos de {volume.Letter}: (se reparan en Mantenimiento › Reparar discos).");
+                flagged = true;
+            }
+            else if (volume.Condition == VolumeCondition.ScanNeeded)
+            {
+                b.Problem(HealthStatus.Warning, $"Windows recomienda revisar {volume.Letter}: en busca de errores (en Mantenimiento › Reparar discos).");
+                flagged = true;
+            }
+        }
+
+        CheckResult? last = null;
+        try
+        {
+            CheckResults.LoadAsync().GetAwaiter().GetResult().TryGetValue(CheckResults.DiskCheck, out last);
+        }
+        catch (Exception ex)
+        {
+            Log.Debug($"No se ha podido leer la última revisión de los discos: {ex.Message}");
+        }
+        if (last is null)
+        {
+            b.Detail("Errores del sistema de archivos: los discos aún no se han revisado (se hace en Mantenimiento › Reparar discos).");
+        }
+        else if (last.Status == CheckStatus.Bad && !flagged)
+        {
+            b.Problem(HealthStatus.Bad, $"{last.Summary.TrimEnd('.')} (Mantenimiento › Reparar discos).");
+        }
+        else
+        {
+            b.Detail($"Errores del sistema de archivos, última revisión ({last.Date.ToString("d 'de' MMMM", Spanish)}): {last.Summary}");
         }
     }
 

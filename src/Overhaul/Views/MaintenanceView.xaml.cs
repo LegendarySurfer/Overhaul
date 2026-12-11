@@ -59,7 +59,7 @@ public partial class MaintenanceView : UserControl
 
     private void Restart_Click(object sender, RoutedEventArgs e) => RestartPrompt.Ask(this, "para terminar los cambios pendientes de Windows");
 
-    // ---- Revisar discos ----
+    // ---- Reparar discos ----
 
     private async void DisksTab_Checked(object sender, RoutedEventArgs e) => await DiskCheckState.Current.LoadAsync();
 
