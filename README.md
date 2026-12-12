@@ -12,7 +12,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-10%20y%2011-0078D4" alt="Windows 10 y 11">
   <img src="https://img.shields.io/badge/portable-no%20se%20instala-2ea44f" alt="Portable">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-0.1-blue" alt="Versión 0.1">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.3.1-blue" alt="Versión 0.3.1">
   <img src="https://img.shields.io/badge/estado-en%20desarrollo-orange" alt="En desarrollo">
 </p>
 
@@ -48,7 +48,7 @@ Ese mismo USB sirve también para **instalar Windows o Linux**: Overhaul lo prep
 | 📦 | **Apps** | Marca las aplicaciones que quieres (Chrome, Discord, VLC, 7-Zip, LibreOffice, las de ArtCraft, la de los drivers de tu gráfica…) y se instalan solas. Recuerda tu selección para la próxima vez y no te deja reinstalar lo que ya tienes. |
 | 🔄 | **Actualizar** | Busca e instala las actualizaciones de **Windows Update**, también drivers y el antivirus, y te avisa cuando hay que reiniciar. Pone al día **todas tus aplicaciones** de una vez, sin ventanas, y las de la **Microsoft Store**, viendo el progreso de cada una. En **Drivers** ves el de cada pieza del equipo, las que no tienen driver y los nuevos que hay, y en los HP, Dell y Lenovo profesionales instalas los drivers, la BIOS y el firmware de su fabricante con su herramienta oficial. |
 | 🧹 | **Mantenimiento** | **Quita las apps que trae Windows y no usas** (Candy Crush, Xbox, Clipchamp, Noticias, las que Microsoft ya ha retirado…) para todos los usuarios del equipo y **sin que vuelvan** con las actualizaciones. Vienen marcadas las que casi nadie usa, cada una dice para qué sirve y recuerda lo que eliges. También impide que Windows instale por su cuenta juegos y apps de publicidad. **Libera espacio** en el disco de Windows con los mismos limpiadores que el Liberador de espacio de Windows: archivos temporales, la carpeta `Windows.old`, la limpieza de Windows Update, la optimización de distribución, informes de errores, miniaturas… Dice cuánto ocupa cada cosa y vienen marcadas las que se pueden borrar sin perder nada (la papelera y los volcados de memoria, solo si los marcas). **Repara los archivos dañados de Windows** con DISM y SFC, las herramientas del propio Windows, sin abrir la consola: con su progreso, lo que ha encontrado cada una en palabras normales y un aviso si hay que reiniciar. **Repara los errores de los discos**: los busca como chkdsk, con el equipo funcionando, y si alguno tiene errores lo deja listo para que Windows lo repare al reiniciar; después te dice si se revisó (cómo están los discos se ve en *Estado del equipo*). **Elige qué programas se abren al encender el ordenador**, con un interruptor para cada uno y una recomendación para los conocidos (qué se puede desactivar y qué conviene dejar). |
-| 📡 | **Red e IoT** | Encuentra en unos segundos **todos los aparatos de tu red** con su nombre, su fabricante y sus servicios (web, MQTT, escritorio remoto, cámaras…), con un botón para abrir su web. Te avisa de los **aparatos nuevos**, **enciende tus PC a distancia** y tiene un **monitor serie** para tus placas ESP32 y Arduino. |
+| 📡 | **Red e IoT** | Encuentra en unos segundos **todos los aparatos de tu red** con su nombre, su fabricante y sus servicios (web, MQTT, escritorio remoto, cámaras…), con un botón para abrir su web. Te avisa de los **aparatos nuevos**, **enciende tus PC a distancia** y **hace ping** para ver si responden. Abre **el panel del router** para cambiar el Wi-Fi o **bloquear** un aparato, y al volver te enseña el **último escaneo** con su fecha. Incluye un **monitor serie** para tus placas ESP32 y Arduino. |
 | 📚 | **Ebook** | Detecta tu lector (**Kindle**, también los de 2024 en adelante, **Kobo**, **PocketBook** o **Tolino**) y te enseña **sus libros con portada**, para buscarlos, ordenarlos y borrarlos. **Arrastra tus libros** (EPUB, Word, PDF, AZW3, MOBI, FB2, TXT o HTML) y se convierten **sin Calibre** al formato que mejor lee tu lector, con su índice y su portada, eligiendo el formato con un consejo de cuál te conviene. Arregla las portadas que el Kindle enseña en gris. Una barra te dice **cuánto espacio le queda** y con «Ver qué ocupa más» borras lo que sobra. En los Kindle, reconoce el modelo y **lo actualiza** con la versión oficial de Amazon. Sin lector, guarda los libros convertidos en una carpeta. |
 | 💾 | **Preparar USB** | En *Ajustes*, en su propia pestaña. Muestra los USB conectados y si tienen Ventoy y qué versión. Con un botón prepara un USB: instala o actualiza Ventoy, crea las carpetas para las ISOs y copia Overhaul. También el USB desde el que se ejecuta: Overhaul se abre un momento desde el equipo y vuelve al USB con todos sus datos. Al instalar Ventoy de cero puede guardar antes lo que había en el USB y devolverlo después. Si un USB tiene un Ventoy antiguo, lo actualiza con un clic sin borrar nada. Descarga las ISO de Windows y Linux en cualquier USB sin formatearlo. Expulsa los USB con seguridad y, el suyo, cerrándose antes y avisando de cuándo se puede retirar. |
 | 🖥️ | **Inicio** | Ficha rápida de tu ordenador: modelo, número de serie, Windows, procesador, memoria, gráfica y discos. Debajo, **todas las comprobaciones que hace Overhaul** con cómo salieron la última vez en ese equipo (✅ bien, ⚠️ con avisos, ❌ con problemas o ⚪ sin comprobar), para ver de un vistazo **qué falta por revisar**; pulsando una vas a donde se comprueba. Lo que salió bien hace más de un mes pasa a aviso, para que lo vuelvas a comprobar. |
@@ -162,19 +162,52 @@ Una categoría nueva dentro de *Apps* para trabajar con placas y aparatos conect
 
 ### 📡 Red e IoT · versión 0.4
 
-Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y sin instalar nada:
+Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y sin instalar nada.
 
-- [x] Encontrar todos los aparatos de la red en unos segundos, también los que no responden al ping (con su IP y su MAC)
-- [x] El nombre de cada aparato (el de los PC con Windows y los NAS, y el que conoce el router)
+**Ver quién está en tu red:**
+
+- [x] Encontrar todos los aparatos en unos segundos, también los que no responden al ping (con su IP y su MAC)
+- [x] El nombre de cada aparato (el de los PC con Windows y los NAS, el que conoce el router y los nombres `.local`)
 - [x] El fabricante de cada aparato (Espressif, Raspberry Pi, TP-Link…) y avisar de las MAC privadas de los móviles
-- [x] Sus servicios (web, MQTT, escritorio remoto, cámaras…) y un botón para abrir su web
-- [x] Ponerles nombre, avisar de los aparatos nuevos, encender un PC a distancia y los nombres `.local`
+- [x] Sus servicios (web, MQTT, escritorio remoto, cámaras…) con un botón para abrir su web
+- [x] Ponerles nombre, avisar de los aparatos nuevos y marcar cuál es este equipo y cuál el router
+- [x] Al abrir, enseñar el último escaneo guardado con su fecha, sin esperar a reescanear
+
+**Gestionar la red:**
+
+- [x] Encender un PC a distancia (Wake-on-LAN)
+- [x] Hacer ping a un aparato para ver si responde ahora y cuánto tarda
+- [x] Abrir el panel del router para cambiar la contraseña del Wi-Fi, bloquear aparatos o ver quién se conecta
+- [x] Bloquear un aparato en el router: Overhaul copia su MAC y abre el router con los pasos del filtrado MAC
+- [ ] Ping continuo de un aparato, con su latencia, sus saltos (jitter) y el porcentaje de paquetes perdidos
+- [ ] Prueba de internet: ping al router y a un DNS público, para distinguir si falla tu Wi-Fi o falla internet
+- [ ] Reescaneo automático cada pocos minutos, con aviso cuando un aparato se conecta o se desconecta
+
+**Reconocer más aparatos** (los que ahora salen como «Sin nombre»):
+
+- [ ] Preguntar por UPnP/SSDP: muchos aparatos dan ahí su nombre, marca y modelo (teles, consolas, impresoras, el router…)
+- [ ] Usar el título de su página web como nombre cuando no dé ninguno
+- [ ] Llevar la lista de fabricantes dentro del propio Overhaul, para reconocerlos también sin internet
+- [ ] Reconocer más servicios (Home Assistant, Node-RED, Plex, NAS, paneles de domótica…)
+
+**Seguridad y orden:**
+
+- [ ] Avisar de servicios abiertos que conviene revisar (Telnet, FTP, paneles sin contraseña…)
+- [ ] Ordenar, buscar y filtrar la tabla (por nombre, IP, solo nuevos, solo apagados) y exportarla a CSV
+- [ ] Ficha ampliada de cada aparato: todos sus puertos y servicios y las IP que ha tenido
+
+**Placas y tráfico:**
+
 - [x] Placas conectadas por USB (ESP32, Arduino…) y su monitor serie
 - [ ] Grabar en un ESP32 un firmware ya hecho (WLED, Tasmota, ESPHome…) con esptool, la herramienta oficial de Espressif, portable en `datos\descargas`
 - [ ] Grabar el tráfico de la red con pktmon (viene con Windows, sin instalar nada) en un archivo `.pcapng` para abrirlo en Wireshark, con un resumen de con qué servidores habla cada aparato. Límite: el PC solo ve su propio tráfico, salvo el de los aparatos conectados a la zona Wi-Fi que crea el propio PC
 
 > 💡 Para saber qué servicios tiene cada aparato, Overhaul prueba unos 25 puertos conocidos, como hace Advanced IP Scanner.
 > En la red de una empresa, algunos cortafuegos y antivirus lo pueden tomar por un escaneo de puertos: pregunta antes si no es tu red.
+
+> 🔒 Para echar a un aparato de la red se usa el router (bloquear su MAC o cambiar la contraseña del Wi-Fi). Overhaul no
+> «expulsa» aparatos por la fuerza: las técnicas que lo harían desde fuera (ARP, deautenticación) son poco fiables y pueden
+> tumbar toda la red, así que se queda fuera a propósito.
 
 ### 🗄️ Copia de seguridad · versión 0.5
 
@@ -412,100 +445,10 @@ rellena y la carpeta con los dos archivos, para arrastrarlos y pulsar *Publish r
 | `Services\Usb` | Discos USB, Ventoy, descarga de ISOs y expulsión segura |
 | `Services\Maintenance` | Mantenimiento: las apps de serie de Windows que se pueden quitar, quitarlas sin que vuelvan y las apps sugeridas; liberar espacio con los limpiadores de Windows; reparar Windows con DISM y SFC; revisar los discos; los programas que se abren al iniciar |
 | `Services\Drivers` | Los drivers del equipo por pieza, los nuevos que hay para ellos y los del fabricante (HP Image Assistant, Dell Command \| Update y Lenovo System Update) |
-| `Services\Network` | Escáner de red: ping y ARP, nombres (NetBIOS, DNS y mDNS), fabricantes, servicios, aparatos recordados y Wake-on-LAN |
+| `Services\Network` | Escáner de red: ping y ARP, nombres (NetBIOS, DNS y mDNS), fabricantes, servicios, aparatos recordados, Wake-on-LAN, panel del router y bloqueo por MAC |
 | `Services\Serial` | Placas USB y monitor serie |
 | `Services\SelfUpdate` | Las actualizaciones de Overhaul: busca la última versión en GitHub, comprueba su firma y cambia el exe |
 | `Themes` | Estilos y logo |
 
 Los iconos de la interfaz son caracteres de la fuente Segoe Fluent Icons (por ejemplo, E80F es «Inicio»).
 </details>
-
-He terminado la auditoría de Ebook. No he cambiado nada del código. La unidad de prueba Q: ya está quitada.
-
-Cómo la he hecho:
-
-Un agente ha revisado el código de la conversión de libros y otro el de lectores, biblioteca, espacio y actualización del Kindle.
-Yo he probado la sección con libros de muestra generados para la prueba (EPUB con portada, imagen, tabla y nota; Word; FB2; HTML; TXT en UTF-8 y en Windows-1252; PDF; un EPUB roto) y con un Kindle simulado en una unidad de prueba.
-He comprobado en el código o probando lo que dicen los agentes. Uno creía que el lector desaparecía al volver a la sección; no pasa (lo que sí pasa está en el punto 16).
-Lo que funciona bien:
-
-La conversión a AZW3, EPUB y KEPUB de los seis libros convertibles. Al volver a leerlos conservan título, autor, índice, imágenes, tabla, nota, tildes y portada, también la generada para los libros que no traen.
-Enviar al Kindle con sus miniaturas, reparar portadas, y borrar un libro con sus notas y su miniatura.
-Volver a enviar un libro no lo duplica.
-A 680 px no se sale nada.
-Fallos de funcionamiento
-Si hay una tarea en marcha (de cualquier sección), no se detecta que conectas o quitas el lector, y no se vuelve a mirar al terminar la tarea. Si entras en Ebook mientras tanto, sale «No hay ningún lector».
-Cancelar la copia de la actualización del Kindle no la para: sigue hasta el final y queda como copiada.
-«Ver qué ocupa más» marca para borrar las notas de libros AZW4 que siguen en el Kindle, como si fueran de libros que ya no están.
-Notas (.sdr):
-En Kobo y PocketBook (con KOReader), borrar un libro deja sus notas.
-Si dos libros se llaman igual (Libro.pdf y Libro.azw3), borrar uno se lleva las notas del otro.
-En los Kindle de 2024 (MTP), con dos archivos de nombre igual se borra el equivocado, y «Ver qué ocupa más» acaba en un error inesperado.
-El panel «Qué ocupa más» se vuelve a abrir solo después de cerrarlo (al borrar, añadir o copiar la actualización) y vuelve a recorrer todo el lector.
-Los errores no se ven:
-Si falla «Ver qué ocupa más», el panel queda vacío sin explicación.
-Si falla leer la biblioteca, dice «Todavía no tiene libros».
-Un aparato MTP que da error (por ejemplo un BOOX en «solo carga») hace que no se detecte ningún lector, tampoco los que van por USB.
-Si se desconecta el lector a mitad de «Añadir», sigue convirtiendo todos los libros que faltan para que fallen uno a uno.
-Cualquier aparato de Amazon por MTP (una tablet Fire) se toma por un Kindle.
-En los Kindle de 2024, «Añadidos recientemente» no ordena, porque no se lee la fecha.
-Siguen activos durante una tarea «Ver qué ocupa más», «Cambiar modelo» y el menú «Borrar del lector…». Cambiar el modelo durante la copia acaba marcando como copiada otra versión.
-En «Reparar portadas», un libro ilegible corta la reparación de todos los demás.
-Si Amazon no da el tamaño de la actualización, no se comprueba si cabe antes de borrar las actualizaciones viejas.
-Buscar distingue tildes: «perez» no encuentra «Pérez» y «lucia» no encuentra «Lucía» (probado).
-Con dos lectores conectados, después de un refresco la lista de lectores se queda en blanco (probado).
-Fallos de la conversión
-MOBI antiguos (Mobipocket):
-Fallan al añadirlos si antes no se ha abierto ningún EPUB, FB2 o TXT.
-En el Kindle cortan la lectura de la biblioteca: el resto de libros se quedan sin portada y salen los diccionarios.
-Imágenes del HTML:
-Las imágenes incrustadas (data:) se pierden (probado). Lo mismo les pasa a las de un EPUB al pasarlo a AZW3.
-Las rutas ../imagenes/… no se encuentran.
-Un HTML guardado desde Word sale con XHTML mal formado en los tres formatos.
-Las portadas SVG de Sigil y Calibre salen rotas en el Kindle.
-Portada dañada:
-El libro se copia, pero se marca «No se ha podido añadir».
-El AZW3 queda sin portada en vez de generarle una.
-CBZ sale en «Elegir archivos», pero siempre falla: no hay ningún lector con el que se pueda usar. Decisión tuya: quitarlo de la lista, o pasarlo tal cual a Kobo y PocketBook, que lo leen.
-FB2 con las notas agrupadas por capítulo: se pierden las notas.
-EPUB con las notas fuera del orden de lectura: enlaces rotos en EPUB y KEPUB, y contenido perdido en AZW3.
-EPUB cuya portada aparece con mayúsculas distintas en distintos sitios del libro: el Kobo no enseña la portada en la biblioteca.
-Un Word con contraseña da un error en inglés («End of Central Directory…»).
-Una fuente o imagen dañada tira la conversión entera en vez de saltarse.
-Un MOBI o AZW3 sin código ASIN (el identificador de Amazon) deja una miniatura huérfana cada vez que se envía.
-Guardar en carpeta sobrescribe sin avisar, incluso el original si está en la misma carpeta con el mismo nombre.
-Word: se pierden los cuadros de texto, las imágenes agrupadas y el contenido de los controles que hay dentro de tablas.
-Un TXT o HTML que dice ser «utf-16» o «us-ascii» sin serlo sale ilegible o sin tildes.
-La fecha que se escribe dentro del EPUB depende del idioma de Windows (con calendario tailandés o árabe sale otro año).
-Interfaz
-Narrador: no tienen nombre los botones de solo icono (Quitar de la lista, Cerrar, Borrar del lector), Actualizar y Elegir archivos, ni los campos Título, Autor, Buscar, Orden, Formato y Modelo. Es lo mismo que se arregló en Ajustes.
-Con el teclado no se puede borrar un libro: el botón solo sale al pasar el ratón y el menú es de clic derecho.
-La barra de espacio enseña también las partes vacías: sale «Diccionarios y audiolibros 1 KB» sin tener ninguno, porque 0 se escribe como «1 KB».
-Propuesta: el consejo del formato es un párrafo largo que se repite en cada libro (con 7 libros, 7 veces el mismo). Lo enseñaría solo al cambiar el formato o detrás de un icono ⓘ.
-Propuesta: los libros ya añadidos siguen con sus cajas desactivadas, y el botón dice «Añadir 0 libros al Kindle». Los dejaría en una línea compacta (✓ título → dónde ha quedado) y quitaría el «0».
-Un archivo ilegible enseña cajas vacías de título y autor. Mejor el nombre del archivo y el error.
-«AZW3 (para Kindle) (recomendado)» lleva dos paréntesis seguidos: mejor «AZW3 para Kindle · recomendado».
-La lista de modelos del Kindle sale vacía, sin ningún texto. Mejor «Elige el modelo…».
-A 680 px, «Libros en el Kindle» se parte en dos líneas porque el buscador y el orden tienen ancho fijo. Se arregla con columnas que se encojan, como en Preparar USB.
-Al ordenar por autor, los libros sin autor salen primero. Mejor al final.
-Borrar un libro deja vacía la carpeta del autor en documents.
-Rendimiento
-MTP:
-Mirar el espacio se hace en el hilo de la ventana, que se congela unos segundos si el lector va lento.
-Cada operación pide todas las propiedades de cada archivo, vuelve a recorrer el lector desde el principio y abre una sesión nueva.
-Cada recarga de la biblioteca vuelve a leer y decodificar todas las miniaturas y portadas. Además, la búsqueda rehace todas las tarjetas con cada tecla.
-Conversión:
-Un AZW3 con muchas notas tarda minutos y no se puede cancelar.
-Las imágenes se decodifican enteras solo para saber su tamaño.
-El análisis de los libros Word, FB2, TXT y HTML hace la conversión completa y luego se repite al enviar.
-Limpieza
-Código sin uso: unas 30 propiedades, métodos, campos y usings, todos comprobados con grep.
-Duplicados:
-Un formateador de tamaños propio en lugar de ByteSize, y el idioma español creado en 3 sitios en lugar de MachineInfo.Spanish.
-Helpers repetidos entre los lectores y escritores de formatos.
-Los nombres de archivo se calculan en dos sitios.
-Ebook tiene su propio aviso de conexión de USB, aparte del de la ventana. Lo juntaría en uno, como hice con Preparar USB.
-Media docena de comentarios imprecisos. No hay ninguno con las carpetas antiguas.
-Los puntos 22, 36 y 37 necesitan que decidas tú: en el 22 qué hacer con CBZ, y en el 36 y el 37 si quieres esos cambios de diseño.
-
-¿Qué puntos corrijo, y qué eliges en los puntos 22, 36 y 37?
