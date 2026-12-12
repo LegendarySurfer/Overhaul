@@ -1,4 +1,5 @@
 using System.IO;
+using System.Net;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -30,7 +31,57 @@ public sealed class SavedNetwork
     public string Description { get; set; } = "";
     public DateTime LastScan { get; set; }
     public List<SavedDevice> Devices { get; set; } = [];
+
+    /// <summary>Lo que salió en el último escaneo, para enseñarlo al volver a abrir Overhaul.</summary>
+    public LastScanResult? LastResult { get; set; }
 }
+
+/// <summary>El resultado del último escaneo de una red, tal cual se vio.</summary>
+public sealed class LastScanResult
+{
+    public int Seconds { get; set; }
+    public bool IsFirstScan { get; set; }
+    public List<string> NewMacs { get; set; } = [];
+    public List<ScannedDevice> Devices { get; set; } = [];
+}
+
+/// <summary>Un aparato del último escaneo (los aparatos del escaneo no se pueden guardar tal cual: la IP no se guarda bien).</summary>
+public sealed class ScannedDevice
+{
+    public string Ip { get; set; } = "";
+    public string Mac { get; set; } = "";
+    public long? PingMs { get; set; }
+    public bool IsThisComputer { get; set; }
+    public bool IsGateway { get; set; }
+    public DeviceName? Name { get; set; }
+    public string Vendor { get; set; } = "";
+    public bool IsPrivateMac { get; set; }
+    public List<DeviceService> Services { get; set; } = [];
+
+    public static ScannedDevice From(NetworkDevice device) => new()
+    {
+        Ip = device.Address.ToString(),
+        Mac = device.Mac,
+        PingMs = device.PingMs,
+        IsThisComputer = device.IsThisComputer,
+        IsGateway = device.IsGateway,
+        Name = device.Name,
+        Vendor = device.Vendor,
+        IsPrivateMac = device.IsPrivateMac,
+        Services = device.Services.ToList(),
+    };
+
+    public NetworkDevice ToDevice() =>
+        new(IPAddress.TryParse(Ip, out var ip) ? ip : IPAddress.None, Mac, PingMs, IsThisComputer, IsGateway, Name)
+        {
+            Vendor = Vendor,
+            IsPrivateMac = IsPrivateMac,
+            Services = Services,
+        };
+}
+
+/// <summary>Un escaneo guardado: sus aparatos, lo que se sabe de la red, cuándo se hizo y cuánto tardó.</summary>
+public sealed record SavedScan(IReadOnlyList<NetworkDevice> Devices, NetworkMemory Memory, DateTime ScannedAt, TimeSpan Duration);
 
 /// <summary>Lo que se sabe de la red después de un escaneo.</summary>
 /// <param name="IsFirstScan">Es la primera vez que se escanea: no se puede saber qué aparatos son nuevos.</param>
@@ -53,14 +104,14 @@ internal static class KnownDevices
     /// <summary>Los aparatos sin nombre que no se ven en este tiempo se olvidan (los móviles cambian de MAC).</summary>
     private static readonly TimeSpan ForgetAfter = TimeSpan.FromDays(180);
 
-    /// <summary>Con las tildes tal cual («Salón» y no «Salón»), por si alguien abre el archivo.</summary>
+    /// <summary>Con las tildes tal cual («Salón» y no «Sal\u00f3n»), por si alguien abre el archivo.</summary>
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Encoder = JavaScriptEncoder.Create(UnicodeRanges.All) };
     private static readonly object Sync = new();
 
     private static string FilePath => Path.Combine(AppPaths.Config, "red.json");
 
-    /// <summary>Anota los aparatos de un escaneo y devuelve cuáles son nuevos y cuáles con nombre faltan.</summary>
-    public static NetworkMemory Remember(string networkId, string description, IReadOnlyList<NetworkDevice> devices)
+    /// <summary>Anota los aparatos de un escaneo (y el escaneo entero) y devuelve cuáles son nuevos y cuáles con nombre faltan.</summary>
+    public static NetworkMemory Remember(string networkId, string description, IReadOnlyList<NetworkDevice> devices, TimeSpan duration)
     {
         lock (Sync)
         {
@@ -76,10 +127,7 @@ internal static class KnownDevices
             network.Description = description;
             network.LastScan = now;
 
-            var known = network.Devices
-                .Where(d => d.Mac.Length > 0)
-                .GroupBy(d => d.Mac, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            var known = ByMac(network);
             var newMacs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var online = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -99,19 +147,46 @@ internal static class KnownDevices
                 if (device.Vendor.Length > 0) entry.Vendor = device.Vendor;
             }
 
-            foreach (var forgotten in network.Devices.Where(d => d.Name.Length == 0 && now - d.LastSeen > ForgetAfter).ToList())
+            network.Devices.RemoveAll(d => d.Name.Length == 0 && now - d.LastSeen > ForgetAfter);
+            network.LastResult = new LastScanResult
             {
-                network.Devices.Remove(forgotten);
-                known.Remove(forgotten.Mac);
-            }
+                Seconds = (int)Math.Round(duration.TotalSeconds),
+                IsFirstScan = isFirstScan,
+                NewMacs = newMacs.ToList(),
+                Devices = devices.Select(ScannedDevice.From).ToList(),
+            };
             Save(saved);
-
-            var offline = network.Devices
-                .Where(d => d.Name.Length > 0 && !online.Contains(d.Mac))
-                .OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase)
-                .ToList();
-            return new NetworkMemory(isFirstScan, newMacs, known, offline);
+            return MemoryOf(network, isFirstScan, newMacs, online);
         }
+    }
+
+    /// <summary>El último escaneo de una red (sin volver a escanear), o null si no se ha escaneado nunca.</summary>
+    public static SavedScan? LastScan(string networkId)
+    {
+        lock (Sync)
+        {
+            var network = Load().Networks.FirstOrDefault(n => n.Id == networkId);
+            if (network?.LastResult is not { Devices.Count: > 0 } last) return null;
+            var devices = last.Devices.Select(d => d.ToDevice()).ToList();
+            var online = devices.Where(d => d.Mac.Length > 0).Select(d => d.Mac).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var newMacs = last.NewMacs.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return new SavedScan(devices, MemoryOf(network, last.IsFirstScan, newMacs, online), network.LastScan, TimeSpan.FromSeconds(last.Seconds));
+        }
+    }
+
+    private static Dictionary<string, SavedDevice> ByMac(SavedNetwork network) => network.Devices
+        .Where(d => d.Mac.Length > 0)
+        .GroupBy(d => d.Mac, StringComparer.OrdinalIgnoreCase)
+        .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Lo que se sabe de la red: los aparatos recordados y los que tienen nombre pero no están (online = sus MAC).</summary>
+    private static NetworkMemory MemoryOf(SavedNetwork network, bool isFirstScan, IReadOnlySet<string> newMacs, IReadOnlySet<string> online)
+    {
+        var offline = network.Devices
+            .Where(d => d.Name.Length > 0 && !online.Contains(d.Mac))
+            .OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        return new NetworkMemory(isFirstScan, newMacs, ByMac(network), offline);
     }
 
     /// <summary>Pone (o quita, con un nombre vacío) el nombre de un aparato. Devuelve si se ha podido guardar.</summary>

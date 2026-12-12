@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
 using System.Net;
 
 namespace Overhaul.Services.Network;
@@ -8,12 +7,12 @@ namespace Overhaul.Services.Network;
 /// <summary>Un aparato tal y como se ve en la tabla: los encontrados en el escaneo y los que tienen nombre y están apagados.</summary>
 public sealed class DeviceView : INotifyPropertyChanged
 {
-    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
-
     private readonly SavedDevice? _saved;
     private string _customName;
     private bool _isEditing;
     private string _editText = "";
+    private string _wakeText = "";
+    private string _wakeDetail = "";
 
     public DeviceView(NetworkDevice device, bool isOnline, SavedDevice? saved, bool isNew)
     {
@@ -43,7 +42,7 @@ public sealed class DeviceView : INotifyPropertyChanged
         {
             if (_customName == value) return;
             _customName = value;
-            Notify(nameof(CustomName), nameof(HasCustomName), nameof(Name), nameof(HasName), nameof(NameDetail));
+            Notify(nameof(CustomName), nameof(HasCustomName), nameof(Name), nameof(HasName), nameof(NameDetail), nameof(SpokenName), nameof(Details));
         }
     }
 
@@ -54,6 +53,9 @@ public sealed class DeviceView : INotifyPropertyChanged
 
     public string Name => HasCustomName ? CustomName : DetectedName.Length > 0 ? DetectedName : "Sin nombre";
     public bool HasName => HasCustomName || DetectedName.Length > 0;
+
+    /// <summary>Para el Narrador: «Salón (192.168.1.20)», o solo la IP si no tiene nombre.</summary>
+    public string SpokenName => HasName ? $"{Name} ({Ip})" : Ip;
 
     /// <summary>De dónde sale el nombre, para el tooltip.</summary>
     public string NameDetail
@@ -76,13 +78,19 @@ public sealed class DeviceView : INotifyPropertyChanged
             if (IsOffline && _saved is { } saved)
             {
                 if (saved.DetectedName.Length > 0) lines.Add($"Último nombre que dio: {saved.DetectedName}");
-                lines.Add($"Visto por última vez el {saved.LastSeen.ToString("d 'de' MMMM 'a las' HH:mm", Spanish)}, con la IP {saved.LastIp}.");
+                lines.Add($"Visto por última vez el {saved.LastSeen.ToString("d 'de' MMMM 'a las' HH:mm", MachineInfo.Spanish)}, con la IP {saved.LastIp}.");
             }
             if (IsOnline && !Device.IsThisComputer && Device.Name?.Display is not { Length: > 0 })
             {
                 lines.Add("El aparato no da su nombre ni al router, ni por NetBIOS, ni por mDNS.");
             }
-            if (CanRename) lines.Add(HasCustomName ? "Cámbialo con el botón ⋯ de la derecha." : "Ponle un nombre con el botón ⋯ de la derecha.");
+            if (CanRename)
+            {
+                lines.Add(HasCustomName ? "Cámbialo con el botón ⋯ de la derecha."
+                    : Device.IsThisComputer ? "Ponle un nombre con el botón ⋯ de la derecha."
+                    : "Ponle un nombre con el botón ⋯ de la derecha: así lo reconocerás, seguirá en la lista cuando esté apagado " +
+                      "y, si es un PC, podrás encenderlo desde aquí.");
+            }
             return string.Join("\n", lines);
         }
     }
@@ -123,13 +131,18 @@ public sealed class DeviceView : INotifyPropertyChanged
         : Device.IsPrivateMac ? "MAC privada"
         : Device.Mac.Length > 0 ? "Fabricante desconocido" : "—";
 
-    public bool HasVendor => Device.Vendor.Length > 0;
     public bool IsPrivateMac => Device.IsPrivateMac;
 
-    public string VendorDetail => Device.IsPrivateMac
-        ? "El aparato usa una MAC inventada en lugar de la de fábrica, así que no se puede saber la marca.\n" +
-          "Lo hacen los móviles y algunos portátiles (una distinta para cada red, por privacidad) y las máquinas virtuales.\n" +
-          "Si la cambia, aparecerá como aparato nuevo. En el móvil se puede desactivar solo para tu red («MAC del dispositivo»)."
+    private const string PrivateMacText =
+        "El aparato usa una MAC inventada en lugar de la de fábrica, así que no se puede saber la marca.\n" +
+        "Lo hacen los móviles y algunos portátiles (una distinta para cada red, por privacidad) y las máquinas virtuales.\n" +
+        "Si la cambia, aparecerá como aparato nuevo. En el móvil se puede desactivar solo para tu red («MAC del dispositivo»).";
+
+    public string VendorDetail =>
+        Device.IsThisComputer && Device.Vendor.Length > 0
+            ? $"La tarjeta de red de este equipo: {Device.Vendor}" +
+              (Device.IsPrivateMac ? "\nEn esta red usa una MAC inventada (las «direcciones de hardware aleatorias» de Windows)." : "")
+        : Device.IsPrivateMac ? PrivateMacText
         : Device.Vendor.Length > 0 ? $"Fabricante de la tarjeta de red, según el registro oficial del IEEE: {Device.Vendor}"
         : Device.Mac.Length > 0 ? "Su MAC no está en el registro oficial de fabricantes (o la lista aún no se ha descargado)."
         : "No se conoce su MAC.";
@@ -139,7 +152,7 @@ public sealed class DeviceView : INotifyPropertyChanged
     public string Ip => Device.Address.Equals(IPAddress.None) ? "—" : Device.Address.ToString();
     public string Mac => Device.Mac.Length > 0 ? Device.Mac : "—";
 
-    public string Response => IsOffline ? "Desconectado" : Device.PingMs switch
+    public string Response => IsOffline ? _wakeText.Length > 0 ? _wakeText : "Desconectado" : Device.PingMs switch
     {
         null => "Sin ping",
         < 1 => "< 1 ms",
@@ -147,7 +160,9 @@ public sealed class DeviceView : INotifyPropertyChanged
     };
 
     public string ResponseDetail => IsOffline
-        ? "No está en la red ahora mismo: apagado, dormido o fuera de casa. Si es un PC, puedes encenderlo con «Encender»."
+        ? _wakeDetail.Length > 0 ? _wakeDetail
+          : CanWake ? "No está en la red ahora mismo: apagado, dormido o fuera de casa. Si es un PC, puedes encenderlo con «Encender»."
+          : "No está en la red ahora mismo: apagado, dormido o fuera de casa."
         : Device.PingMs is null
             ? "No responde al ping, pero está conectado: ha contestado cuando la red ha preguntado por su dirección (ARP).\n" +
               "Suele ser un PC con el cortafuegos de Windows."
@@ -155,24 +170,63 @@ public sealed class DeviceView : INotifyPropertyChanged
 
     public bool RespondsToPing => IsOnline && Device.RespondsToPing;
     public string Role => Device.IsThisComputer ? "Este equipo" : Device.IsGateway ? "Router" : "";
-    public bool HasRole => Role.Length > 0;
 
     /// <summary>Icono: este equipo, el router (salida a internet) o un aparato cualquiera.</summary>
-    public string Glyph => Device.IsThisComputer ? "" : Device.IsGateway ? "" : "";
+    public string Glyph => Device.IsThisComputer ? "\uE977" : Device.IsGateway ? "\uE774" : "\uE772";
 
     // ---- Novedad ----
 
     public string NewDetail => _saved is { } saved
-        ? $"Es la primera vez que aparece en esta red (hoy a las {saved.FirstSeen:HH:mm}).\nSi no lo conoces, compruébalo: puede ser un aparato que no es tuyo."
+        ? $"Es la primera vez que aparece en esta red ({When(saved.FirstSeen)}).\nSi no lo conoces, compruébalo: puede ser un aparato que no es tuyo."
         : "Es la primera vez que aparece en esta red.";
 
     // ---- Servicios y acciones ----
 
     public IReadOnlyList<DeviceService> Services => Device.Services;
-    public bool HasServices => Services.Count > 0;
 
     /// <summary>Solo los apagados: a uno encendido no hace falta despertarlo.</summary>
     public bool CanWake => IsOffline && Device.Mac.Length > 0;
+
+    /// <summary>Cómo ha ido la señal de encendido: se ve en la columna Respuesta.</summary>
+    public void ShowWake(string text, string detail)
+    {
+        _wakeText = text;
+        _wakeDetail = detail;
+        Notify(nameof(Response), nameof(ResponseDetail), nameof(Details));
+    }
+
+    /// <summary>
+    /// Todo lo que dicen los tooltips de la fila, junto: para el menú ⋯ › Detalles (los tooltips no se pueden abrir con el
+    /// teclado ni en pantallas táctiles) y para el Narrador.
+    /// </summary>
+    public string Details
+    {
+        get
+        {
+            var parts = new List<string> { NameDetail };
+            if (IsNew) parts.Add(NewDetail);
+            parts.Add(VendorDetail);
+            parts.Add(ResponseDetail);
+            if (Services.Count > 0)
+            {
+                parts.Add("Servicios:\n" + string.Join("\n", Services.Select(service =>
+                {
+                    var line = $"• {service.Label}: {service.Description}";
+                    if (service.Title.Length > 0) line += $" Página: «{service.Title}».";
+                    if (service.IsWeb) line += $" {service.Url}";
+                    if (service.Sources.Count > 0) line += $" ({string.Join(", ", service.Sources)})";
+                    return line;
+                })));
+            }
+            return string.Join("\n\n", parts.Where(part => part.Length > 0));
+        }
+    }
+
+    /// <summary>«hoy a las 10:32», «ayer a las 22:05», «el 3 de diciembre a las 18:40».</summary>
+    internal static string When(DateTime time) =>
+        time.Date == DateTime.Today ? $"hoy a las {time:HH:mm}"
+        : time.Date == DateTime.Today.AddDays(-1) ? $"ayer a las {time:HH:mm}"
+        : time.ToString("'el' d 'de' MMMM 'a las' HH:mm", MachineInfo.Spanish);
 
     private void Notify(params string[] names)
     {
@@ -187,8 +241,9 @@ public sealed class NetworkState : INotifyPropertyChanged
 
     private LocalNetwork? _selected;
     private string _whyNoNetwork = "";
+    private bool _lastScanLooked;
 
-    /// <summary>La red del último escaneo y cómo se reconoce (para guardar los nombres y encender equipos).</summary>
+    /// <summary>La red de lo que se ve en la tabla y cómo se reconoce (para guardar los nombres y encender equipos).</summary>
     private LocalNetwork? _scanned;
     private string _networkId = "";
 
@@ -209,7 +264,6 @@ public sealed class NetworkState : INotifyPropertyChanged
 
     public IReadOnlyList<LocalNetwork> Networks { get; private set; } = [];
     public bool HasManyNetworks => Networks.Count > 1;
-    public bool HasNoNetwork => Networks.Count == 0;
     public IReadOnlyList<DeviceView> Devices { get; private set; } = [];
     public bool HasDevices => Devices.Count > 0;
     public string Summary { get; private set; } = "";
@@ -258,7 +312,35 @@ public sealed class NetworkState : INotifyPropertyChanged
         Networks = NetworkScanner.DetectNetworks(out _whyNoNetwork);
         SelectedNetwork = Networks.FirstOrDefault(n => previous is not null && n.Address.Equals(previous.Address) && n.AdapterName == previous.AdapterName)
                           ?? Networks.FirstOrDefault();
-        Notify(nameof(Networks), nameof(HasManyNetworks), nameof(HasNoNetwork), nameof(SelectedNetwork), nameof(NetworkText), nameof(CanScan));
+        Notify(nameof(Networks), nameof(HasManyNetworks), nameof(SelectedNetwork), nameof(NetworkText), nameof(CanScan));
+    }
+
+    /// <summary>
+    /// Al abrir la sección por primera vez sin haber escaneado: si esta red ya se escaneó otro día, se enseña ese escaneo
+    /// (con su fecha) en vez de la tabla vacía. Para reconocer la red solo se le pregunta su MAC al router.
+    /// </summary>
+    public async Task ShowLastScanAsync()
+    {
+        if (_lastScanLooked || HasDevices || SelectedNetwork is not { } network) return;
+        _lastScanLooked = true;
+        string networkId;
+        SavedScan? last;
+        try
+        {
+            (networkId, last) = await Task.Run(() =>
+            {
+                var id = NetworkScanner.NetworkId(network, NetworkScanner.AskRouterMac(network));
+                return (id, KnownDevices.LastScan(id));
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Debug($"No se ha podido leer el último escaneo de la red: {ex.Message}");
+            return;
+        }
+        // Mientras tanto ha podido terminar un escaneo nuevo o cambiar la red.
+        if (last is null || HasDevices || !Equals(SelectedNetwork, network)) return;
+        Show(network, networkId, last.Devices, last.Memory, last.ScannedAt, last.Duration, restored: true);
     }
 
     public async Task ScanAsync()
@@ -274,16 +356,20 @@ public sealed class NetworkState : INotifyPropertyChanged
         var outcome = await TaskManager.Current.RunAsync("Escanear la red", async context =>
         {
             scan = await NetworkScanner.ScanAsync(network, context);
-            // La red se reconoce por la MAC de su router; sin router, por su rango de direcciones.
-            networkId = scan.RouterMac.Length > 0 ? $"router {scan.RouterMac}" : $"red {network.NetworkText}";
+            networkId = NetworkScanner.NetworkId(network, scan.RouterMac);
             var description = $"{(network.Kind.Length > 0 ? network.Kind : network.AdapterName)} · {network.NetworkText}";
-            memory = KnownDevices.Remember(networkId, description, scan.Devices);
+            memory = KnownDevices.Remember(networkId, description, scan.Devices, stopwatch.Elapsed);
         });
         if (outcome != TaskOutcome.Completed || scan is null || memory is null) return;
+        Show(network, networkId, scan.Devices, memory, DateTime.Now, stopwatch.Elapsed, restored: false);
+    }
 
+    /// <summary>Pone en la tabla un escaneo: el que acaba de terminar o, al abrir Overhaul, el último guardado (restored).</summary>
+    private void Show(LocalNetwork network, string networkId, IReadOnlyList<NetworkDevice> found, NetworkMemory memory,
+        DateTime scannedAt, TimeSpan duration, bool restored)
+    {
         _scanned = network;
         _networkId = networkId;
-        var found = scan.Devices;
         var online = found.Select(d => new DeviceView(d, true, memory.Devices.GetValueOrDefault(d.Mac), memory.NewMacs.Contains(d.Mac)));
         var offline = memory.Offline.Select(saved => new DeviceView(OfflineDevice(saved), false, saved, false));
         Devices = online.Concat(offline).ToList();
@@ -299,23 +385,32 @@ public sealed class NetworkState : INotifyPropertyChanged
             Plural(found.Count, "aparato encontrado", "aparatos encontrados"),
             Plural(ping, "responde al ping", "responden al ping"),
             $"{named} con nombre",
-            VendorsText(identified),
+            restored ? $"{identified} con fabricante" : VendorsText(identified),
             $"{withServices} con servicios",
         };
         if (newOnes.Count > 0) parts.Add(Plural(newOnes.Count, "nuevo", "nuevos"));
         if (memory.Offline.Count > 0) parts.Add(Plural(memory.Offline.Count, "apagado o desconectado", "apagados o desconectados"));
-        Summary = string.Join(" · ", parts) + $" · escaneado a las {DateTime.Now:HH:mm} en {stopwatch.Elapsed.TotalSeconds:0} s.";
+        var when = restored ? DeviceView.When(scannedAt) : $"a las {scannedAt:HH:mm}";
+        Summary = string.Join(" · ", parts) + $" · escaneado {when} en {duration.TotalSeconds:0} s.";
 
         var notes = new List<string>();
+        if (restored)
+        {
+            notes.Add($"Es el último escaneo de esta red ({when}): vuelve a escanear para ver cómo está ahora.");
+        }
         if (newOnes.Count > 0)
         {
             var names = string.Join(", ", newOnes.Select(d => d.HasName ? $"{d.Name} ({d.Ip})" : d.Ip));
-            notes.Add($"{(newOnes.Count == 1 ? "Hay un aparato nuevo" : $"Hay {newOnes.Count} aparatos nuevos")} desde el último escaneo: {names}. " +
-                      "Si no sabes qué es, compruébalo.");
+            var intro = restored
+                ? newOnes.Count == 1 ? "En ese escaneo apareció un aparato nuevo" : $"En ese escaneo aparecieron {newOnes.Count} aparatos nuevos"
+                : newOnes.Count == 1 ? "Hay un aparato nuevo desde el último escaneo" : $"Hay {newOnes.Count} aparatos nuevos desde el último escaneo";
+            notes.Add($"{intro}: {names}. Si no sabes qué es, compruébalo.");
         }
-        if (memory.IsFirstScan)
+        if (memory.IsFirstScan && !restored)
         {
-            notes.Add("Es la primera vez que se escanea esta red: desde el próximo escaneo, Overhaul te avisará de los aparatos nuevos.");
+            notes.Add("Es la primera vez que se escanea esta red: desde el próximo escaneo, Overhaul te avisará de los aparatos nuevos. " +
+                      "Ponles nombre a los que conozcas con el botón ⋯: así los reconocerás, seguirán en la lista cuando estén apagados " +
+                      "y podrás encender los PC desde aquí.");
         }
         if (privateMacs > 0)
         {
@@ -323,6 +418,8 @@ public sealed class NetworkState : INotifyPropertyChanged
                       "no se puede saber su marca y, si la cambian, aparecerán como nuevos.");
         }
         Notes = notes;
+        Notify(nameof(Devices), nameof(HasDevices), nameof(Summary), nameof(HasSummary), nameof(Notes));
+        if (restored) return;
 
         Log.Info($"Red {network.NetworkText}: {Plural(found.Count, "aparato", "aparatos")} ({Plural(ping, "responde", "responden")} al ping, " +
                  $"{named} con nombre, {identified} con fabricante, {privateMacs} con MAC privada, {withServices} con servicios, " +
@@ -331,7 +428,6 @@ public sealed class NetworkState : INotifyPropertyChanged
         {
             Log.Warning($"Aparato nuevo en la red: {(device.HasName ? $"«{device.Name}», " : "")}{device.Ip} · {device.Mac} · {device.Vendor}.");
         }
-        Notify(nameof(Devices), nameof(HasDevices), nameof(Summary), nameof(HasSummary), nameof(Notes));
     }
 
     /// <summary>Un aparato con nombre que no está en la red: se muestra con sus últimos datos.</summary>
@@ -355,18 +451,22 @@ public sealed class NetworkState : INotifyPropertyChanged
             : $"Quitado el nombre de {device.Ip} ({device.Mac}).");
     }
 
-    /// <summary>Envía la señal de encendido (Wake-on-LAN) a un aparato de la red escaneada.</summary>
+    /// <summary>Envía la señal de encendido (Wake-on-LAN) a un aparato de la red escaneada. Cómo ha ido se ve en su fila.</summary>
     public void Wake(DeviceView device)
     {
         if (_scanned is not { } network || !device.CanWake) return;
         try
         {
             WakeOnLan.Send(device.Device.Mac, network);
+            device.ShowWake("Señal enviada",
+                $"Se ha enviado la señal de encendido a las {DateTime.Now:HH:mm}. Si tiene activado el encendido por red (Wake-on-LAN, " +
+                "en la BIOS y en Windows), arrancará en unos segundos: vuelve a escanear dentro de un minuto.");
             Log.Success($"Enviada la señal de encendido a «{device.Name}» ({device.Mac}). Si tiene activado el encendido por red " +
                         "(Wake-on-LAN, en la BIOS y en Windows), arrancará en unos segundos: vuelve a escanear dentro de un minuto.");
         }
         catch (Exception ex)
         {
+            device.ShowWake("No se ha enviado", $"No se ha podido enviar la señal de encendido: {ex.Message}");
             Log.Error($"No se ha podido enviar la señal de encendido a «{device.Name}»", ex);
         }
     }

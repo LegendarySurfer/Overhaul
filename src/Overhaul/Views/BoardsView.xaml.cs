@@ -32,12 +32,14 @@ public partial class BoardsView : UserControl
         Output.ScrollToEnd();
         Monitor.TextAppended += Monitor_TextAppended;
         Monitor.TextReset += Monitor_TextReset;
+        Monitor.TextTrimmed += Monitor_TextTrimmed;
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         Monitor.TextAppended -= Monitor_TextAppended;
         Monitor.TextReset -= Monitor_TextReset;
+        Monitor.TextTrimmed -= Monitor_TextTrimmed;
         BoardsState.Current.IsShown = false;
     }
 
@@ -60,13 +62,13 @@ public partial class BoardsView : UserControl
         if ((sender as FrameworkElement)?.DataContext is UsbBoard { DriverUrl.Length: > 0 } board) Explorer.OpenUrl(board.DriverUrl);
     }
 
-    private void OpenMonitor_Click(object sender, RoutedEventArgs e)
+    private async void OpenMonitor_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not UsbBoard { HasPort: true } board) return;
         if (Monitor.IsConnected && Monitor.SelectedPort != board.Port) Monitor.Disconnect();
         Monitor.SelectedPort = board.Port;
-        if (!Monitor.IsConnected) Monitor.Connect();
         MonitorCard.BringIntoView();
+        if (!Monitor.IsConnected) await Monitor.ConnectAsync();
         if (Monitor.IsConnected) Input.Focus();
     }
 
@@ -84,9 +86,21 @@ public partial class BoardsView : UserControl
         if (FollowCheck.IsChecked == true) Output.ScrollToEnd();
     }
 
-    private void Connect_Click(object sender, RoutedEventArgs e)
+    /// <summary>Se quita solo el principio: volver a poner todo el texto congelaría la ventana con placas muy habladoras.</summary>
+    private void Monitor_TextTrimmed(int removed)
     {
-        Monitor.Toggle();
+        // Lo que tuviera seleccionado el usuario (para copiarlo) se mantiene, menos la parte que se va.
+        var start = Output.SelectionStart;
+        var end = start + Output.SelectionLength;
+        Output.Select(0, removed);
+        Output.SelectedText = "";
+        if (end > removed) Output.Select(Math.Max(start - removed, 0), end - Math.Max(start, removed));
+        if (FollowCheck.IsChecked == true) Output.ScrollToEnd();
+    }
+
+    private async void Connect_Click(object sender, RoutedEventArgs e)
+    {
+        await Monitor.ToggleAsync();
         if (Monitor.IsConnected) Input.Focus();
     }
 
@@ -94,18 +108,7 @@ public partial class BoardsView : UserControl
 
     private void Clear_Click(object sender, RoutedEventArgs e) => Monitor.Clear();
 
-    private void Copy_Click(object sender, RoutedEventArgs e)
-    {
-        if (Monitor.Text.Length == 0) return;
-        try
-        {
-            Clipboard.SetText(Monitor.Text);
-        }
-        catch (Exception ex)
-        {
-            Log.Warning($"No se ha podido copiar al portapapeles: {ex.Message}");
-        }
-    }
+    private void Copy_Click(object sender, RoutedEventArgs e) => ClipboardText.Copy(Monitor.Text);
 
     private async void Send_Click(object sender, RoutedEventArgs e) => await SendAsync();
 

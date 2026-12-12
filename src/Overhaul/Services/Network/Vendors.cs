@@ -206,7 +206,7 @@ internal static partial class Vendors
         if (name.Length == 0) name = official.Trim();
 
         // Los que vienen todo en mayúsculas, en formato título («SHENZHEN BILIAN» → «Shenzhen Bilian»).
-        return name.Any(char.IsLower) ? name : CultureInfo.GetCultureInfo("es-ES").TextInfo.ToTitleCase(name.ToLowerInvariant());
+        return name.Any(char.IsLower) ? name : MachineInfo.Spanish.TextInfo.ToTitleCase(name.ToLowerInvariant());
     }
 
     [GeneratedRegex(@"[,\s]+(?:co\.?,?\s*ltd\.?|co\.?\s*,?\s*limited|corporation|corp\.?|inc\.?|incorporated|limited|ltd\.?|llc|gmbh|s\.?a\.?|s\.?l\.?|s\.?r\.?l\.?|ag|b\.?v\.?|pte\.?|oy|ab|a/s|kg)$", RegexOptions.IgnoreCase)]

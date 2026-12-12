@@ -43,11 +43,15 @@ public sealed class SerialMonitor : INotifyPropertyChanged
     private volatile bool _stopReading;
     private string _reconnectPort = "";
 
+    private const string ChoosePortText = "Elige el puerto de la placa y pulsa Conectar.";
+    private const string NoPortText = "No hay ningún puerto serie: conecta una placa por USB para ver lo que escribe.";
+
     private string _selectedPort = "";
     private int _baudRate = 115200;
     private LineEnding _lineEnding;
     private volatile bool _showTimestamps;
-    private string _status = "Elige el puerto de la placa y pulsa Conectar.";
+    private string _status = ChoosePortText;
+    private bool _connecting;
 
     // Estado del filtro de lo recibido (solo lo usa el hilo que lee).
     private bool _atLineStart = true;
@@ -65,19 +69,28 @@ public sealed class SerialMonitor : INotifyPropertyChanged
     /// <summary>Texto nuevo que hay que añadir al final.</summary>
     public event Action<string>? TextAppended;
 
-    /// <summary>El texto ha cambiado entero (se ha limpiado o recortado): hay que volver a leer <see cref="Text"/>.</summary>
+    /// <summary>El texto se ha limpiado: hay que volver a leer <see cref="Text"/>.</summary>
     public event Action? TextReset;
+
+    /// <summary>
+    /// Se ha quitado el principio (estos caracteres) para no pasar del máximo. Se quita también de la pantalla, en vez de
+    /// volver a poner el texto entero: con 300.000 caracteres, ponerlo entero congela la ventana medio segundo.
+    /// </summary>
+    public event Action<int>? TextTrimmed;
 
     /// <summary>Todo lo recibido que se guarda. Solo desde el hilo de la interfaz.</summary>
     public string Text => _text.ToString();
 
+    /// <summary>Hay algo que limpiar o copiar.</summary>
+    public bool HasText => _text.Length > 0;
+
     public bool IsConnected => _connection is not null;
-    public bool IsDisconnected => !IsConnected;
+    public bool IsDisconnected => !IsConnected && !_connecting;
 
     /// <summary>Se ha perdido la conexión y se espera a que vuelva el puerto para reconectar solo.</summary>
     public bool IsWaitingForPort => !IsConnected && _reconnectPort.Length > 0;
-    public bool CanToggle => IsConnected || SelectedPort.Length > 0;
-    public string ConnectText => IsConnected ? "Desconectar" : "Conectar";
+    public bool CanToggle => !_connecting && (IsConnected || SelectedPort.Length > 0);
+    public string ConnectText => _connecting ? "Conectando…" : IsConnected ? "Desconectar" : "Conectar";
 
     public string Status
     {
@@ -105,24 +118,33 @@ public sealed class SerialMonitor : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// La velocidad. Con el puerto abierto se cambia en él antes de darla por buena: si la placa (o su driver) no la
+    /// acepta, el selector vuelve a la que sigue usando el puerto.
+    /// </summary>
     public int BaudRate
     {
         get => _baudRate;
         set
         {
             if (_baudRate == value) return;
+            if (_connection is { } connection)
+            {
+                try
+                {
+                    connection.SetBaudRate(value);
+                    Status = $"Conectado a {connection.PortName} a {value} baudios.";
+                }
+                catch (IOException ex)
+                {
+                    Status = $"No se ha podido cambiar la velocidad a {value} baudios: {ex.Message} Sigue a {_baudRate}.";
+                    // Después de que el selector termine de cambiar: si no, no vuelve a leer el valor.
+                    Application.Current.Dispatcher.BeginInvoke(() => Notify(nameof(BaudRate)));
+                    return;
+                }
+            }
             _baudRate = value;
             Notify(nameof(BaudRate));
-            if (_connection is not { } connection) return;
-            try
-            {
-                connection.SetBaudRate(value);
-                Status = $"Conectado a {connection.PortName} a {value} baudios.";
-            }
-            catch (IOException ex)
-            {
-                Status = $"No se ha podido cambiar la velocidad: {ex.Message}";
-            }
         }
     }
 
@@ -149,20 +171,29 @@ public sealed class SerialMonitor : INotifyPropertyChanged
 
     // ---- Conectar y desconectar ----
 
-    public void Toggle()
+    public async Task ToggleAsync()
     {
         if (IsConnected) Disconnect();
-        else Connect();
+        else await ConnectAsync();
     }
 
-    public void Connect()
+    /// <summary>
+    /// Abre el puerto fuera del hilo de la ventana: con un puerto Bluetooth, Windows intenta conectar con el otro aparato
+    /// y puede tardar varios segundos.
+    /// </summary>
+    public async Task ConnectAsync()
     {
-        if (IsConnected || SelectedPort.Length == 0) return;
+        if (IsConnected || _connecting || SelectedPort.Length == 0) return;
         _reconnectPort = "";
         var port = SelectedPort;
+        var baudRate = BaudRate;
+        _connecting = true;
+        Status = $"Conectando a {port}…";
+        NotifyConnection();
+        SerialConnection connection;
         try
         {
-            _connection = SerialConnection.Open(port, BaudRate);
+            connection = await Task.Run(() => SerialConnection.Open(port, baudRate));
         }
         catch (UnauthorizedAccessException)
         {
@@ -181,8 +212,27 @@ public sealed class SerialMonitor : INotifyPropertyChanged
             Log.Warning($"Monitor serie: {ex.Message}");
             return;
         }
+        finally
+        {
+            _connecting = false;
+            NotifyConnection();
+        }
 
-        StartReading(_connection);
+        // Si se ha cambiado la velocidad mientras se abría, se aplica ya.
+        if (BaudRate != baudRate)
+        {
+            try
+            {
+                connection.SetBaudRate(BaudRate);
+            }
+            catch (IOException)
+            {
+                _baudRate = baudRate;
+                Notify(nameof(BaudRate));
+            }
+        }
+        _connection = connection;
+        StartReading(connection);
         Status = $"Conectado a {port} a {BaudRate} baudios.";
         Log.Info($"Monitor serie: conectado a {port} a {BaudRate} baudios.");
         NotifyConnection();
@@ -209,7 +259,7 @@ public sealed class SerialMonitor : INotifyPropertyChanged
     }
 
     /// <summary>Se llama cada vez que cambia la lista de puertos: elige uno si no hay ninguno y reconecta si toca.</summary>
-    public void OnPortsChanged(IReadOnlyList<SerialPortInfo> ports)
+    public async Task OnPortsChangedAsync(IReadOnlyList<SerialPortInfo> ports)
     {
         if (!IsConnected && _reconnectPort.Length == 0 && ports.All(p => p.Name != SelectedPort))
         {
@@ -217,11 +267,16 @@ public sealed class SerialMonitor : INotifyPropertyChanged
             var board = BoardsState.Current.Boards.FirstOrDefault(b => b.HasPort);
             if ((board?.Port ?? ports.FirstOrDefault()?.Name) is { } first) SelectedPort = first;
         }
+        // Sin conexión ni reconexión pendiente, el estado dice qué hacer según haya puertos o no.
+        if (!IsConnected && !_connecting && _reconnectPort.Length == 0 && Status is ChoosePortText or NoPortText)
+        {
+            Status = ports.Count == 0 ? NoPortText : ChoosePortText;
+        }
         if (!IsConnected && _reconnectPort.Length > 0 && ports.Any(p => p.Name == _reconnectPort))
         {
             var port = _reconnectPort;
             Log.Info($"Monitor serie: {port} ha vuelto, reconectando.");
-            Connect();
+            await ConnectAsync();
             if (!IsConnected) _reconnectPort = port; // Aún no está lista: se probará en el siguiente aviso.
         }
         Notify(nameof(SelectedPort)); // Para que el selector vuelva a marcarlo si había desaparecido de la lista.
@@ -326,19 +381,18 @@ public sealed class SerialMonitor : INotifyPropertyChanged
             chunk = _pending.ToString();
             _pending.Clear();
         }
+        var wasEmpty = _text.Length == 0;
         _text.Append(chunk);
-        if (_text.Length <= MaxChars)
-        {
-            TextAppended?.Invoke(chunk);
-            return;
-        }
+        TextAppended?.Invoke(chunk);
+        if (wasEmpty) Notify(nameof(HasText));
+        if (_text.Length <= MaxChars) return;
 
         // Se queda con las tres cuartas partes más recientes, empezando en una línea entera.
-        var all = _text.ToString();
-        var cut = all.Length - MaxChars * 3 / 4;
-        var lineStart = all.IndexOf('\n', cut);
-        _text.Clear().Append(all, lineStart >= 0 ? lineStart + 1 : cut, all.Length - (lineStart >= 0 ? lineStart + 1 : cut));
-        TextReset?.Invoke();
+        var cut = _text.Length - MaxChars * 3 / 4;
+        var newline = _text.ToString(cut, Math.Min(_text.Length - cut, 8192)).IndexOf('\n');
+        var removed = newline >= 0 ? cut + newline + 1 : cut;
+        _text.Remove(0, removed);
+        TextTrimmed?.Invoke(removed);
     }
 
     public void Clear()
@@ -346,6 +400,7 @@ public sealed class SerialMonitor : INotifyPropertyChanged
         lock (_sync) _pending.Clear();
         _text.Clear();
         TextReset?.Invoke();
+        Notify(nameof(HasText));
     }
 
     // ---- Enviar y reiniciar ----
