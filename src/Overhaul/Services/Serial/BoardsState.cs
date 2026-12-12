@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Windows;
+using System.Windows.Threading;
 
 namespace Overhaul.Services.Serial;
 
@@ -11,9 +13,35 @@ public sealed class BoardsState : INotifyPropertyChanged
     private bool _refreshAgain;
     private bool _loaded;
 
-    private BoardsState() { }
+    // Al enchufar una placa llegan varios avisos seguidos: se espera un momento y se busca una sola vez.
+    private readonly DispatcherTimer _devicesChanged;
+
+    private BoardsState()
+    {
+        _devicesChanged = new DispatcherTimer(DispatcherPriority.Background, Application.Current.Dispatcher) { Interval = TimeSpan.FromSeconds(1.2) };
+        _devicesChanged.Tick += async (_, _) =>
+        {
+            _devicesChanged.Stop();
+            await RefreshAsync();
+        };
+    }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>La pestaña Placas USB está a la vista (solo entonces se buscan placas a cada cambio).</summary>
+    public bool IsShown { get; set; }
+
+    /// <summary>
+    /// Windows avisa de que se ha conectado o quitado algo (MainWindow.DevicesChanged). Se busca si se ve la pestaña o si
+    /// el monitor serie espera a que vuelva su placa, esté o no a la vista: así reconecta enseguida y no se pierde el
+    /// arranque de la placa.
+    /// </summary>
+    public void OnDevicesChanged()
+    {
+        if (!IsShown && !SerialMonitor.Current.IsWaitingForPort) return;
+        _devicesChanged.Stop();
+        _devicesChanged.Start();
+    }
 
     public IReadOnlyList<UsbBoard> Boards { get; private set; } = [];
     public IReadOnlyList<SerialPortInfo> Ports { get; private set; } = [];

@@ -78,8 +78,9 @@ internal static class Mdns
         {
             return await RunAsync(localAddress, addresses, token);
         }
-        catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // Sin red, o una respuesta rara de algún aparato: el escaneo sigue sin los nombres .local.
             Log.Warning($"No se ha podido preguntar por los nombres .local (mDNS): {ex.Message}");
             return [];
         }
@@ -229,7 +230,7 @@ internal static class Mdns
                     if (IsServiceType(record.Target)) Set(_types, from).Add(Key(record.Target));
                     break;
                 case TypePtr when IsServiceType(record.Name):
-                    if (record.Target.Length >= 4) AddInstance(from, record.Target);
+                    if (record.Target.Length >= 4 && IsServiceType(record.Target[^3..])) AddInstance(from, record.Target);
                     break;
                 case TypeSrv:
                     _srv[name] = (record.Port, Key(record.Target, keepCase: true));

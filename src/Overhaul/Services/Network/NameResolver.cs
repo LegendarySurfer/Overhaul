@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 
@@ -23,6 +24,16 @@ public sealed record DeviceName(string NetBios, string Dns, string Mdns = "", st
 
     private static readonly string[] LocalDomains = [".lan", ".local", ".home", ".localdomain", ".home.arpa", ".fritz.box", ".router"];
 
+    /// <summary>
+    /// Si un nombre DNS es de la red local: sin dominio, con uno de los dominios locales habituales o con alguno de los de
+    /// la propia red (el que da el router o el de la empresa). Algunos routers contestan por su IP con un nombre de su
+    /// fabricante en internet («csp1.zte.com.cn»), que además cambia de una vez a otra y no dice nada del aparato.
+    /// </summary>
+    public static bool IsLocalDnsName(string name, IReadOnlyCollection<string> networkDomains) =>
+        !name.Contains('.') ||
+        LocalDomains.Any(domain => name.EndsWith(domain, StringComparison.OrdinalIgnoreCase)) ||
+        networkDomains.Any(domain => domain.Length > 0 && name.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase));
+
     private static string ShortDns(string name)
     {
         foreach (var domain in LocalDomains)
@@ -43,14 +54,35 @@ internal static class NameResolver
     private static readonly TimeSpan DnsTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan NetBiosWait = TimeSpan.FromSeconds(2.5);
 
-    public static async Task<Dictionary<IPAddress, DeviceName>> ResolveAsync(IReadOnlyList<IPAddress> addresses, CancellationToken token)
+    /// <param name="dnsSuffix">El dominio de la red (el que da el router): los nombres DNS de otros dominios no se usan.</param>
+    public static async Task<Dictionary<IPAddress, DeviceName>> ResolveAsync(IReadOnlyList<IPAddress> addresses, string dnsSuffix,
+        CancellationToken token)
     {
         var dns = ReverseDnsAsync(addresses, token);
         var netBios = NetBiosAsync(addresses, token);
         var dnsNames = await dns;
         var netBiosNames = await netBios;
 
+        var domains = new[] { dnsSuffix, DomainOfThisComputer() };
+        foreach (var (address, name) in dnsNames.Where(n => !DeviceName.IsLocalDnsName(n.Value, domains)).ToList())
+        {
+            Log.Debug($"Nombre DNS de {address} descartado por no ser de la red local: {name}.");
+            dnsNames.Remove(address);
+        }
         return addresses.ToDictionary(a => a, a => new DeviceName(netBiosNames.GetValueOrDefault(a, ""), dnsNames.GetValueOrDefault(a, "")));
+    }
+
+    /// <summary>El dominio del equipo, si está en uno (el de la empresa): sus aparatos se llaman «pc12.empresa.com».</summary>
+    private static string DomainOfThisComputer()
+    {
+        try
+        {
+            return IPGlobalProperties.GetIPGlobalProperties().DomainName.Trim().TrimEnd('.');
+        }
+        catch (NetworkInformationException)
+        {
+            return "";
+        }
     }
 
     // ---- DNS inverso ----

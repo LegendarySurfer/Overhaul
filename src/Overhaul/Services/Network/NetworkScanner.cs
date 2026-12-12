@@ -6,7 +6,10 @@ using System.Runtime.InteropServices;
 
 namespace Overhaul.Services.Network;
 
-/// <summary>Una red a la que está conectado este equipo y el rango de direcciones que se escanea.</summary>
+/// <summary>
+/// Una red a la que está conectado este equipo y el rango de direcciones que se escanea. InterfaceIndex es el número que
+/// Windows le da al adaptador (para preguntar por ARP por él) y DnsSuffix, el dominio de la red («home», «empresa.local»).
+/// </summary>
 public sealed record LocalNetwork(
     string AdapterName,
     string Kind,
@@ -16,7 +19,9 @@ public sealed record LocalNetwork(
     string Mac,
     uint First,
     uint Last,
-    bool IsLimited)
+    bool IsLimited,
+    int InterfaceIndex,
+    string DnsSuffix)
 {
     public int HostCount => (int)(Last - First + 1);
 
@@ -57,8 +62,8 @@ public sealed record NetworkScan(IReadOnlyList<NetworkDevice> Devices, string Ro
 /// 1. Ping a todas las direcciones a la vez (unos segundos).
 /// 2. La tabla ARP de Windows: al intentar el ping, Windows pregunta en la red quién tiene cada dirección, así que ahí
 ///    aparecen también los aparatos que no contestan al ping (por ejemplo, los PC con el cortafuegos de Windows).
-/// 3. Los que solo están en la tabla ARP se confirman con una pregunta ARP directa, porque la tabla puede guardar
-///    aparatos que ya se han desconectado.
+/// 3. Los que solo están en la tabla ARP se confirman con una pregunta ARP nueva (ResolveIpNetEntry2 borra la entrada
+///    guardada y vuelve a preguntar), porque la tabla puede guardar aparatos que ya se han desconectado.
 /// </summary>
 internal static class NetworkScanner
 {
@@ -67,11 +72,17 @@ internal static class NetworkScanner
 
     private static readonly TimeSpan PingTimeout = TimeSpan.FromMilliseconds(1200);
 
+    /// <summary>Lo que se espera al final a la lista de fabricantes, si aún se está descargando.</summary>
+    private static readonly TimeSpan VendorsWait = TimeSpan.FromSeconds(10);
+
     // ---- Redes de este equipo ----
 
-    public static IReadOnlyList<LocalNetwork> DetectNetworks()
+    /// <summary>Las redes que se pueden escanear. Si no hay ninguna, whyNone dice por qué, para explicárselo al usuario.</summary>
+    public static IReadOnlyList<LocalNetwork> DetectNetworks(out string whyNone)
     {
         var networks = new List<LocalNetwork>();
+        var selfAssigned = false;
+        var notScannable = false;
         foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
         {
             if (nic.OperationalStatus != OperationalStatus.Up) continue;
@@ -97,13 +108,33 @@ internal static class NetworkScanner
                 _ => "",
             };
             var mac = FormatMac(nic.GetPhysicalAddress().GetAddressBytes());
+            int index;
+            try
+            {
+                index = properties.GetIPv4Properties()?.Index ?? 0;
+            }
+            catch (NetworkInformationException)
+            {
+                index = 0;
+            }
 
             foreach (var unicast in properties.UnicastAddresses.Where(u => u.Address.AddressFamily == AddressFamily.InterNetwork))
             {
                 var address = unicast.Address;
                 var prefix = unicast.PrefixLength;
-                if (IPAddress.IsLoopback(address) || address.ToString().StartsWith("169.254.", StringComparison.Ordinal)) continue;
-                if (prefix is < 8 or > 30) continue;
+                if (IPAddress.IsLoopback(address)) continue;
+                // 169.254.x.x: Windows se la pone a sí mismo cuando nadie le da dirección (falla el DHCP del router).
+                if (address.ToString().StartsWith("169.254.", StringComparison.Ordinal))
+                {
+                    selfAssigned = true;
+                    continue;
+                }
+                // Una VPN o una conexión directa entre dos equipos (/31, /32): no hay red que recorrer.
+                if (prefix is < 8 or > 30)
+                {
+                    notScannable = true;
+                    continue;
+                }
 
                 var ip = ToUInt(address);
                 var mask = uint.MaxValue << (32 - prefix);
@@ -115,9 +146,16 @@ internal static class NetworkScanner
                     first = (ip & 0xFFFFFF00) + 1;
                     last = (ip & 0xFFFFFF00) + 254;
                 }
-                networks.Add(new LocalNetwork(nic.Name, kind, address, prefix, gateway, mac, first, last, limited));
+                networks.Add(new LocalNetwork(nic.Name, kind, address, prefix, gateway, mac, first, last, limited, index,
+                    properties.DnsSuffix?.Trim().TrimEnd('.') ?? ""));
             }
         }
+
+        whyNone = networks.Count > 0 ? ""
+            : selfAssigned ? "Este equipo está conectado, pero el router no le ha dado dirección (tiene una 169.254.x.x, la que se " +
+                             "pone Windows cuando nadie le contesta). Prueba a desconectar y volver a conectar el Wi-Fi o el cable, o a reiniciar el router."
+            : notScannable ? "Este equipo solo está conectado a redes que no se pueden recorrer (una VPN o una conexión directa entre dos equipos)."
+            : "Este equipo no está conectado a ninguna red.";
 
         // Primero las que tienen router (la red de verdad; las de máquinas virtuales no suelen tenerlo) y el cable antes que el Wi-Fi.
         return networks
@@ -135,8 +173,9 @@ internal static class NetworkScanner
         var self = ToUInt(network.Address);
         var gateway = network.Gateway is { } g ? ToUInt(g) : 0;
 
-        // La lista de fabricantes se carga (o se descarga la primera vez) mientras tanto.
-        var vendors = Vendors.EnsureLoadedAsync(context);
+        // La lista de fabricantes se carga mientras tanto; si falta, se descarga en segundo plano.
+        // (StartNew y no Task.Run, que juntaría la carga y la descarga en una sola tarea: aquí se esperan por separado.)
+        var vendors = Task.Factory.StartNew(Vendors.StartLoading, CancellationToken.None, TaskCreationOptions.DenyChildAttach, TaskScheduler.Default);
 
         // 1. Ping a todas a la vez (como mucho 128 a la vez).
         var replies = new ConcurrentDictionary<uint, long>();
@@ -179,15 +218,19 @@ internal static class NetworkScanner
         var confirmed = new ConcurrentDictionary<uint, string>();
         await Parallel.ForEachAsync(onlyArp, new ParallelOptions { MaxDegreeOfParallelism = 32, CancellationToken = token }, (ip, _) =>
         {
-            if (AskArp(ip) is { } mac) confirmed[ip] = mac;
+            if (AskArp(ip, network.InterfaceIndex) is { } mac) confirmed[ip] = mac;
             return ValueTask.CompletedTask;
         });
 
         // Los que contestan al ping pero no están en la tabla (raro): se pregunta su MAC directamente.
-        foreach (var ip in replies.Keys.Where(ip => !arp.ContainsKey(ip) && ip != self))
+        var missingMac = replies.Keys.Where(ip => !arp.ContainsKey(ip) && ip != self).ToList();
+        var asked = new ConcurrentDictionary<uint, string>();
+        await Parallel.ForEachAsync(missingMac, new ParallelOptions { MaxDegreeOfParallelism = 32, CancellationToken = token }, (ip, _) =>
         {
-            if (AskArp(ip) is { } mac) arp[ip] = mac;
-        }
+            if (AskArp(ip, network.InterfaceIndex) is { } mac) asked[ip] = mac;
+            return ValueTask.CompletedTask;
+        });
+        foreach (var (ip, mac) in asked) arp[ip] = mac;
 
         var found = replies.Keys.Union(confirmed.Keys).Append(self).Distinct().OrderBy(ip => ip).ToList();
         var addresses = found.Select(ToIp).ToList();
@@ -196,7 +239,7 @@ internal static class NetworkScanner
         // 4. A la vez: el nombre de cada uno (este equipo ya se sabe cómo se llama), lo que cuenta de sí mismo por mDNS
         //    (nombre .local y servicios) y qué puertos conocidos tiene abiertos.
         context.Report($"Buscando el nombre y los servicios de {found.Count} aparatos…", 80);
-        var namesTask = NameResolver.ResolveAsync(others, token);
+        var namesTask = NameResolver.ResolveAsync(others, network.DnsSuffix, token);
         var mdnsTask = Mdns.DiscoverAsync(network.Address, others, token);
         var portsTask = ServiceScanner.ScanPortsAsync(addresses, token);
         var names = await namesTask;
@@ -213,9 +256,17 @@ internal static class NetworkScanner
             services = await ServiceScanner.AddTitlesAsync(services, token);
         }
 
+        // Sin lista y con la descarga en marcha, se espera un poco (con internet normal termina durante el escaneo); si
+        // tarda más, se sigue sin ella y estará para el próximo escaneo.
         try
         {
-            await vendors;
+            var download = await vendors;
+            if (!Vendors.IsLoaded && !download.IsCompleted)
+            {
+                context.Report("Descargando la lista de fabricantes…", 96);
+                await Task.WhenAny(download, Task.Delay(VendorsWait, token));
+                token.ThrowIfCancellationRequested();
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -246,7 +297,7 @@ internal static class NetworkScanner
         var routerMac = gateway == 0 ? ""
             : gateway == self ? network.Mac
             : devices.FirstOrDefault(d => d.IsGateway)?.Mac is { Length: > 0 } inRange ? inRange
-            : AskArp(gateway) ?? "";
+            : AskArp(gateway, network.InterfaceIndex) ?? "";
 
         context.Report("Terminado", 100);
         return new NetworkScan(devices, routerMac);
@@ -260,9 +311,22 @@ internal static class NetworkScanner
     [DllImport("iphlpapi.dll")]
     private static extern int SendARP(uint destination, uint source, byte[] macAddress, ref int length);
 
+    [DllImport("iphlpapi.dll")]
+    private static extern int ResolveIpNetEntry2(byte[] row, IntPtr sourceAddress);
+
     private const int RowSize = 24; // MIB_IPNETROW: índice, longitud de la MAC, MAC (8 bytes), dirección y tipo.
     private const int TypeDynamic = 3;
     private const int TypeStatic = 4;
+    private const int ErrorInsufficientBuffer = 122;
+    private const int ErrorBadNetName = 67; // ResolveIpNetEntry2: nadie ha contestado.
+
+    // MIB_IPNET_ROW2 (88 bytes): la dirección (SOCKADDR_INET, la familia y la IPv4 en el byte 4), el índice del adaptador
+    // en el 28, la MAC en el 40 y su longitud en el 72.
+    private const int Row2Size = 88;
+    private const int Row2Interface = 28;
+    private const int Row2Mac = 40;
+    private const int Row2MacLength = 72;
+    private const ushort AfInet = 2;
 
     /// <summary>Las entradas válidas de la tabla ARP que caen dentro del rango de la red: dirección → MAC.</summary>
     private static Dictionary<uint, string> ReadArpTable(LocalNetwork network)
@@ -272,10 +336,23 @@ internal static class NetworkScanner
         GetIpNetTable(IntPtr.Zero, ref size, false);
         if (size <= 0) return result;
 
+        // Justo después del barrido de ping la tabla cambia mucho: si ha crecido entre las dos llamadas, se pide con el
+        // tamaño nuevo (size ya lo trae).
         var buffer = Marshal.AllocHGlobal(size);
         try
         {
-            if (GetIpNetTable(buffer, ref size, false) != 0) return result;
+            var status = GetIpNetTable(buffer, ref size, false);
+            for (var attempt = 0; status == ErrorInsufficientBuffer && attempt < 5; attempt++)
+            {
+                Marshal.FreeHGlobal(buffer);
+                buffer = Marshal.AllocHGlobal(size);
+                status = GetIpNetTable(buffer, ref size, false);
+            }
+            if (status != 0)
+            {
+                Log.Warning($"No se ha podido leer la tabla ARP de Windows (error {status}): solo saldrán los aparatos que responden al ping.");
+                return result;
+            }
             var count = Marshal.ReadInt32(buffer);
             for (var i = 0; i < count; i++)
             {
@@ -301,15 +378,30 @@ internal static class NetworkScanner
         return result;
     }
 
-    /// <summary>Pregunta en la red quién tiene esa dirección. Devuelve su MAC, o null si nadie contesta (tarda unos segundos).</summary>
-    private static string? AskArp(uint ip)
+    /// <summary>
+    /// Pregunta en la red quién tiene esa dirección. Devuelve su MAC, o null si nadie contesta (tarda unos segundos).
+    /// ResolveIpNetEntry2 borra lo que Windows tuviera guardado de esa dirección y vuelve a preguntar; SendARP, en cambio,
+    /// devuelve lo guardado sin preguntar, así que solo se usa si la otra no está disponible.
+    /// </summary>
+    private static string? AskArp(uint ip, int interfaceIndex)
     {
         try
         {
+            var row = new byte[Row2Size];
+            BitConverter.GetBytes(AfInet).CopyTo(row, 0);
+            ToIp(ip).GetAddressBytes().CopyTo(row, 4);
+            BitConverter.GetBytes(interfaceIndex).CopyTo(row, Row2Interface);
+            var status = ResolveIpNetEntry2(row, IntPtr.Zero);
+            if (status == 0)
+            {
+                return BitConverter.ToInt32(row, Row2MacLength) == 6 && FormatMac(row[Row2Mac..(Row2Mac + 6)]) is { Length: > 0 } text ? text : null;
+            }
+            if (status == ErrorBadNetName) return null;
+
             var mac = new byte[6];
             var length = mac.Length;
             var destination = BitConverter.ToUInt32(ToIp(ip).GetAddressBytes(), 0); // En el orden de la red, como lo pide la API.
-            return SendARP(destination, 0, mac, ref length) == 0 && length == 6 ? FormatMac(mac) is { Length: > 0 } text ? text : null : null;
+            return SendARP(destination, 0, mac, ref length) == 0 && length == 6 ? FormatMac(mac) is { Length: > 0 } macText ? macText : null : null;
         }
         catch (Exception)
         {
