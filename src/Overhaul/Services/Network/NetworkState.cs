@@ -11,8 +11,9 @@ public sealed class DeviceView : INotifyPropertyChanged
     private string _customName;
     private bool _isEditing;
     private string _editText = "";
-    private string _wakeText = "";
-    private string _wakeDetail = "";
+    private string _liveText = "";
+    private string _liveDetail = "";
+    private bool _pinging;
 
     public DeviceView(NetworkDevice device, bool isOnline, SavedDevice? saved, bool isNew)
     {
@@ -152,17 +153,21 @@ public sealed class DeviceView : INotifyPropertyChanged
     public string Ip => Device.Address.Equals(IPAddress.None) ? "—" : Device.Address.ToString();
     public string Mac => Device.Mac.Length > 0 ? Device.Mac : "—";
 
-    public string Response => IsOffline ? _wakeText.Length > 0 ? _wakeText : "Desconectado" : Device.PingMs switch
-    {
-        null => "Sin ping",
-        < 1 => "< 1 ms",
-        var ms => $"{ms} ms",
-    };
+    public string Response =>
+        _liveText.Length > 0 ? _liveText
+        : IsOffline ? "Desconectado"
+        : Device.PingMs switch
+        {
+            null => "Sin ping",
+            < 1 => "< 1 ms",
+            var ms => $"{ms} ms",
+        };
 
-    public string ResponseDetail => IsOffline
-        ? _wakeDetail.Length > 0 ? _wakeDetail
-          : CanWake ? "No está en la red ahora mismo: apagado, dormido o fuera de casa. Si es un PC, puedes encenderlo con «Encender»."
-          : "No está en la red ahora mismo: apagado, dormido o fuera de casa."
+    public string ResponseDetail =>
+        _liveDetail.Length > 0 ? _liveDetail
+        : IsOffline
+            ? CanWake ? "No está en la red ahora mismo: apagado, dormido o fuera de casa. Si es un PC, puedes encenderlo con «Encender»."
+              : "No está en la red ahora mismo: apagado, dormido o fuera de casa."
         : Device.PingMs is null
             ? "No responde al ping, pero está conectado: ha contestado cuando la red ha preguntado por su dirección (ARP).\n" +
               "Suele ser un PC con el cortafuegos de Windows."
@@ -187,12 +192,62 @@ public sealed class DeviceView : INotifyPropertyChanged
     /// <summary>Solo los apagados: a uno encendido no hace falta despertarlo.</summary>
     public bool CanWake => IsOffline && Device.Mac.Length > 0;
 
-    /// <summary>Cómo ha ido la señal de encendido: se ve en la columna Respuesta.</summary>
-    public void ShowWake(string text, string detail)
+    /// <summary>Se puede hacer ping si se conoce su IP (los apagados con nombre guardan la última).</summary>
+    public bool CanPing => !Device.Address.Equals(IPAddress.None);
+
+    /// <summary>Se puede bloquear en el router si se conoce su MAC y no es este equipo ni el propio router.</summary>
+    public bool CanBlock => Device.Mac.Length > 0 && !Device.IsThisComputer && !Device.IsGateway;
+
+    /// <summary>Evita hacer dos pings a la vez sobre la misma fila.</summary>
+    public bool IsPinging
     {
-        _wakeText = text;
-        _wakeDetail = detail;
+        get => _pinging;
+        private set { _pinging = value; Notify(nameof(IsPinging)); }
+    }
+
+    /// <summary>Un texto temporal para la columna Respuesta (ping o Wake-on-LAN); se pierde al volver a escanear.</summary>
+    public void ShowStatus(string text, string detail)
+    {
+        _liveText = text;
+        _liveDetail = detail;
         Notify(nameof(Response), nameof(ResponseDetail), nameof(Details));
+    }
+
+    /// <summary>Hace unos pings y deja el resultado en la columna Respuesta de la fila.</summary>
+    public async Task PingAsync()
+    {
+        if (IsPinging || Device.Address.Equals(IPAddress.None)) return;
+        IsPinging = true;
+        var ip = Device.Address;
+        ShowStatus("Haciendo ping…", $"Enviando pings a {ip}…");
+        try
+        {
+            var result = await NetworkScanner.PingManyAsync(ip, 4);
+            if (result.Received == 0)
+            {
+                ShowStatus("Sin respuesta",
+                    $"No ha respondido a ninguno de los {result.Sent} pings a {ip}. Puede estar apagado o dormido, o tener el " +
+                    "cortafuegos bloqueando el ping (un PC con Windows, por ejemplo, aunque esté encendido).");
+            }
+            else
+            {
+                var lost = result.Sent - result.Received;
+                ShowStatus(lost == 0 ? $"{result.AvgMs} ms" : $"{result.AvgMs} ms · {result.LostPercent}% perdido",
+                    $"Han respondido {result.Received} de {result.Sent} pings a {ip}" +
+                    (lost == 0 ? "" : $" ({result.LostPercent}% perdido)") +
+                    $". Mínimo {result.MinMs} ms, media {result.AvgMs} ms, máximo {result.MaxMs} ms.");
+            }
+            Log.Info($"Ping a {ip}: {result.Received}/{result.Sent} respondieron" +
+                     (result.Received > 0 ? $" (media {result.AvgMs} ms)." : "."));
+        }
+        catch (Exception ex)
+        {
+            ShowStatus("No se ha podido", $"No se ha podido hacer ping a {ip}: {ex.Message}");
+        }
+        finally
+        {
+            IsPinging = false;
+        }
     }
 
     /// <summary>
@@ -270,6 +325,20 @@ public sealed class NetworkState : INotifyPropertyChanged
     public bool HasSummary => Summary.Length > 0;
     public bool CanScan => SelectedNetwork is not null && TaskManager.Current.IsIdle;
 
+    /// <summary>Hay un router al que ir (para el botón «Abrir el panel del router»).</summary>
+    public bool HasRouter => SelectedNetwork?.Gateway is not null;
+
+    /// <summary>La página del router de la red elegida (para abrirla), o null si esa red no tiene router.</summary>
+    public string? SelectedRouterUrl => SelectedNetwork?.Gateway is { } gateway ? $"http://{gateway}" : null;
+
+    /// <summary>La página del router de la red escaneada (para bloquear en ella los aparatos de la tabla).</summary>
+    public string? ScannedRouterUrl => _scanned?.Gateway is { } gateway ? $"http://{gateway}" : null;
+
+    public string RouterTooltip => SelectedNetwork?.Gateway is { } gateway
+        ? $"Abre la página de tu router ({gateway}) en el navegador: ahí puedes cambiar la contraseña del Wi-Fi, " +
+          "bloquear aparatos y ver quién se conecta."
+        : "";
+
     /// <summary>Avisos bajo el resumen: aparatos nuevos, primer escaneo de la red, MAC privadas.</summary>
     public IReadOnlyList<string> Notes { get; private set; } = [];
 
@@ -280,7 +349,7 @@ public sealed class NetworkState : INotifyPropertyChanged
         {
             if (Equals(_selected, value)) return;
             _selected = value;
-            Notify(nameof(SelectedNetwork), nameof(NetworkText), nameof(CanScan));
+            Notify(nameof(SelectedNetwork), nameof(NetworkText), nameof(CanScan), nameof(HasRouter), nameof(RouterTooltip));
         }
     }
 
@@ -312,7 +381,8 @@ public sealed class NetworkState : INotifyPropertyChanged
         Networks = NetworkScanner.DetectNetworks(out _whyNoNetwork);
         SelectedNetwork = Networks.FirstOrDefault(n => previous is not null && n.Address.Equals(previous.Address) && n.AdapterName == previous.AdapterName)
                           ?? Networks.FirstOrDefault();
-        Notify(nameof(Networks), nameof(HasManyNetworks), nameof(SelectedNetwork), nameof(NetworkText), nameof(CanScan));
+        Notify(nameof(Networks), nameof(HasManyNetworks), nameof(SelectedNetwork), nameof(NetworkText), nameof(CanScan),
+            nameof(HasRouter), nameof(RouterTooltip));
     }
 
     /// <summary>
@@ -458,7 +528,7 @@ public sealed class NetworkState : INotifyPropertyChanged
         try
         {
             WakeOnLan.Send(device.Device.Mac, network);
-            device.ShowWake("Señal enviada",
+            device.ShowStatus("Señal enviada",
                 $"Se ha enviado la señal de encendido a las {DateTime.Now:HH:mm}. Si tiene activado el encendido por red (Wake-on-LAN, " +
                 "en la BIOS y en Windows), arrancará en unos segundos: vuelve a escanear dentro de un minuto.");
             Log.Success($"Enviada la señal de encendido a «{device.Name}» ({device.Mac}). Si tiene activado el encendido por red " +
@@ -466,7 +536,7 @@ public sealed class NetworkState : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            device.ShowWake("No se ha enviado", $"No se ha podido enviar la señal de encendido: {ex.Message}");
+            device.ShowStatus("No se ha enviado", $"No se ha podido enviar la señal de encendido: {ex.Message}");
             Log.Error($"No se ha podido enviar la señal de encendido a «{device.Name}»", ex);
         }
     }

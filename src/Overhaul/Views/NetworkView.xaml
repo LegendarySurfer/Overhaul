@@ -91,8 +91,13 @@
             <!-- La red, el botón y el resumen -->
             <Border Style="{StaticResource Card}">
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="Escanear la red" Style="{StaticResource AccentButtonStyle}"
-                            Click="Scan_Click" IsEnabled="{Binding CanScan}" />
+                    <StackPanel DockPanel.Dock="Right" VerticalAlignment="Top" Orientation="Horizontal">
+                        <Button Content="Abrir el panel del router" Click="OpenRouter_Click" Margin="0,0,8,0"
+                                ToolTip="{Binding RouterTooltip}"
+                                Visibility="{Binding HasRouter, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Content="Escanear la red" Style="{StaticResource AccentButtonStyle}"
+                                Click="Scan_Click" IsEnabled="{Binding CanScan}" />
+                    </StackPanel>
                     <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
                         <Border Style="{StaticResource IconBackdrop}" />
                         <TextBlock Style="{StaticResource IconText}" Text="&#xE839;" HorizontalAlignment="Center"
@@ -235,6 +240,13 @@
                                                         <TextBlock Style="{StaticResource IconText}" Text="&#xE946;" FontSize="14" />
                                                     </MenuItem.Icon>
                                                 </MenuItem>
+                                                <MenuItem Header="Hacer ping" Click="Ping_Click" IsEnabled="{Binding CanPing}"
+                                                          ToolTip="Comprueba si responde ahora mismo y cuánto tarda (manda unos pings).">
+                                                    <MenuItem.Icon>
+                                                        <TextBlock Style="{StaticResource IconText}" Text="&#xE9D9;" FontSize="14" />
+                                                    </MenuItem.Icon>
+                                                </MenuItem>
+                                                <Separator />
                                                 <MenuItem Header="Ponerle nombre…" Click="Rename_Click" IsEnabled="{Binding CanRename}">
                                                     <MenuItem.Icon>
                                                         <TextBlock Style="{StaticResource IconText}" Text="&#xE8AC;" FontSize="14" />
@@ -246,6 +258,13 @@
                                                           Visibility="{Binding CanWake, Converter={StaticResource BoolToVisibility}}">
                                                     <MenuItem.Icon>
                                                         <TextBlock Style="{StaticResource IconText}" Text="&#xE7E8;" FontSize="14" />
+                                                    </MenuItem.Icon>
+                                                </MenuItem>
+                                                <MenuItem Header="Bloquear en el router…" Click="Block_Click"
+                                                          Visibility="{Binding CanBlock, Converter={StaticResource BoolToVisibility}}"
+                                                          ToolTip="Copia su MAC y abre el router para que lo bloquees: así no vuelve a entrar en tu red.">
+                                                    <MenuItem.Icon>
+                                                        <TextBlock Style="{StaticResource IconText}" Text="&#xE785;" FontSize="14" />
                                                     </MenuItem.Icon>
                                                 </MenuItem>
                                                 <Separator />

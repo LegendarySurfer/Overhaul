@@ -42,6 +42,41 @@ public partial class NetworkView : UserControl
 
     private static DeviceView? DeviceOf(object sender) => (sender as FrameworkElement)?.DataContext as DeviceView;
 
+    // ---- Router ----
+
+    private void OpenRouter_Click(object sender, RoutedEventArgs e)
+    {
+        if (NetworkState.Current.SelectedRouterUrl is { } url) Explorer.OpenUrl(url);
+    }
+
+    /// <summary>
+    /// La forma de verdad de echar a un aparato de la red: bloquearlo en el router. Overhaul no puede pulsar sus botones
+    /// (cada router es distinto), así que copia la MAC, explica dónde pegarla y abre su página.
+    /// </summary>
+    private void Block_Click(object sender, RoutedEventArgs e)
+    {
+        if (DeviceOf(sender) is not { CanBlock: true } device || NetworkState.Current.ScannedRouterUrl is not { } url) return;
+        ClipboardText.Copy(device.Device.Mac);
+        var message =
+            $"Para que «{device.Name}» no vuelva a entrar en tu red, bloquéalo en el router:\n\n" +
+            $"1. Overhaul abrirá la página del router ({url}).\n" +
+            "2. Entra con tu usuario y contraseña (suelen venir en una pegatina del propio router).\n" +
+            "3. Busca «Filtrado MAC», «Control de acceso» o «Dispositivos bloqueados».\n" +
+            $"4. Añade esta MAC, que ya está copiada:  {device.Device.Mac}\n\n" +
+            "Si no encuentras esa opción, cambiar la contraseña del Wi-Fi echa de golpe a todo el que no la sepa.\n\n" +
+            "¿Abro la página del router?";
+        if (MessageBox.Show(Window.GetWindow(this)!, message, "Bloquear en el router", MessageBoxButton.OKCancel,
+                MessageBoxImage.Information) == MessageBoxResult.OK)
+        {
+            Explorer.OpenUrl(url);
+        }
+    }
+
+    private async void Ping_Click(object sender, RoutedEventArgs e)
+    {
+        if (DeviceOf(sender) is { CanPing: true } device) await device.PingAsync();
+    }
+
     // ---- Servicios ----
 
     private void OpenWeb_Click(object sender, RoutedEventArgs e)
