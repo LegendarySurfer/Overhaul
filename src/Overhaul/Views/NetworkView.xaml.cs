@@ -10,11 +10,33 @@ namespace Overhaul.Views;
 
 public partial class NetworkView : UserControl
 {
+    /// <summary>Con menos sitio que esto para la columna Servicios, los servicios pasan debajo del nombre (IsCompact).</summary>
+    private const double CompactBelow = 240;
+
+    public static readonly DependencyProperty IsCompactProperty =
+        DependencyProperty.Register(nameof(IsCompact), typeof(bool), typeof(NetworkView), new PropertyMetadata(false));
+
     public NetworkView()
     {
         InitializeComponent();
-        Loaded += (_, _) => NetworkState.Current.LoadNetworks();
+        Loaded += async (_, _) =>
+        {
+            NetworkState.Current.LoadNetworks();
+            await NetworkState.Current.ShowLastScanAsync();
+        };
     }
+
+    /// <summary>
+    /// La ventana es estrecha: los servicios van debajo del nombre en vez de en su columna, que se quedaría en nada.
+    /// (Al pasar debajo, la columna del nombre se ensancha y la de servicios aún encoge más, así que no va y viene.)
+    /// </summary>
+    public bool IsCompact
+    {
+        get => (bool)GetValue(IsCompactProperty);
+        set => SetValue(IsCompactProperty, value);
+    }
+
+    private void ServicesColumn_SizeChanged(object sender, SizeChangedEventArgs e) => IsCompact = e.NewSize.Width < CompactBelow;
 
     private async void Scan_Click(object sender, RoutedEventArgs e) => await NetworkState.Current.ScanAsync();
 
@@ -53,21 +75,20 @@ public partial class NetworkView : UserControl
         if (DeviceOf(sender) is { } device) NetworkState.Current.Wake(device);
     }
 
+    /// <summary>Lo de los tooltips de la fila, en una ventana: con el teclado o en una pantalla táctil no se pueden ver.</summary>
+    private void Details_Click(object sender, RoutedEventArgs e)
+    {
+        if (DeviceOf(sender) is not { } device) return;
+        MessageBox.Show(Window.GetWindow(this)!, device.Details, device.SpokenName, MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
     private void CopyIp_Click(object sender, RoutedEventArgs e) => Copy(DeviceOf(sender)?.Ip);
 
     private void CopyMac_Click(object sender, RoutedEventArgs e) => Copy(DeviceOf(sender)?.Mac);
 
     private static void Copy(string? text)
     {
-        if (string.IsNullOrEmpty(text) || text == "—") return;
-        try
-        {
-            Clipboard.SetText(text);
-        }
-        catch (Exception ex)
-        {
-            Log.Warning($"No se ha podido copiar al portapapeles: {ex.Message}");
-        }
+        if (text != "—") ClipboardText.Copy(text);
     }
 
     // ---- Editor del nombre ----

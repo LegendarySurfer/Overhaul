@@ -52,6 +52,9 @@ public sealed class BoardsState : INotifyPropertyChanged
     /// <summary>Ya se ha buscado y no hay ninguna placa.</summary>
     public bool IsEmpty => _loaded && Boards.Count == 0;
 
+    /// <summary>Lo que dice el selector de puerto cuando no tiene ninguno elegido.</summary>
+    public string PortPlaceholder => !_loaded ? "Buscando puertos…" : Ports.Count == 0 ? "No hay ningún puerto" : "Elige el puerto…";
+
     public string SummaryText
     {
         get
@@ -91,8 +94,8 @@ public sealed class BoardsState : INotifyPropertyChanged
                 _loaded = true;
                 if (previous is not null) LogChanges(previous, boards);
                 else foreach (var board in boards.Where(b => b.HasProblem)) LogProblem(board);
-                Notify(nameof(Boards), nameof(Ports), nameof(HasBoards), nameof(IsEmpty), nameof(SummaryText));
-                SerialMonitor.Current.OnPortsChanged(ports);
+                Notify(nameof(Boards), nameof(Ports), nameof(HasBoards), nameof(IsEmpty), nameof(SummaryText), nameof(PortPlaceholder));
+                await SerialMonitor.Current.OnPortsChangedAsync(ports);
             } while (_refreshAgain);
         }
         catch (Exception ex)

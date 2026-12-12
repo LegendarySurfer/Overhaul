@@ -237,17 +237,6 @@ public partial class MainWindow : Window
     private IEnumerable<LogEntry> SelectedLogEntries() =>
         LogList.SelectedItems.Cast<LogEntry>().OrderBy(Log.Entries.IndexOf);
 
-    private static void CopyToClipboard(IEnumerable<LogEntry> entries)
-    {
-        var text = string.Join(Environment.NewLine, entries.Select(entry => entry.ToString()));
-        if (text.Length == 0) return;
-        try
-        {
-            Clipboard.SetText(text);
-        }
-        catch (Exception ex)
-        {
-            Log.Warning($"No se ha podido copiar al portapapeles: {ex.Message}");
-        }
-    }
+    private static void CopyToClipboard(IEnumerable<LogEntry> entries) =>
+        ClipboardText.Copy(string.Join(Environment.NewLine, entries.Select(entry => entry.ToString())));
 }

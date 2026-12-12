@@ -8,7 +8,8 @@ namespace Overhaul.Services.Network;
 
 /// <summary>
 /// Una red a la que está conectado este equipo y el rango de direcciones que se escanea. InterfaceIndex es el número que
-/// Windows le da al adaptador (para preguntar por ARP por él) y DnsSuffix, el dominio de la red («home», «empresa.local»).
+/// Windows le da al adaptador (para preguntar por ARP por él), DnsSuffix, el dominio de la red («home», «empresa.local»),
+/// y AdapterDescription, la tarjeta de red («Intel(R) Wi-Fi 6 AX201 160MHz»).
 /// </summary>
 public sealed record LocalNetwork(
     string AdapterName,
@@ -21,7 +22,8 @@ public sealed record LocalNetwork(
     uint Last,
     bool IsLimited,
     int InterfaceIndex,
-    string DnsSuffix)
+    string DnsSuffix,
+    string AdapterDescription)
 {
     public int HostCount => (int)(Last - First + 1);
 
@@ -147,7 +149,7 @@ internal static class NetworkScanner
                     last = (ip & 0xFFFFFF00) + 254;
                 }
                 networks.Add(new LocalNetwork(nic.Name, kind, address, prefix, gateway, mac, first, last, limited, index,
-                    properties.DnsSuffix?.Trim().TrimEnd('.') ?? ""));
+                    properties.DnsSuffix?.Trim().TrimEnd('.') ?? "", nic.Description?.Trim() ?? ""));
             }
         }
 
@@ -285,15 +287,18 @@ internal static class NetworkScanner
                 name = name with { Mdns = announced.HostName, Announced = announced.FriendlyName };
             }
             var isPrivate = Vendors.IsPrivate(mac);
+            // De este equipo se sabe qué tarjeta de red es, que dice más que la marca (y sirve aunque use una MAC privada).
+            var vendor = ip == self && network.AdapterDescription.Length > 0 ? network.AdapterDescription
+                : isPrivate ? "" : Vendors.Lookup(mac) ?? "";
             devices.Add(new NetworkDevice(address, mac, pingMs, ip == self, ip == gateway, name)
             {
-                Vendor = isPrivate ? "" : Vendors.Lookup(mac) ?? "",
+                Vendor = vendor,
                 IsPrivateMac = isPrivate,
                 Services = services[address],
             });
         }
 
-        // La MAC del router identifica la red (la IP 192.168.1.1 la tienen casi todas). Si está fuera del rango escaneado, se le pregunta.
+        // La MAC del router identifica la red (NetworkId). Si está fuera del rango escaneado, se le pregunta.
         var routerMac = gateway == 0 ? ""
             : gateway == self ? network.Mac
             : devices.FirstOrDefault(d => d.IsGateway)?.Mac is { Length: > 0 } inRange ? inRange
@@ -302,6 +307,19 @@ internal static class NetworkScanner
         context.Report("Terminado", 100);
         return new NetworkScan(devices, routerMac);
     }
+
+    /// <summary>
+    /// La MAC del router sin escanear: se le pregunta solo a él (tarda unas décimas). Vacía si la red no tiene router o
+    /// no contesta.
+    /// </summary>
+    public static string AskRouterMac(LocalNetwork network) =>
+        network.Gateway is not { } gateway ? ""
+        : gateway.Equals(network.Address) ? network.Mac
+        : AskArp(ToUInt(gateway), network.InterfaceIndex) ?? "";
+
+    /// <summary>Cómo se reconoce la red otro día: por la MAC de su router (la IP 192.168.1.1 la tienen casi todas); sin router, por su rango.</summary>
+    public static string NetworkId(LocalNetwork network, string routerMac) =>
+        routerMac.Length > 0 ? $"router {routerMac}" : $"red {network.NetworkText}";
 
     // ---- ARP ----
 

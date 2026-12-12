@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.Json.Serialization;
 
 namespace Overhaul.Services.Network;
 
@@ -16,6 +17,7 @@ public sealed record DeviceName(string NetBios, string Dns, string Mdns = "", st
     /// El que se enseña: el de NetBIOS si lo hay; si no, el que anuncia (suele ser el que le puso su dueño); si no, el de
     /// DNS o el .local, sin el dominio de la red local.
     /// </summary>
+    [JsonIgnore]
     public string Display =>
         NetBios.Length > 0 ? NetBios
         : Announced.Length > 0 ? Announced

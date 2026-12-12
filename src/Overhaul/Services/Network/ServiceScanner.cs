@@ -5,6 +5,7 @@ using System.Net.Http.Headers;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace Overhaul.Services.Network;
@@ -18,8 +19,10 @@ public sealed record DeviceService(string Label, string Description, string Url)
     /// <summary>El título de su página web, si tiene.</summary>
     public string Title { get; init; } = "";
 
+    [JsonIgnore]
     public bool IsWeb => Url.Length > 0;
 
+    [JsonIgnore]
     public string Tooltip
     {
         get
