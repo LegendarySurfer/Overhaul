@@ -45,7 +45,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Windows avisa de que se ha conectado o quitado un dispositivo, con o sin unidad. Solo esta ventana escucha esos avisos;
-    /// las secciones que los necesitan (Ebook) se apuntan aquí. Llegan varios seguidos: cada una espera un momento antes de mirar.
+    /// las secciones que los necesitan (Ebook y Placas USB) se apuntan aquí. Llegan varios seguidos: cada una espera un momento antes de mirar.
     /// </summary>
     public static event Action? DevicesChanged;
 

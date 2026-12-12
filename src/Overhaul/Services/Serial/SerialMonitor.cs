@@ -73,6 +73,9 @@ public sealed class SerialMonitor : INotifyPropertyChanged
 
     public bool IsConnected => _connection is not null;
     public bool IsDisconnected => !IsConnected;
+
+    /// <summary>Se ha perdido la conexión y se espera a que vuelva el puerto para reconectar solo.</summary>
+    public bool IsWaitingForPort => !IsConnected && _reconnectPort.Length > 0;
     public bool CanToggle => IsConnected || SelectedPort.Length > 0;
     public string ConnectText => IsConnected ? "Desconectar" : "Conectar";
 
@@ -356,9 +359,13 @@ public sealed class SerialMonitor : INotifyPropertyChanged
         {
             await Task.Run(() => connection.Write(data));
         }
-        catch (IOException ex)
+        catch (IOException ex) when (_connection == connection)
         {
             Status = ex.Message;
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+        {
+            // Se ha desconectado (o se ha perdido la conexión) mientras se enviaba: el estado ya lo dice.
         }
     }
 
@@ -384,9 +391,15 @@ public sealed class SerialMonitor : INotifyPropertyChanged
             });
             Log.Info($"Monitor serie: placa de {connection.PortName} reiniciada.");
         }
-        catch (IOException ex)
+        catch (IOException ex) when (_connection == connection)
         {
             Status = $"No se ha podido reiniciar la placa: {ex.Message}";
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+        {
+            // Las placas con USB propio (ESP32-S3, C3…) desaparecen al reiniciarse y el puerto se cierra a mitad: es lo
+            // normal, y el monitor se vuelve a conectar solo cuando reaparece.
+            Log.Info($"Monitor serie: placa de {connection.PortName} reiniciada (el puerto se ha cerrado al reiniciarse).");
         }
     }
 

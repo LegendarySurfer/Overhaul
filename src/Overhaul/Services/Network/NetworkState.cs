@@ -186,6 +186,7 @@ public sealed class NetworkState : INotifyPropertyChanged
     public static NetworkState Current { get; } = new();
 
     private LocalNetwork? _selected;
+    private string _whyNoNetwork = "";
 
     /// <summary>La red del último escaneo y cómo se reconoce (para guardar los nombres y encender equipos).</summary>
     private LocalNetwork? _scanned;
@@ -196,6 +197,11 @@ public sealed class NetworkState : INotifyPropertyChanged
         TaskManager.Current.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(TaskManager.IsBusy)) Notify(nameof(CanScan));
+        };
+        // Otra Wi-Fi, un cable, una VPN…: se vuelve a mirar a qué redes está conectado el equipo (llega en el hilo de la ventana).
+        NetworkStatus.Current.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(NetworkStatus.State)) LoadNetworks();
         };
     }
 
@@ -228,10 +234,11 @@ public sealed class NetworkState : INotifyPropertyChanged
     {
         get
         {
-            if (SelectedNetwork is not { } network) return "Este equipo no está conectado a ninguna red.";
+            if (SelectedNetwork is not { } network) return _whyNoNetwork.Length > 0 ? _whyNoNetwork : "Este equipo no está conectado a ninguna red.";
+            var hasOwnName = network.Kind.Length > 0 && !network.Kind.Equals(network.AdapterName, StringComparison.OrdinalIgnoreCase);
             var parts = new List<string>
             {
-                network.Kind.Length > 0 ? $"{network.Kind} ({network.AdapterName})" : network.AdapterName,
+                hasOwnName ? $"{network.Kind} ({network.AdapterName})" : network.AdapterName,
                 $"este equipo es {network.Address}",
             };
             if (network.Gateway is { } gateway) parts.Add($"router {gateway}");
@@ -241,17 +248,23 @@ public sealed class NetworkState : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Busca las redes de este equipo. Se llama al abrir la sección.</summary>
+    /// <summary>
+    /// Busca las redes de este equipo. Se llama al abrir la sección, al cambiar la conexión y antes de cada escaneo. La
+    /// elegida se mantiene si sigue ahí (misma IP en el mismo adaptador); si no, se pasa a la primera.
+    /// </summary>
     public void LoadNetworks()
     {
         var previous = SelectedNetwork;
-        Networks = NetworkScanner.DetectNetworks();
-        SelectedNetwork = Networks.FirstOrDefault(n => previous is not null && n.Address.Equals(previous.Address)) ?? Networks.FirstOrDefault();
-        Notify(nameof(Networks), nameof(HasManyNetworks), nameof(HasNoNetwork), nameof(NetworkText), nameof(CanScan));
+        Networks = NetworkScanner.DetectNetworks(out _whyNoNetwork);
+        SelectedNetwork = Networks.FirstOrDefault(n => previous is not null && n.Address.Equals(previous.Address) && n.AdapterName == previous.AdapterName)
+                          ?? Networks.FirstOrDefault();
+        Notify(nameof(Networks), nameof(HasManyNetworks), nameof(HasNoNetwork), nameof(SelectedNetwork), nameof(NetworkText), nameof(CanScan));
     }
 
     public async Task ScanAsync()
     {
+        // Por si ha cambiado la red desde que se abrió la sección: si no, se recorrería la de antes.
+        LoadNetworks();
         if (SelectedNetwork is not { } network) return;
         NetworkScan? scan = null;
         NetworkMemory? memory = null;
@@ -284,9 +297,9 @@ public sealed class NetworkState : INotifyPropertyChanged
         var parts = new List<string>
         {
             Plural(found.Count, "aparato encontrado", "aparatos encontrados"),
-            $"{ping} responden al ping",
+            Plural(ping, "responde al ping", "responden al ping"),
             $"{named} con nombre",
-            Vendors.IsLoaded ? $"{identified} con fabricante" : "sin la lista de fabricantes (hace falta internet la primera vez)",
+            VendorsText(identified),
             $"{withServices} con servicios",
         };
         if (newOnes.Count > 0) parts.Add(Plural(newOnes.Count, "nuevo", "nuevos"));
@@ -311,8 +324,9 @@ public sealed class NetworkState : INotifyPropertyChanged
         }
         Notes = notes;
 
-        Log.Info($"Red {network.NetworkText}: {Plural(found.Count, "aparato", "aparatos")} ({ping} responden al ping, {named} con nombre, " +
-                 $"{identified} con fabricante, {privateMacs} con MAC privada, {withServices} con servicios, {newOnes.Count} nuevos).");
+        Log.Info($"Red {network.NetworkText}: {Plural(found.Count, "aparato", "aparatos")} ({Plural(ping, "responde", "responden")} al ping, " +
+                 $"{named} con nombre, {identified} con fabricante, {privateMacs} con MAC privada, {withServices} con servicios, " +
+                 $"{Plural(newOnes.Count, "nuevo", "nuevos")}).");
         foreach (var device in newOnes)
         {
             Log.Warning($"Aparato nuevo en la red: {(device.HasName ? $"«{device.Name}», " : "")}{device.Ip} · {device.Mac} · {device.Vendor}.");
@@ -356,6 +370,13 @@ public sealed class NetworkState : INotifyPropertyChanged
             Log.Error($"No se ha podido enviar la señal de encendido a «{device.Name}»", ex);
         }
     }
+
+    /// <summary>Lo que se sabe de los fabricantes, o por qué no hay lista (sin internet no es lo mismo que si el IEEE no responde).</summary>
+    private static string VendorsText(int identified) =>
+        Vendors.IsLoaded ? $"{identified} con fabricante"
+        : Vendors.IsDownloading ? "la lista de fabricantes aún se está descargando (saldrán en el próximo escaneo)"
+        : NetworkStatus.Current.HasInternet ? "sin la lista de fabricantes (no se ha podido descargar del IEEE; se volverá a probar mañana)"
+        : "sin la lista de fabricantes (hace falta internet la primera vez)";
 
     private static string Plural(int count, string singular, string plural) => $"{count} {(count == 1 ? singular : plural)}";
 

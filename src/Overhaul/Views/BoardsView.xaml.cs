@@ -1,8 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
-using System.Windows.Threading;
 using Overhaul.Services;
 using Overhaul.Services.Serial;
 
@@ -11,19 +9,15 @@ namespace Overhaul.Views;
 /// <summary>Red e IoT › Placas USB: las placas conectadas y el monitor serie.</summary>
 public partial class BoardsView : UserControl
 {
-    private const int WmDeviceChange = 0x0219;
-    private const int DbtDevNodesChanged = 0x0007;
-    private const int DbtDeviceArrival = 0x8000;
-    private const int DbtDeviceRemoveComplete = 0x8004;
-
-    // Al enchufar una placa llegan varios avisos seguidos: se espera un momento y se busca una sola vez.
-    private readonly DispatcherTimer _deviceChanged = new() { Interval = TimeSpan.FromSeconds(1.2) };
-    private HwndSource? _window;
+    /// <summary>
+    /// Los avisos de conexión de la ventana van a BoardsState una sola vez y para siempre (la vista se crea de nuevo cada
+    /// vez que se abre la sección): así el monitor serie se reconecta aunque se esté en otra sección.
+    /// </summary>
+    static BoardsView() => MainWindow.DevicesChanged += BoardsState.Current.OnDevicesChanged;
 
     public BoardsView()
     {
         InitializeComponent();
-        _deviceChanged.Tick += DeviceChanged_Tick;
         IsVisibleChanged += OnIsVisibleChanged;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
@@ -44,47 +38,17 @@ public partial class BoardsView : UserControl
     {
         Monitor.TextAppended -= Monitor_TextAppended;
         Monitor.TextReset -= Monitor_TextReset;
-        StopWatchingDevices();
+        BoardsState.Current.IsShown = false;
     }
 
-    /// <summary>Las placas solo se buscan (y se vigila si se enchufan) mientras se ve la pestaña.</summary>
+    /// <summary>
+    /// Las placas se buscan al abrir la pestaña y, mientras se ve, a cada aviso de conexión (DEVNODES_CHANGED llega también
+    /// con las placas sin driver, que no crean ningún puerto).
+    /// </summary>
     private async void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
-        if (!IsVisible)
-        {
-            StopWatchingDevices();
-            return;
-        }
-        if (_window is null && Window.GetWindow(this) is { } window)
-        {
-            _window = HwndSource.FromHwnd(new WindowInteropHelper(window).Handle);
-            _window?.AddHook(WindowMessage);
-        }
-        await BoardsState.Current.RefreshAsync();
-    }
-
-    private void StopWatchingDevices()
-    {
-        _window?.RemoveHook(WindowMessage);
-        _window = null;
-        _deviceChanged.Stop();
-    }
-
-    private IntPtr WindowMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
-    {
-        // DEVNODES_CHANGED llega también con las placas sin driver, que no crean ningún puerto.
-        if (message == WmDeviceChange && (int)wParam is DbtDeviceArrival or DbtDeviceRemoveComplete or DbtDevNodesChanged)
-        {
-            _deviceChanged.Stop();
-            _deviceChanged.Start();
-        }
-        return IntPtr.Zero;
-    }
-
-    private async void DeviceChanged_Tick(object? sender, EventArgs e)
-    {
-        _deviceChanged.Stop();
-        await BoardsState.Current.RefreshAsync();
+        BoardsState.Current.IsShown = IsVisible;
+        if (IsVisible) await BoardsState.Current.RefreshAsync();
     }
 
     // ---- Placas ----
