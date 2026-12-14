@@ -6,12 +6,20 @@ using System.Text.RegularExpressions;
 namespace Overhaul.Services.Updates;
 
 /// <summary>Una app con versión nueva según winget. RequiresExplicit: su autor pide actualizarla solo a propósito.</summary>
-public sealed record WingetUpgrade(string Name, string Id, string Version, string Available, string Source, bool RequiresExplicit);
+public sealed record WingetUpgrade(string Name, string Id, string Version, string Available, string Source, bool RequiresExplicit)
+{
+    /// <summary>
+    /// Si winget ha recortado el Id con «…» porque la tabla no cabía: con él no se puede pedir la actualización
+    /// (winget respondería que no la encuentra).
+    /// </summary>
+    public bool IsIdCut => Id.EndsWith('…');
+}
 
 /// <summary>
 /// winget, el gestor de paquetes que trae Windows 10 y 11 (forma parte del «Instalador de aplicaciones» de la Store).
 /// No tiene una salida pensada para programas: su resultado es una tabla de texto, que se lee por la posición de las
-/// columnas (Nombre, Id, Versión, Disponible, Origen). Esa posición no depende del idioma de Windows.
+/// columnas (Nombre, Id, Versión, Disponible, Origen), tomada de la cabecera, así que vale en cualquier idioma. winget
+/// alinea por el ancho en pantalla: los caracteres chinos, japoneses o coreanos y los emojis ocupan dos posiciones.
 /// </summary>
 internal static partial class Winget
 {
@@ -40,7 +48,14 @@ internal static partial class Winget
     public static async Task<IReadOnlyList<WingetUpgrade>> ListUpgradesAsync(string winget, CancellationToken token)
     {
         var (code, output) = await RunAsync(winget, "upgrade --accept-source-agreements --disable-interactivity", token, TimeSpan.FromMinutes(5));
-        var upgrades = Parse(output)
+        var (rows, unreadable) = Parse(output);
+        if (unreadable > 0)
+        {
+            // Que no se pueda leer una fila no debe acabar en «todo al día».
+            if (rows.Count == 0) throw new InvalidOperationException("no se ha podido leer la lista de actualizaciones de winget");
+            Log.Warning($"winget: {(unreadable == 1 ? "una fila de su lista no se ha podido leer y no sale" : $"{unreadable} filas de su lista no se han podido leer y no salen")}.");
+        }
+        var upgrades = rows
             .Where(u => !u.Id.Equals("Microsoft.AppInstaller", StringComparison.OrdinalIgnoreCase)) // winget no se actualiza a sí mismo
             .ToList();
         if (upgrades.Count == 0 && code != 0 && unchecked((uint)code) != NoApplicationsFound)
@@ -87,7 +102,8 @@ internal static partial class Winget
 
     // ---- Leer la tabla ----
 
-    internal static List<WingetUpgrade> Parse(string output)
+    /// <summary>Las filas de todas las tablas, y cuántas no se han podido leer.</summary>
+    private static (List<WingetUpgrade> Upgrades, int Unreadable) Parse(string output)
     {
         // Los avisos de progreso se reescriben en la misma línea con \r: de cada línea vale lo que hay tras el último.
         var lines = output.Replace("\r\n", "\n").Split('\n')
@@ -96,38 +112,105 @@ internal static partial class Winget
             .ToList();
 
         var upgrades = new List<WingetUpgrade>();
+        var unreadable = 0;
         for (var i = 1; i < lines.Count; i++)
         {
             // Una tabla es una cabecera seguida de una línea de guiones.
             if (!Separator().IsMatch(lines[i])) continue;
-            var columns = Words().Matches(lines[i - 1]).Select(m => m.Index).ToList();
+            var header = lines[i - 1];
+            var columns = Words().Matches(header).Select(m => ScreenWidth(header[..m.Index])).ToList();
             if (columns.Count < 4) continue;
 
             // Las tablas que van después de una explicación («…requieren un destino explícito para la actualización:»)
             // son de apps que su autor pide actualizar solo a propósito.
             var requiresExplicit = i >= 2 && lines[i - 2].EndsWith(':');
 
-            for (var j = i + 1; j < lines.Count && lines[j].Length > 0; j++)
+            // Las filas llegan hasta la primera línea vacía, la explicación o la cabecera de otra tabla; la última puede ser
+            // el recuento («9 actualizaciones disponibles.»).
+            var block = new List<string>();
+            for (var j = i + 1; j < lines.Count && lines[j].Length > 0 && !lines[j].EndsWith(':') &&
+                                !(j + 1 < lines.Count && Separator().IsMatch(lines[j + 1])); j++)
             {
-                var row = lines[j];
+                block.Add(lines[j]);
+            }
+            for (var j = 0; j < block.Count; j++)
+            {
+                var row = block[j];
                 var id = Cell(row, columns, 1);
                 var available = Cell(row, columns, 3);
-                // La tabla acaba en la primera línea que no tiene forma de fila («9 actualizaciones disponibles.»).
-                if (id.Length == 0 || id.Contains(' ') || available.Length == 0) break;
+                if (id.Length == 0 || id.Contains(' ') || available.Length == 0)
+                {
+                    if (j < block.Count - 1) unreadable++;
+                    continue;
+                }
                 upgrades.Add(new WingetUpgrade(Cell(row, columns, 0), id, Cell(row, columns, 2), available,
                     columns.Count > 4 ? Cell(row, columns, 4) : "", requiresExplicit));
             }
+            i += block.Count;
         }
-        return upgrades;
+        return (upgrades, unreadable);
     }
 
+    /// <summary>El texto de esa columna de la fila (columns son posiciones en pantalla, no en caracteres).</summary>
     private static string Cell(string row, List<int> columns, int column)
     {
-        var start = columns[column];
+        var start = IndexAt(row, columns[column]);
         if (start >= row.Length) return "";
-        var end = column + 1 < columns.Count ? Math.Min(columns[column + 1], row.Length) : row.Length;
+        var end = column + 1 < columns.Count ? IndexAt(row, columns[column + 1]) : row.Length;
         return row[start..end].Trim();
     }
+
+    /// <summary>El primer carácter que empieza en esa posición de pantalla o después (o el final de la línea).</summary>
+    private static int IndexAt(string text, int position)
+    {
+        var width = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (width >= position) return i;
+            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                width += Width(char.ConvertToUtf32(text[i], text[i + 1]));
+                i++;
+            }
+            else
+            {
+                width += Width(text[i]);
+            }
+        }
+        return text.Length;
+    }
+
+    private static int ScreenWidth(string text)
+    {
+        var width = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                width += Width(char.ConvertToUtf32(text[i], text[i + 1]));
+                i++;
+            }
+            else
+            {
+                width += Width(text[i]);
+            }
+        }
+        return width;
+    }
+
+    /// <summary>
+    /// Cuántas posiciones ocupa un carácter en la consola: 2 los anchos de Unicode (chino, japonés, coreano, formas de
+    /// ancho completo y emojis), 0 los acentos sueltos que se combinan con la letra anterior, y 1 el resto.
+    /// </summary>
+    private static int Width(int codePoint) => codePoint switch
+    {
+        >= 0x0300 and <= 0x036F => 0,
+        >= 0x1100 and <= 0x115F or >= 0x2E80 and <= 0x303E or >= 0x3041 and <= 0x33FF or >= 0x3400 and <= 0x4DBF
+            or >= 0x4E00 and <= 0x9FFF or >= 0xA000 and <= 0xA4CF or >= 0xAC00 and <= 0xD7A3 or >= 0xF900 and <= 0xFAFF
+            or >= 0xFE30 and <= 0xFE4F or >= 0xFF00 and <= 0xFF60 or >= 0xFFE0 and <= 0xFFE6
+            or >= 0x1F300 and <= 0x1F64F or >= 0x1F900 and <= 0x1F9FF or >= 0x20000 and <= 0x3FFFD => 2,
+        _ => 1,
+    };
 
     [GeneratedRegex(@"^-{5,}$")]
     private static partial Regex Separator();

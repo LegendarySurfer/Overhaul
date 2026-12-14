@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.RegularExpressions;
 using Overhaul.Services.Apps;
 using Overhaul.Services.Updates;
@@ -134,20 +136,102 @@ internal static partial class OemDrivers
     // ---- Lo que comparten las tres herramientas ----
 
     /// <summary>
-    /// Carpeta de trabajo de una herramienta (informes y descargas), vacía. Va en ProgramData y no en %TEMP% porque
-    /// algunas herramientas no aceptan rutas con espacios, y la carpeta del usuario puede tenerlos.
+    /// Carpeta de trabajo de una herramienta (informes, descargas y el propio programa de HP), vacía. Va en ProgramData y
+    /// no en %TEMP% porque algunas herramientas no aceptan rutas con espacios, y la carpeta del usuario puede tenerlos.
+    /// Como lo que hay dentro se ejecuta como administrador, C:\ProgramData\Overhaul solo la pueden tocar los
+    /// administradores y SYSTEM (ver SecureRoot).
     /// </summary>
     public static string WorkFolder(string name)
     {
-        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Overhaul", "drivers", name);
+        var folder = Path.Combine(SecureRoot(), "drivers", name);
         TryDeleteFolder(folder);
         Directory.CreateDirectory(folder);
         return folder;
     }
 
-    /// <summary>Borra la carpeta y, si se quedan vacías, las de Overhaul que la contienen en ProgramData.</summary>
+    /// <summary>
+    /// C:\ProgramData\Overhaul, con permisos solo para los administradores y SYSTEM, sin heredar los de ProgramData (donde
+    /// cualquier usuario puede crear archivos). Si ya existe y la ha creado otro usuario, o alguien más puede escribir en
+    /// ella, se borra y se crea de nuevo: si no, podría dejar ahí una DLL o cambiar un programa antes de que se ejecute.
+    /// </summary>
+    private static string SecureRoot()
+    {
+        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Overhaul");
+        var info = new DirectoryInfo(root);
+        if (info.Exists && !IsSecure(info))
+        {
+            Log.Warning($"La carpeta {root} tenía permisos para otros usuarios: se borra y se crea de nuevo, solo para administradores.");
+            try
+            {
+                info.Delete(recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new InvalidOperationException(
+                    $"la carpeta {root} la puede cambiar cualquier usuario y no se ha podido borrar ({ex.Message}): bórrala y vuelve a intentarlo");
+            }
+            info.Refresh();
+        }
+        if (!info.Exists)
+        {
+            var security = new DirectorySecurity();
+            security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            foreach (var sid in new[] { Administrators, LocalSystem })
+            {
+                security.AddAccessRule(new FileSystemAccessRule(sid, FileSystemRights.FullControl,
+                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+            }
+            info.Create(security);
+        }
+        return root;
+    }
+
+    /// <summary>Si la carpeta es de un administrador (o de SYSTEM) y solo ellos pueden escribir en ella.</summary>
+    private static bool IsSecure(DirectoryInfo folder)
+    {
+        try
+        {
+            var security = folder.GetAccessControl();
+            using var me = WindowsIdentity.GetCurrent();
+            bool Trusted(IdentityReference? who) => who is SecurityIdentifier sid &&
+                (sid == Administrators || sid == LocalSystem || sid == me.User);
+            if (!Trusted(security.GetOwner(typeof(SecurityIdentifier)))) return false;
+            const FileSystemRights writing = FileSystemRights.WriteData | FileSystemRights.AppendData | FileSystemRights.WriteExtendedAttributes |
+                FileSystemRights.WriteAttributes | FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles |
+                FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership;
+            return security.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier))
+                .Cast<FileSystemAccessRule>()
+                .All(rule => rule.AccessControlType == AccessControlType.Deny || (rule.FileSystemRights & writing) == 0 || Trusted(rule.IdentityReference));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Log.Debug($"No se han podido leer los permisos de {folder.FullName}: {ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>La herramienta que ha pasado su tiempo límite instalando y se ha dejado terminar, mientras siga en marcha.</summary>
+    private static Process? _stillRunning;
+
+    private static readonly SecurityIdentifier Administrators = new(WellKnownSidType.BuiltinAdministratorsSid, null);
+    private static readonly SecurityIdentifier LocalSystem = new(WellKnownSidType.LocalSystemSid, null);
+
+    /// <summary>
+    /// Borra la carpeta y, si se quedan vacías, las de Overhaul que la contienen en ProgramData. No borra nada mientras
+    /// siga en marcha una herramienta que ha pasado su tiempo límite instalando, porque puede estar usando sus archivos.
+    /// </summary>
     public static void TryDeleteFolder(string folder)
     {
+        if (_stillRunning is { } running)
+        {
+            if (!running.HasExited)
+            {
+                Log.Debug($"No se borra {folder}: la herramienta del fabricante sigue trabajando.");
+                return;
+            }
+            running.Dispose();
+            _stillRunning = null;
+        }
         try
         {
             if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
@@ -169,7 +253,8 @@ internal static partial class OemDrivers
 
     /// <summary>
     /// Ejecuta la herramienta sin ventanas y devuelve su código de salida. Si cancellable, cancelar la cierra (solo se
-    /// usa al buscar); si no, se espera a que termine. Si pasa el tiempo límite, se cierra y falla con TimeoutException.
+    /// usa al buscar); si no, se espera a que termine. Si pasa el tiempo límite falla con TimeoutException: al buscar se
+    /// cierra; al instalar se deja seguir, porque cerrarla a medias (con la BIOS, por ejemplo) sería peor.
     /// </summary>
     public static async Task<int> RunAsync(string file, IEnumerable<string> arguments, TaskContext context, TimeSpan timeout,
         bool cancellable)
@@ -203,8 +288,15 @@ internal static partial class OemDrivers
         }
         catch (OperationCanceledException)
         {
+            if (!cancellable)
+            {
+                // Sigue usando su carpeta de trabajo: no se borra hasta que termine (ver TryDeleteFolder).
+                try { _stillRunning = Process.GetProcessById(process.Id); } catch (ArgumentException) { /* Ya ha terminado. */ }
+                throw new TimeoutException($"{Path.GetFileName(file)} lleva más de {timeout.TotalMinutes:0} minutos y sigue trabajando en " +
+                                           "segundo plano: no apagues ni reinicies el equipo hasta que termine (se ve en el Administrador de tareas)");
+            }
             try { process.Kill(entireProcessTree: true); } catch (Exception) { /* Ya había terminado. */ }
-            if (cancellable) context.Token.ThrowIfCancellationRequested();
+            context.Token.ThrowIfCancellationRequested();
             throw new TimeoutException($"{Path.GetFileName(file)} no ha terminado en {timeout.TotalMinutes:0} minutos y se ha detenido");
         }
         Log.Debug($"{Path.GetFileName(file)} ha terminado con el código {process.ExitCode}.");

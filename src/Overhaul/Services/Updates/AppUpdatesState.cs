@@ -83,9 +83,7 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
             HasSearched = true;
             WingetAvailable = found.WingetAvailable;
             _niniteApps = found.NiniteApps;
-            _items = found.Updates
-                .Select(u => new UpdateItem(u.Name, u.Detail, u, u.Kind != AppUpdateKind.WingetExplicit, SelectionChanged))
-                .ToList();
+            _items = found.Updates.Select(NewItem).ToList();
             Groups = new[]
                 {
                     new UpdateGroup("Aplicaciones", "Las instaladas que tienen una versión más nueva. Si alguna está abierta, ciérrala antes de actualizar.",
@@ -105,6 +103,19 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
         }
         NotifyAll();
         if (outcome == TaskOutcome.Completed) RecordCheck();
+    }
+
+    private UpdateItem NewItem(AppUpdateInfo update)
+    {
+        var cut = update.Winget is { IsIdCut: true };
+        var item = new UpdateItem(update.Name, update.Detail, update, update.Kind != AppUpdateKind.WingetExplicit && !cut, SelectionChanged);
+        if (cut)
+        {
+            // Con el Id recortado winget no la encontraría: se enseña, pero sin casilla.
+            item.State = UpdateItemState.Manual;
+            item.Result = "winget no da su nombre completo: actualízala desde la propia app";
+        }
+        return item;
     }
 
     /// <summary>Apunta para Inicio qué aplicaciones tienen versión nueva (después de buscar o de actualizar).</summary>

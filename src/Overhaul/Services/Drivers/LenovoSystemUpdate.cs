@@ -81,6 +81,17 @@ internal sealed class LenovoSystemUpdate : IOemTool
         foreach (var note in notes) Log.Info(note);
 
         var nothing = installed is { Count: 0 };
+        if (code != 0)
+        {
+            // Si no ha instalado nada, el código es la única pista: se da como fallo para que se vea y se pueda repetir.
+            if (installed is not { Count: > 0 })
+            {
+                Log.Warning($"Lenovo System Update ha terminado con el código {code} y no ha instalado nada.");
+                return OemDrivers.All(updates, UpdateItemState.Failed, $"Lenovo System Update ha terminado con el código {code}: ábrelo para ver qué ha pasado");
+            }
+            notes.Add($"Lenovo System Update ha terminado con el código {code}: puede que algo no se haya instalado. Ábrelo para ver su historial.");
+            Log.Warning(notes[^1]);
+        }
         return new OemInstall(updates.Select(u => new OemResult(u, UpdateItemState.Installed,
             u.Kind is OemKind.Bios or OemKind.Firmware && !nothing
                 ? "Hecho: si había algo nuevo, el equipo se reiniciará para instalarlo"

@@ -4,7 +4,8 @@ using System.Windows;
 
 namespace Overhaul.Services.Updates;
 
-public enum UpdateItemState { Pending, Installed, NeedsReboot, Failed }
+/// <summary>Manual: se enseña, pero no se puede instalar desde Overhaul (el resultado dice por qué).</summary>
+public enum UpdateItemState { Pending, Installed, NeedsReboot, Failed, Manual }
 
 /// <summary>
 /// Una actualización en la lista (de Windows o de una app), con su casilla y, tras instalar, su resultado.
@@ -162,20 +163,19 @@ public sealed class UpdatesState : INotifyPropertyChanged
         Error = "";
         NotifyAll();
 
-        // La búsqueda de Windows Update no se puede interrumpir a medias.
         var outcome = await TaskManager.Current.RunOnlineAsync("Buscar actualizaciones de Windows", context =>
         {
             try
             {
                 found = WindowsUpdate.Search(context);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 error = ex.Message;
                 throw;
             }
             return Task.CompletedTask;
-        }, cancellable: false);
+        });
 
         _searching = false;
         if (outcome == TaskOutcome.Completed && found is not null)
@@ -217,18 +217,31 @@ public sealed class UpdatesState : INotifyPropertyChanged
 
         var dispatcher = Application.Current.Dispatcher;
         var results = new List<UpdateInstallResult>();
+        var error = "";
         foreach (var item in selected) item.Result = "";
+        Error = "";
+        NotifyAll();
 
         var name = selected.Count == 1 ? "Instalar 1 actualización de Windows" : $"Instalar {selected.Count} actualizaciones de Windows";
-        await TaskManager.Current.RunOnlineAsync(name, context =>
+        var outcome = await TaskManager.Current.RunOnlineAsync(name, context =>
         {
-            WindowsUpdate.Install(selected.Select(i => (WindowsUpdateInfo)i.Source).ToList(), context, result =>
+            try
             {
-                lock (results) results.Add(result);
-                dispatcher.Invoke(() => Apply(result));
-            });
+                WindowsUpdate.Install(selected.Select(i => (WindowsUpdateInfo)i.Source).ToList(), context, result =>
+                {
+                    lock (results) results.Add(result);
+                    dispatcher.Invoke(() => Apply(result));
+                });
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                error = ex.Message;
+                throw;
+            }
             return Task.CompletedTask;
         });
+        // Lo que impide instalar (Windows pide reiniciar antes, otra instalación que no acaba…) se ve también en pantalla.
+        if (outcome == TaskOutcome.Failed) Error = InstallError(error);
 
         var installed = results.Count(r => r.Succeeded);
         var failed = results.Count(r => !r.Succeeded);
@@ -252,6 +265,11 @@ public sealed class UpdatesState : INotifyPropertyChanged
         item.Result = result.Message;
         NotifyAll();
     }
+
+    /// <summary>El aviso en pantalla cuando la instalación no ha podido seguir (también lo usa la pestaña Drivers).</summary>
+    internal static string InstallError(string error) => error.Length > 0
+        ? $"No se ha podido instalar. {char.ToUpperInvariant(error[0])}{error[1..].TrimEnd('.')}."
+        : "No se ha podido instalar. El detalle está en el registro.";
 
     private void SelectionChanged()
     {

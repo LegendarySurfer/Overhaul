@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -8,8 +7,8 @@ namespace Overhaul.Services.Drivers;
 
 /// <summary>
 /// HP Image Assistant (HPIA), la herramienta de HP para los drivers, la BIOS y el firmware de sus equipos profesionales.
-/// Es portátil: la primera vez se descarga de HP, se comprueba su firma y se guarda en datos\descargas\HPIA, desde donde sirve para
-/// cualquier otro HP. Se maneja con su línea de comandos (guía de usuario de HPIA, capítulo 6):
+/// Es portátil: la primera vez se descarga de HP y se guarda en datos\descargas\HPIA, desde donde sirve para cualquier otro
+/// HP; antes de cada uso se comprueba su firma y se descomprime en una carpeta protegida (ver EnsureAsync). Se maneja con su línea de comandos (guía de usuario de HPIA, capítulo 6):
 /// - Buscar: /Operation:Analyze /Action:List /Silent /ReportFolder:… deja un informe con lo que recomienda.
 /// - Instalar: /Action:Install /SPList:archivo instala solo las SoftPaq de la lista (una por línea, sin «sp»).
 /// </summary>
@@ -36,13 +35,19 @@ internal sealed partial class HpImageAssistant : IOemTool
     public IReadOnlyList<OemUpdate> Choices => [];
 
     private static string Folder => Path.Combine(AppPaths.Tools, "HPIA");
-    private static string Program => Path.Combine(Folder, "HPImageAssistant.exe");
 
     public async Task<IReadOnlyList<OemUpdate>> ScanAsync(TaskContext context)
     {
-        var program = await EnsureAsync(context);
-        context.Report("HP Image Assistant está analizando el equipo… Puede tardar unos minutos.");
-        return await AnalyzeAsync(program, context, cancellable: true);
+        var (program, work) = await EnsureAsync(context);
+        try
+        {
+            context.Report("HP Image Assistant está analizando el equipo… Puede tardar unos minutos.");
+            return await AnalyzeAsync(program, context, cancellable: true);
+        }
+        finally
+        {
+            OemDrivers.TryDeleteFolder(work);
+        }
     }
 
     private static async Task<List<OemUpdate>> AnalyzeAsync(string program, TaskContext context, bool cancellable)
@@ -76,7 +81,7 @@ internal sealed partial class HpImageAssistant : IOemTool
 
     public async Task<OemInstall> InstallAsync(IReadOnlyList<OemUpdate> updates, TaskContext context)
     {
-        var program = await EnsureAsync(context);
+        var (program, programWork) = await EnsureAsync(context);
         var work = OemDrivers.WorkFolder("hp-instalar");
         try
         {
@@ -106,6 +111,7 @@ internal sealed partial class HpImageAssistant : IOemTool
         finally
         {
             OemDrivers.TryDeleteFolder(work);
+            OemDrivers.TryDeleteFolder(programWork);
         }
     }
 
@@ -136,13 +142,16 @@ internal sealed partial class HpImageAssistant : IOemTool
             : new OemResult(u, UpdateItemState.Installed, "Instalada")).ToList(), []);
     }
 
-    // ---- Descargar HP Image Assistant ----
+    // ---- Descargar y preparar HP Image Assistant ----
 
     /// <summary>
-    /// El HPImageAssistant.exe de datos\descargas\HPIA. Si no está, o HP tiene una versión más nueva, se descarga. Si la web de HP no
-    /// responde, vale la que haya.
+    /// Prepara HP Image Assistant para usarlo una vez: lo descomprime en una carpeta de trabajo protegida y devuelve su
+    /// programa y esa carpeta (hay que borrarla al acabar). En datos\descargas\HPIA se guarda la SoftPaq tal como la
+    /// publica HP, firmada: como Overhaul va en un USB, lo que hay ahí lo puede cambiar cualquiera, así que su firma se
+    /// comprueba cada vez y el programa (con sus DLL) solo se ejecuta desde la copia descomprimida en la carpeta protegida.
+    /// Si no está, no es de HP o HP tiene una versión más nueva, se descarga. Si la web de HP no responde, vale la que haya.
     /// </summary>
-    private static async Task<string> EnsureAsync(TaskContext context)
+    private static async Task<(string Program, string Work)> EnsureAsync(TaskContext context)
     {
         var token = context.Token;
         (string Version, Uri Url)? latest = null;
@@ -156,30 +165,78 @@ internal sealed partial class HpImageAssistant : IOemTool
             Log.Debug($"No se ha podido leer la última versión de HP Image Assistant: {ex.Message}");
         }
 
-        var current = File.Exists(Program) ? InstalledVersion() : null;
-        if (File.Exists(Program) && (latest is null || current is null || Version.Parse(latest.Value.Version) <= current))
+        var saved = Saved();
+        if (saved is { } found && !Authenticode.IsSignedBy(found.File, Signer, out var problem))
         {
-            return Program;
+            Log.Warning($"{found.File} no tiene una firma válida de HP ({problem}): se descarta y se descarga otra vez.");
+            OemDrivers.TryDeleteFolder(Folder);
+            saved = null;
         }
-        if (latest is not { } download)
+        if (saved is null || (latest is { } newer && Version.Parse(newer.Version) > saved.Value.Version))
         {
-            throw new InvalidOperationException("no se ha podido averiguar en la web de HP cuál es la última versión de HP Image Assistant");
+            if (latest is not { } download)
+            {
+                throw new InvalidOperationException("no se ha podido averiguar en la web de HP cuál es la última versión de HP Image Assistant");
+            }
+            saved = (await DownloadAsync(download.Version, download.Url, context), Version.Parse(download.Version));
         }
-
-        await DownloadAsync(download.Version, download.Url, context);
-        return Program;
+        return await ExtractAsync(saved.Value.File, context);
     }
 
-    private static Version? InstalledVersion()
+    /// <summary>La SoftPaq de HPIA guardada en datos\descargas\HPIA (hp-hpia-versión.exe) con la versión más alta, si hay.</summary>
+    private static (string File, Version Version)? Saved()
     {
         try
         {
-            var text = FileVersionInfo.GetVersionInfo(Program).FileVersion ?? "";
-            return Version.TryParse(VersionNumber().Match(text).Value, out var version) ? version : null;
+            if (!Directory.Exists(Folder)) return null;
+            return Directory.EnumerateFiles(Folder, "hp-hpia-*.exe")
+                .Select(file => (File: file, Match: HpiaLink().Match(Path.GetFileName(file))))
+                .Where(f => f.Match.Success && Version.TryParse(f.Match.Groups["version"].Value, out _))
+                .Select(f => (f.File, Version: Version.Parse(f.Match.Groups["version"].Value)))
+                .OrderByDescending(f => f.Version)
+                .Cast<(string, Version)?>()
+                .FirstOrDefault();
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            Log.Debug($"No se ha podido mirar la carpeta de HP Image Assistant: {ex.Message}");
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Copia la SoftPaq a una carpeta de trabajo protegida, comprueba allí su firma (para que no se pueda cambiar entre la
+    /// comprobación y la ejecución), la descomprime en silencio (/s /e /f carpeta) y comprueba también la del programa.
+    /// </summary>
+    private static async Task<(string Program, string Work)> ExtractAsync(string softPaq, TaskContext context)
+    {
+        var work = OemDrivers.WorkFolder("hp-programa");
+        try
+        {
+            var setup = Path.Combine(work, Path.GetFileName(softPaq));
+            File.Copy(softPaq, setup);
+            if (!Authenticode.IsSignedBy(setup, Signer, out var problem))
+            {
+                throw new InvalidOperationException($"HP Image Assistant no tiene una firma válida de HP ({problem}): borra la carpeta datos\\descargas\\HPIA para que se descargue otra vez");
+            }
+
+            context.Report("Preparando HP Image Assistant…");
+            var extracted = Path.Combine(work, "HPIA");
+            var code = await OemDrivers.RunAsync(setup, ["/s", "/e", "/f", extracted], context, TimeSpan.FromMinutes(10), cancellable: false);
+            var program = Directory.Exists(extracted)
+                ? Directory.EnumerateFiles(extracted, "HPImageAssistant.exe", SearchOption.AllDirectories).FirstOrDefault()
+                : null;
+            if (program is null) throw new InvalidOperationException($"no se ha podido descomprimir HP Image Assistant (código {code})");
+            if (!Authenticode.IsSignedBy(program, Signer, out problem))
+            {
+                throw new InvalidOperationException($"HP Image Assistant no tiene una firma válida de HP ({problem}) y no se ha usado");
+            }
+            return (program, work);
+        }
+        catch
+        {
+            OemDrivers.TryDeleteFolder(work);
+            throw;
         }
     }
 
@@ -198,16 +255,16 @@ internal sealed partial class HpImageAssistant : IOemTool
     }
 
     /// <summary>
-    /// Descarga la SoftPaq de HPIA, comprueba su firma, la descomprime en silencio (/s /e /f carpeta) y sustituye la de
-    /// datos\descargas\HPIA solo cuando la nueva está entera.
+    /// Descarga la SoftPaq de HPIA, comprueba su firma y la guarda en datos\descargas\HPIA en lugar de la que hubiera
+    /// (también se borra la copia descomprimida de las versiones anteriores). Devuelve dónde ha quedado.
     /// </summary>
-    private static async Task DownloadAsync(string version, Uri url, TaskContext context)
+    private static async Task<string> DownloadAsync(string version, Uri url, TaskContext context)
     {
         var token = context.Token;
         var work = OemDrivers.WorkFolder("hp-descarga");
         try
         {
-            var setup = Path.Combine(work, Path.GetFileName(url.AbsolutePath));
+            var setup = Path.Combine(work, $"hp-hpia-{version}.exe");
             Log.Info($"Descargando HP Image Assistant {version} de {url.Host}…");
             await Web.DownloadAsync(url.AbsoluteUri, setup, (done, total) =>
                 context.Report($"Descargando HP Image Assistant {version} ({Megabytes(done)}{(total is { } t ? $" de {Megabytes(t)}" : "")})",
@@ -218,21 +275,12 @@ internal sealed partial class HpImageAssistant : IOemTool
                 throw new InvalidOperationException($"la descarga de HP Image Assistant no tiene una firma válida de HP ({problem}) y se ha descartado");
             }
 
-            context.Report("Descomprimiendo HP Image Assistant…");
-            var extracted = Path.Combine(work, "HPIA");
-            var code = await OemDrivers.RunAsync(setup, ["/s", "/e", "/f", extracted], context, TimeSpan.FromMinutes(10), cancellable: false);
-            var program = Directory.Exists(extracted)
-                ? Directory.EnumerateFiles(extracted, "HPImageAssistant.exe", SearchOption.AllDirectories).FirstOrDefault()
-                : null;
-            if (program is null) throw new InvalidOperationException($"no se ha podido descomprimir HP Image Assistant (código {code})");
-            if (!Authenticode.IsSignedBy(program, Signer, out problem))
-            {
-                throw new InvalidOperationException($"HP Image Assistant no tiene una firma válida de HP ({problem}) y se ha descartado");
-            }
-
             OemDrivers.TryDeleteFolder(Folder);
-            CopyFolder(Path.GetDirectoryName(program)!, Folder);
+            Directory.CreateDirectory(Folder);
+            var saved = Path.Combine(Folder, Path.GetFileName(setup));
+            File.Copy(setup, saved, overwrite: true);
             Log.Success($"HP Image Assistant {version} guardado en {Folder}.");
+            return saved;
         }
         finally
         {
@@ -298,7 +346,4 @@ internal sealed partial class HpImageAssistant : IOemTool
     // https://hpia.hpcloud.hp.com/downloads/hpia/hp-hpia-5.3.7.exe (o un enlace relativo a la página)
     [GeneratedRegex(@"(?<url>[^""'\s<>=]*hp-hpia-(?<version>\d+(?:\.\d+)+)\.exe)", RegexOptions.IgnoreCase)]
     private static partial Regex HpiaLink();
-
-    [GeneratedRegex(@"\d+(?:\.\d+){1,3}")]
-    private static partial Regex VersionNumber();
 }
