@@ -42,7 +42,7 @@ public sealed record CatalogApp(
     public string InstallNote { get; init; } = "";
 }
 
-public sealed record CatalogCategory(string Id, string Name, IReadOnlyList<CatalogApp> Apps);
+public sealed record CatalogCategory(string Name, IReadOnlyList<CatalogApp> Apps);
 
 /// <summary>
 /// Catálogo de la sección Apps: una selección de las apps más útiles de Ninite, todas las de ArtCraft, unas pocas que
@@ -164,7 +164,7 @@ public static partial class AppCatalog
     [
         ("hydralauncher/hydra", "Hydra Launcher", "juegos",
             "Lanzador de videojuegos de código abierto: reúne tus juegos en una biblioteca, con logros y tiempo de juego.",
-            @"^Hydra(?: \d[\d.]*)?$", "https://raw.githubusercontent.com/hydralauncher/hydra/main/build/icon.png"),
+            @"^Hydra(?: \d[\d.]*)?$", "https://raw.githubusercontent.com/hydralauncher/hydra/main/resources/icon.png"),
     ];
 
     // ---- Drivers y hardware ----
@@ -215,10 +215,10 @@ public static partial class AppCatalog
             @"^Lenovo System Update\b", LenovoIcon, h => h.Brand == "Lenovo" && LenovoThink().IsMatch(h.Model)),
         new(AppSource.Store, "9WZDNCRFJ4MV", "Lenovo Vantage",
             "Drivers, BIOS y ajustes de los Lenovo domésticos (IdeaPad, Yoga, Legion, LOQ, ThinkBook…).",
-            @"^paquete:E046963F\.LenovoCompanion_", LenovoIcon, h => h.Brand == "Lenovo" && !LenovoThink().IsMatch(h.Model)),
+            "^" + InstalledPrograms.PackagePrefix + @"E046963F\.LenovoCompanion_", LenovoIcon, h => h.Brand == "Lenovo" && !LenovoThink().IsMatch(h.Model)),
         new(AppSource.Store, "9N7R5S6B0ZZH", "MyASUS",
             "Drivers, BIOS y diagnóstico de los equipos ASUS.",
-            @"^paquete:B9ECED6F\.ASUSPCAssistant_", "https://www.google.com/s2/favicons?domain=www.asus.com&sz=128",
+            "^" + InstalledPrograms.PackagePrefix + @"B9ECED6F\.ASUSPCAssistant_", "https://www.google.com/s2/favicons?domain=www.asus.com&sz=128",
             h => h.Brand == "ASUS"),
 
         new(AppSource.Winget, "TechPowerUp.GPU-Z", "GPU-Z",
@@ -247,8 +247,7 @@ public static partial class AppCatalog
     {
         var gpus = Wmi.Query("SELECT PNPDeviceID FROM Win32_VideoController").Select(r => r.Text("PNPDeviceID")).ToList();
         var cpus = Wmi.Query("SELECT Manufacturer FROM Win32_Processor").Select(r => r.Text("Manufacturer")).ToList();
-        var system = Wmi.First("SELECT Manufacturer, Model FROM Win32_ComputerSystem");
-        var product = Wmi.First("SELECT Version FROM Win32_ComputerSystemProduct");
+        var (manufacturer, model) = MachineInfo.ComputerModel();
         var known = gpus.Count + cpus.Count > 0;
 
         bool Gpu(string vendorId) => gpus.Any(id => id.Contains($"VEN_{vendorId}", StringComparison.OrdinalIgnoreCase));
@@ -258,8 +257,8 @@ public static partial class AppCatalog
             Nvidia: !known || Gpu("10DE"),
             Amd: !known || Gpu("1002") || Cpu("AMD"),
             Intel: !known || Gpu("8086") || Cpu("Intel"),
-            Brand: DriverScanner.Brand(system.Text("Manufacturer")),
-            Model: $"{MachineInfo.Clean(system.Text("Model"))} {MachineInfo.Clean(product.Text("Version"))}".Trim());
+            Brand: DriverScanner.Brand(manufacturer),
+            Model: model);
         Log.Debug($"Apps de drivers para: {hardware}.");
         return hardware;
     }
@@ -344,7 +343,7 @@ public static partial class AppCatalog
         }
 
         return Categories
-            .Select(c => new CatalogCategory(c.Id, c.Name, apps.Where(a => a.Category == c.Id).ToList()))
+            .Select(c => new CatalogCategory(c.Name, apps.Where(a => a.Category == c.Id).ToList()))
             .Where(c => c.Apps.Count > 0)
             .ToList();
     }

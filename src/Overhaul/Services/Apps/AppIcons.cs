@@ -22,12 +22,12 @@ public static partial class AppIcons
     public static async Task<ImageSource?> GetAsync(CatalogApp app, CancellationToken token)
     {
         if (app.IconUrl.Length == 0) return null;
-        var extension = Path.GetExtension(new Uri(app.IconUrl).AbsolutePath);
-        var name = $"{app.Source.ToString().ToLowerInvariant()}-{UnsafeChars().Replace(app.Key, "_")}";
-        var file = Path.Combine(Folder, name + extension);
-        var png = extension.Equals(".webp", StringComparison.OrdinalIgnoreCase) ? Path.Combine(Folder, name + ".png") : null;
         try
         {
+            var extension = Path.GetExtension(new Uri(app.IconUrl).AbsolutePath);
+            var name = $"{app.Source.ToString().ToLowerInvariant()}-{UnsafeChars().Replace(app.Key, "_")}";
+            var file = Path.Combine(Folder, name + extension);
+            var png = extension.Equals(".webp", StringComparison.OrdinalIgnoreCase) ? Path.Combine(Folder, name + ".png") : null;
             if (png is not null && File.Exists(png) && Decode(png, DisplayWidth) is { } converted) return converted;
             if (!File.Exists(file))
             {
@@ -35,8 +35,17 @@ public static partial class AppIcons
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(20));
                 var partial = file + ".part";
-                await Web.DownloadAsync(app.IconUrl, partial, null, timeout.Token).ConfigureAwait(false);
-                File.Move(partial, file, overwrite: true);
+                try
+                {
+                    await Web.DownloadAsync(app.IconUrl, partial, null, timeout.Token).ConfigureAwait(false);
+                    File.Move(partial, file, overwrite: true);
+                }
+                catch (Exception)
+                {
+                    // Sin el logo a medias en la carpeta: se volverá a descargar la próxima vez.
+                    try { File.Delete(partial); } catch (IOException) { }
+                    throw;
+                }
             }
             var image = Decode(file, png is null ? DisplayWidth : PngWidth);
             if (image is not null && png is not null) SavePng(image, png);

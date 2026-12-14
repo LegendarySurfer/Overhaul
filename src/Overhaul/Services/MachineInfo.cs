@@ -267,6 +267,17 @@ public sealed partial record MachineInfo(
 
     internal static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
 
+    /// <summary>
+    /// La marca, tal cual la da Windows, y el modelo del equipo. En los Lenovo el modelo es un código (20XW…) y el nombre
+    /// comercial (ThinkPad X1…) va en la versión, así que el modelo lleva las dos cosas.
+    /// </summary>
+    internal static (string Manufacturer, string Model) ComputerModel()
+    {
+        var system = Wmi.First("SELECT Manufacturer, Model FROM Win32_ComputerSystem");
+        var product = Wmi.First("SELECT Version FROM Win32_ComputerSystemProduct");
+        return (system.Text("Manufacturer"), $"{Clean(system.Text("Model"))} {Clean(product.Text("Version"))}".Trim());
+    }
+
     /// <summary>Tamaño en GB/TB decimales, como lo anuncian los fabricantes de discos.</summary>
     internal static string FormatDecimalSize(ulong bytes)
     {

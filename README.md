@@ -128,7 +128,10 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 - [x] Una selección de las apps más útiles de Ninite y todas las de ArtCraft, por categorías y con su logo
 - [x] Estado de cada app de ArtCraft (alfa, en desarrollo…), que desaparece cuando la app está terminada
 - [x] Las apps ya instaladas aparecen marcadas y no se pueden reinstalar
-- [x] Tu selección se recuerda para el próximo formateo
+- [x] Tu selección se recuerda para el próximo formateo, también la de las apps que en este equipo no salen (la de otra
+  gráfica, por ejemplo), para cuando uses el USB en otro
+- [x] Buscador por nombre, para qué sirve o categoría, sin importar las tildes
+- [x] Cómo ha ido cada instalación, en la tarjeta de cada app, y el botón Instalar siempre a mano al bajar por la lista
 - [x] **Hydra Launcher**, el lanzador de videojuegos, con su instalador oficial de GitHub
 - [x] **Drivers y hardware**: solo salen las que sirven para tu equipo. La de la gráfica y el procesador (NVIDIA App,
   AMD Software o Intel Driver & Support Assistant), la de la marca del equipo (Dell, HP, Lenovo o ASUS) y utilidades
@@ -201,6 +204,14 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 - [x] Placas conectadas por USB (ESP32, Arduino…) y su monitor serie
 - [ ] Grabar en un ESP32 un firmware ya hecho (WLED, Tasmota, ESPHome…) con esptool, la herramienta oficial de Espressif, portable en `datos\descargas`
 - [ ] Grabar el tráfico de la red con pktmon (viene con Windows, sin instalar nada) en un archivo `.pcapng` para abrirlo en Wireshark, con un resumen de con qué servidores habla cada aparato. Límite: el PC solo ve su propio tráfico, salvo el de los aparatos conectados a la zona Wi-Fi que crea el propio PC
+
+**Detalles pendientes** (vistos al revisar el código; ninguno rompe nada):
+
+- [ ] Volver a mirar las redes solo cuando cambie la conexión, no también cuando cambian las rayas de cobertura del Wi-Fi
+- [ ] Desactivar «Hacer ping» en el menú ⋯ mientras ya se está haciendo ping a ese aparato (ahora el segundo clic no hace nada)
+- [ ] Al bloquear un aparato con MAC privada (un móvil), avisar de que si cambia de MAC el bloqueo deja de valer
+- [ ] Al enseñar el último escaneo guardado, dejar claro que los aparatos y tiempos son de ese día y ofrecer «Encender» sin
+  tener que volver a escanear
 
 > 💡 Para saber qué servicios tiene cada aparato, Overhaul prueba unos 25 puertos conocidos, como hace Advanced IP Scanner.
 > En la red de una empresa, algunos cortafuegos y antivirus lo pueden tomar por un escaneo de puertos: pregunta antes si no es tu red.
@@ -326,7 +337,9 @@ De sus fuentes oficiales: las de [Ninite](https://ninite.com/) (Chrome, VLC, 7-Z
 página de [GitHub](https://github.com/hydralauncher/hydra). Las de drivers y hardware salen de winget y de la Microsoft
 Store (las dos de Microsoft) y, la NVIDIA App y AMD Software, de la web de NVIDIA y de AMD. Las de ArtCraft y Hydra
 Launcher se comprueban con su huella digital antes de instalarse; las de winget, también (lo hace winget), y las de
-NVIDIA y AMD, con su firma digital: si no está firmada por NVIDIA o por AMD, no se instala. Ten en cuenta que la versión
+NVIDIA y AMD, con su firma digital: si no está firmada por NVIDIA o por AMD, no se instala. El instalador de Ninite
+también se comprueba con su firma. Cada instalador se queda bloqueado desde que se comprueba hasta que termina, para que
+nadie lo pueda cambiar entre medias. Ten en cuenta que la versión
 gratuita de Ninite es para uso personal.
 </details>
 
