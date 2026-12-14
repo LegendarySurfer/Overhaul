@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Management;
 
 namespace Overhaul.Services.Health;
 
@@ -16,9 +15,11 @@ internal static class GpuHealth
             .ToList();
         if (adapters.Count == 0) return b.Unknown("No se ha encontrado ninguna gráfica.");
 
-        foreach (var adapter in adapters)
+        var names = adapters.Select(a => MachineInfo.CleanDeviceName(a.Text("Name"))).ToList();
+        for (var i = 0; i < adapters.Count; i++)
         {
-            var name = adapter.Text("Name");
+            var adapter = adapters[i];
+            var name = names[i];
             var isBasicDriver = adapter.Text("PNPDeviceID").Contains("BasicDisplay", StringComparison.OrdinalIgnoreCase);
             if (isBasicDriver)
             {
@@ -30,7 +31,7 @@ internal static class GpuHealth
                 b.Problem(HealthStatus.Bad, $"{name}: Windows indica un error del dispositivo (código {code}).");
             }
 
-            var date = ParseCimDate(adapter.Text("DriverDate"));
+            var date = Wmi.Date(adapter.Text("DriverDate"));
             b.Detail($"{name}: driver {adapter.Text("DriverVersion")}{(date is { } d ? $" del {d:dd/MM/yyyy}" : "")}.");
             if (date is { } driverDate && driverDate < DateTime.Now.AddYears(-2))
             {
@@ -45,20 +46,22 @@ internal static class GpuHealth
         if (hangs >= 5) b.Problem(HealthStatus.Bad, $"El driver de la gráfica se ha colgado {hangs} veces desde el {since:dd/MM}.");
         else if (hangs > 0) b.Problem(HealthStatus.Warning, $"El driver de la gráfica se ha colgado {hangs} {(hangs == 1 ? "vez" : "veces")} desde el {since:dd/MM}.");
 
-        foreach (var (name, celsius) in NvidiaTemperatures())
+        foreach (var (name, celsius) in NvidiaTemperatures(probe.Token))
         {
             b.Metric(new HealthMetric($"grafica:{name}:temperatura", $"{name} · Temperatura en reposo", $"{celsius} °C",
-                celsius, "°C", Trend.LowerIsBetter));
+                celsius, "°C", Trend.LowerIsBetter, SamePercent: HealthMetric.Measured));
             if (celsius >= 80) b.Problem(HealthStatus.Bad, $"{name} está a {celsius} °C sin carga: revisa la ventilación.");
             else if (celsius >= 65) b.Problem(HealthStatus.Warning, $"{name} está algo caliente: {celsius} °C sin carga.");
         }
 
-        var names = string.Join(" y ", adapters.Select(a => a.Text("Name")));
-        return b.Build($"{names}: driver correcto y sin cuelgues.");
+        return b.Build($"{string.Join(" y ", names)}: driver correcto y sin cuelgues.");
     }
 
-    /// <summary>Temperaturas de las gráficas NVIDIA con nvidia-smi, que instala su driver. Vacío si no hay.</summary>
-    private static List<(string Name, int Celsius)> NvidiaTemperatures()
+    /// <summary>
+    /// Temperaturas de las gráficas NVIDIA con nvidia-smi, que instala su driver. Vacío si no hay o si no contesta en
+    /// 5 segundos: cuando el driver va mal, nvidia-smi puede quedarse colgado y no debe bloquear el chequeo.
+    /// </summary>
+    private static List<(string Name, int Celsius)> NvidiaTemperatures(CancellationToken token)
     {
         var result = new List<(string, int)>();
         var tool = Path.Combine(Environment.SystemDirectory, "nvidia-smi.exe");
@@ -72,8 +75,23 @@ internal static class GpuHealth
                 CreateNoWindow = true,
             });
             if (process is null) return result;
-            var output = process.StandardOutput.ReadToEnd();
-            if (!process.WaitForExit(5000)) process.Kill();
+            var reading = process.StandardOutput.ReadToEndAsync(token);
+            using (var limit = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                limit.CancelAfter(TimeSpan.FromSeconds(5));
+                try
+                {
+                    process.WaitForExitAsync(limit.Token).GetAwaiter().GetResult();
+                }
+                catch (OperationCanceledException)
+                {
+                    process.Kill(entireProcessTree: true);
+                    token.ThrowIfCancellationRequested();
+                    Log.Warning("nvidia-smi no ha contestado en 5 segundos: no se mide la temperatura de la gráfica.");
+                    return result;
+                }
+            }
+            var output = reading.GetAwaiter().GetResult();
             foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
                 var parts = line.Split(',', StringSplitOptions.TrimEntries);
@@ -83,22 +101,10 @@ internal static class GpuHealth
                 }
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log.Debug($"No se ha podido consultar nvidia-smi: {ex.Message}");
         }
         return result;
-    }
-
-    private static DateTime? ParseCimDate(string value)
-    {
-        try
-        {
-            return value.Length > 0 ? ManagementDateTimeConverter.ToDateTime(value) : null;
-        }
-        catch (Exception)
-        {
-            return null;
-        }
     }
 }

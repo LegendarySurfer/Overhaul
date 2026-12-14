@@ -122,6 +122,11 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 - [x] Licencia de Windows: si está activado, qué tipo de licencia es, qué clave trae la placa y qué edición instalar al formatear
 - [x] Informe en una página web para guardar, imprimir o enviar, con la ficha y el último chequeo del estado
 - [x] El informe no lleva datos personales (claves, números de serie, MAC, IP ni nombre del equipo), para poder enseñarlo al vender el equipo
+- [x] Historial de chequeos: se puede abrir cualquiera de los 50 últimos y verlo comparado con el anterior a él; las pequeñas
+  variaciones normales de una medida a otra cuentan como «igual», y un archivo del historial dañado se salta sin romper nada
+- [x] Los apagados que no llegaron a terminar (sin corriente mientras el equipo se apagaba o estaba en reposo) se anotan
+  aparte y no cuentan como fallo; solo avisan los apagados inesperados con Windows en marcha
+- [x] La tarjeta de la prueba completa de memoria dice cuándo se hizo la última y cómo salió
 
 ### 📦 Apps · versión 0.3
 

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using Overhaul.Services.Health;
 using Info = Overhaul.Services.MachineInfo;
 
@@ -27,7 +28,9 @@ internal static class SheetReport
     private static string Render(MachineSheet sheet, HealthReport? health, DateTime date)
     {
         // El informe es para enseñarlo (por ejemplo, al vender el equipo): no lleva el nombre del equipo, ni números
-        // de serie, ni claves, ni datos de red. Todo lo que se escribe aquí sale de ReportValue, que ya los excluye.
+        // de serie, ni claves, ni datos de red. Los datos de la ficha salen de ReportValue, que ya los excluye; los
+        // títulos, subtítulos, notas y el chequeo se escriben tal cual (en el chequeo, sin los detalles privados).
+        // Por si algún dato privado acabase en uno de esos textos, Hide lo tapa al final.
         var html = new StringBuilder();
         var summary = Info.JoinParts(
             FieldValue(sheet, "procesador", "Modelo"),
@@ -68,7 +71,7 @@ internal static class SheetReport
                 </div>
               </div>
               <div class="hero-side">
-                <p>{{E(Capitalize(date.ToString("dddd, d 'de' MMMM 'de' yyyy", Info.Spanish)))}}<br>a las {{date:HH:mm}}</p>
+                <p>{{E(Info.Capitalize(date.ToString("dddd, d 'de' MMMM 'de' yyyy", Info.Spanish)))}}<br>a las {{date:HH:mm}}</p>
                 <button class="print" type="button" onclick="window.print()">Imprimir o guardar como PDF</button>
               </div>
             </header>
@@ -85,7 +88,28 @@ internal static class SheetReport
         html.Append($"Generado con Overhaul {E(AppInfo.Version)} el {date:dd/MM/yyyy}.<br>");
         html.Append("Sin datos personales: no incluye claves de Windows, números de serie, direcciones de red ni el nombre del equipo.");
         html.Append("</footer>\n</main>\n</body>\n</html>\n");
-        return html.ToString();
+        return Hide(html.ToString(), sheet);
+    }
+
+    /// <summary>
+    /// Red de seguridad: si un dato privado de la ficha (número de serie, MAC, IP, clave…), el nombre del equipo o el
+    /// del usuario aparece en el informe, se tapa. Solo valores completos (no dentro de otra palabra) de 5 caracteres o más.
+    /// </summary>
+    private static string Hide(string html, MachineSheet sheet)
+    {
+        var values = sheet.PrivateValues()
+            .Append(Environment.MachineName)
+            .Append(Environment.UserName)
+            .Where(v => v.Length >= 5)
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach (var value in values)
+        {
+            var pattern = new Regex($@"(?<![\w-]){Regex.Escape(E(value))}(?![\w-])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            if (!pattern.IsMatch(html)) continue;
+            Log.Warning("El informe llevaba un dato privado de la ficha: se ha tapado.");
+            html = pattern.Replace(html, "•••••");
+        }
+        return html;
     }
 
     /// <summary>El valor de un dato tal y como puede salir en el informe (vacío si no existe o es privado).</summary>
@@ -195,9 +219,6 @@ internal static class SheetReport
     };
 
     private static string E(string text) => WebUtility.HtmlEncode(text);
-
-    private static string Capitalize(string text) =>
-        text.Length == 0 ? text : char.ToUpper(text[0], Info.Spanish) + text[1..];
 
     private const string Css = """
 

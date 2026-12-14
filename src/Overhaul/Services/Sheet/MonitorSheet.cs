@@ -17,7 +17,9 @@ internal static class MonitorSheet
     public static SheetSection? Collect()
     {
         var monitors = Wmi.Query("SELECT InstanceName, ManufacturerName, UserFriendlyName, SerialNumberID, YearOfManufacture " +
-                                 "FROM WmiMonitorID WHERE Active = TRUE", Scope);
+                                 "FROM WmiMonitorID WHERE Active = TRUE", Scope)
+            .OrderBy(m => m.Text("InstanceName"), StringComparer.OrdinalIgnoreCase) // Siempre en el mismo orden.
+            .ToList();
         if (monitors.Count == 0) return null;
 
         var sizes = ByInstance(Wmi.Query("SELECT InstanceName, MaxHorizontalImageSize, MaxVerticalImageSize FROM WmiMonitorBasicDisplayParams", Scope));

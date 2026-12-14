@@ -18,12 +18,8 @@ internal static class DiskHealth
     {
         var builder = new ComponentBuilder("discos", "Discos");
 
-        // Igual que en la ficha del equipo: ni USB, ni tarjetas SD/MMC, ni discos virtuales.
-        var disks = Wmi.Query("SELECT DeviceId, FriendlyName, SerialNumber, MediaType, BusType, Size, HealthStatus FROM MSFT_PhysicalDisk",
-                StorageScope)
-            .Where(d => d.Number("BusType") is not (7 or 12 or 13 or 15))
-            .OrderBy(d => d.Number("DeviceId"))
-            .ToList();
+        // Los mismos discos que en Inicio y en la ficha: ni USB, ni tarjetas SD/MMC, ni discos virtuales.
+        var disks = MachineInfo.InternalDisks("FriendlyName, SerialNumber, MediaType, Size, HealthStatus");
         if (disks.Count == 0) return builder.Unknown("No se han podido leer los discos.");
 
         var counters = Wmi.Query("SELECT * FROM MSFT_StorageReliabilityCounter", StorageScope)
@@ -32,20 +28,42 @@ internal static class DiskHealth
         if (counters.Count == 0) builder.Detail("Windows no ha dado los contadores SMART (hacen falta permisos de administrador).");
         var ata = AtaSmart.ReadAll();
 
+        var withoutSmart = new List<string>();
         for (var i = 0; i < disks.Count; i++)
         {
             probe.Token.ThrowIfCancellationRequested();
             var disk = disks[i];
             var share = 1.0 / disks.Count;
             probe.Report(i * share, $"Comprobando {disk.Text("FriendlyName")}…");
-            CheckDisk(builder, disk, counters.GetValueOrDefault(disk.Text("DeviceId")), ata, probe, i * share, share);
+            if (!CheckDisk(builder, disk, counters.GetValueOrDefault(disk.Text("DeviceId")), ata, probe, i * share, share))
+            {
+                withoutSmart.Add(disk.Text("FriendlyName"));
+            }
         }
         CheckFileSystems(builder);
 
-        return builder.Build(disks.Count == 1 ? "El disco está en buen estado." : $"Los {disks.Count} discos están en buen estado.");
+        return builder.Build(GoodSummary(disks.Count, withoutSmart));
     }
 
-    private static void CheckDisk(ComponentBuilder b, WmiRow disk, WmiRow? counters, Dictionary<int, AtaSmartData> ata,
+    /// <summary>
+    /// El resumen cuando no hay problemas. Si algún disco no da datos SMART (desgaste, sectores, temperatura…), solo se
+    /// sabe lo que marca Windows, y el resumen lo dice para no dar más seguridad de la que hay.
+    /// </summary>
+    private static string GoodSummary(int count, IReadOnlyList<string> withoutSmart)
+    {
+        if (withoutSmart.Count == 0) return count == 1 ? "El disco está en buen estado." : $"Los {count} discos están en buen estado.";
+        if (withoutSmart.Count == count)
+        {
+            return count == 1
+                ? "Windows no marca ningún problema en el disco, pero no da datos SMART para comprobarlo a fondo."
+                : $"Windows no marca ningún problema en los {count} discos, pero no dan datos SMART para comprobarlos a fondo.";
+        }
+        var names = string.Join(" y ", withoutSmart);
+        return $"Los {count} discos están en buen estado ({names}, solo según Windows: no {(withoutSmart.Count == 1 ? "da" : "dan")} datos SMART).";
+    }
+
+    /// <summary>Comprueba un disco. Devuelve si ha dado datos SMART (contadores de Windows, registro NVMe o atributos ATA).</summary>
+    private static bool CheckDisk(ComponentBuilder b, WmiRow disk, WmiRow? counters, Dictionary<int, AtaSmartData> ata,
         HealthProbe probe, double progressStart, double progressShare)
     {
         var number = (int)disk.Number("DeviceId");
@@ -57,7 +75,7 @@ internal static class DiskHealth
             : disk.Number("MediaType") == 4 ? DiskKind.SataSsd
             : disk.Number("MediaType") == 3 ? DiskKind.Hdd
             : DiskKind.Unknown;
-        b.Detail($"{name}: {KindText(kind)} de {FormatSize(size)}.");
+        b.Detail($"{name}: {KindText(kind)} de {MachineInfo.FormatDecimalSize(size)}.");
 
         switch (disk.Number("HealthStatus"))
         {
@@ -73,7 +91,9 @@ internal static class DiskHealth
         double? wear = Positive(counters?.NumberOrNull("Wear"), allowZero: true);
         double? temperature = Positive(counters?.NumberOrNull("Temperature"));
         double? hours = Positive(counters?.NumberOrNull("PowerOnHours"), allowZero: true);
-        if ((counters?.NumberOrNull("ReadErrorsUncorrected") ?? 0) > 0)
+        var readErrors = counters?.NumberOrNull("ReadErrorsUncorrected");
+        var hasSmart = wear is not null || temperature is not null || hours is not null || readErrors is not null;
+        if ((readErrors ?? 0) > 0)
         {
             b.Problem(HealthStatus.Bad, $"{name} tiene errores de lectura que no ha podido corregir.");
         }
@@ -81,6 +101,7 @@ internal static class DiskHealth
         // NVMe: su registro de salud estándar.
         if (kind == DiskKind.Nvme && NativeDisk.ReadNvmeHealth(number) is { } nvme)
         {
+            hasSmart = true;
             wear = nvme.PercentageUsed;
             if (nvme.TemperatureCelsius > 0) temperature = nvme.TemperatureCelsius;
             hours = nvme.PowerOnHours;
@@ -99,12 +120,13 @@ internal static class DiskHealth
             }
             b.Metric(new HealthMetric($"{key}:escritos", $"{name} · Datos escritos", $"{Number(nvme.TerabytesWritten, "0.00")} TB",
                 Math.Round(nvme.TerabytesWritten, 3), "TB"));
-            if (nvme.UnsafeShutdowns > 0) b.Detail($"{name}: {nvme.UnsafeShutdowns:N0} apagados sin cerrar bien en toda su vida.");
+            if (nvme.UnsafeShutdowns > 0) b.Detail($"{name}: {Number(nvme.UnsafeShutdowns, "N0")} apagados sin cerrar bien en toda su vida.");
         }
 
         // SATA y discos duros: atributos SMART clásicos.
         if (ata.TryGetValue(number, out var smart))
         {
+            hasSmart = true;
             if (smart.PredictFailure)
             {
                 b.Problem(HealthStatus.Bad, $"El SMART de {name} predice una avería: haz copia de seguridad cuanto antes.");
@@ -137,7 +159,8 @@ internal static class DiskHealth
 
         if (temperature is { } t and > 0)
         {
-            b.Metric(new HealthMetric($"{key}:temperatura", $"{name} · Temperatura en reposo", $"{t:0} °C", t, "°C", Trend.LowerIsBetter));
+            b.Metric(new HealthMetric($"{key}:temperatura", $"{name} · Temperatura en reposo", $"{t:0} °C", t, "°C", Trend.LowerIsBetter,
+                SamePercent: HealthMetric.Measured));
             var (warning, bad) = kind == DiskKind.Hdd ? (50, 60) : (60, 70);
             if (t >= bad) b.Problem(HealthStatus.Bad, $"{name} está a {t:0} °C sin carga: revisa la ventilación.");
             else if (t >= warning) b.Problem(HealthStatus.Warning, $"{name} está algo caliente: {t:0} °C sin carga.");
@@ -153,7 +176,7 @@ internal static class DiskHealth
         if (NativeDisk.MeasureSequentialRead(number, size, probe.Token) is { } speed)
         {
             b.Metric(new HealthMetric($"{key}:lectura", $"{name} · Lectura secuencial", $"{Number(speed, "N0")} MB/s",
-                Math.Round(speed), "MB/s", Trend.HigherIsBetter, AlertDropPercent: 25));
+                Math.Round(speed), "MB/s", Trend.HigherIsBetter, AlertDropPercent: 25, SamePercent: HealthMetric.Measured));
             var (warning, bad) = kind switch
             {
                 DiskKind.Nvme => (1000, 500),
@@ -168,6 +191,7 @@ internal static class DiskHealth
         {
             b.Detail($"{name}: no se ha podido medir la velocidad de lectura (hacen falta permisos de administrador).");
         }
+        return hasSmart;
     }
 
     /// <summary>
@@ -223,7 +247,7 @@ internal static class DiskHealth
         }
         else
         {
-            b.Detail($"Errores del sistema de archivos, última revisión ({last.Date.ToString("d 'de' MMMM", Spanish)}): {last.Summary}");
+            b.Detail($"Errores del sistema de archivos, última revisión ({last.Date.ToString("d 'de' MMMM", MachineInfo.Spanish)}): {last.Summary}");
         }
     }
 
@@ -237,12 +261,6 @@ internal static class DiskHealth
         DiskKind.Hdd => "disco duro",
         _ => "disco",
     };
-
-    private static string FormatSize(ulong bytes)
-    {
-        var gb = bytes / 1e9;
-        return gb >= 1000 ? Number(gb / 1000, "0.#") + " TB" : Number(gb, "0") + " GB";
-    }
 }
 
 /// <summary>Atributos SMART de un disco SATA o disco duro, leídos con el driver estándar de Windows.</summary>

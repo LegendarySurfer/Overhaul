@@ -31,11 +31,17 @@ public static class HealthCheck
     // Orden en el que se muestran los resultados.
     private static readonly string[] DisplayOrder = ["discos", "ram", "cpu", "grafica", "estabilidad", "dispositivos", "red", "bateria"];
 
+    /// <summary>Las piezas que revisa el chequeo (id y título), en el orden en que se muestran. Las usa Inicio.</summary>
+    public static IReadOnlyList<(string Id, string Title)> Parts { get; } =
+        DisplayOrder.Select(id => (id, Steps.First(s => s.Id == id).Title)).ToList();
+
     public static HealthReport Run(TaskContext context, string machineId, HealthReport? previous)
     {
         var total = Steps.Sum(s => s.Weight);
         var done = 0.0;
         var results = new List<ComponentHealth>();
+        var before = previous?.MetricsByKey();
+        var now = DateTime.Now;
 
         foreach (var step in Steps)
         {
@@ -58,7 +64,7 @@ public static class HealthCheck
                 result = new ComponentHealth(step.Id, step.Title, HealthStatus.Unknown, "No se ha podido comprobar.", [ex.Message], []);
             }
 
-            result = CompareWithPrevious(result, previous);
+            if (previous is not null && before is not null) result = CompareWithPrevious(result, previous, before, now);
             results.Add(result);
             LogResult(result);
             done += step.Weight;
@@ -66,27 +72,23 @@ public static class HealthCheck
 
         var windows = MachineInfo.GetAsync().GetAwaiter().GetResult().Windows;
         var ordered = results.OrderBy(r => Array.IndexOf(DisplayOrder, r.Id)).ToList();
-        return new HealthReport(DateTime.Now, machineId, AppInfo.Version, $"{windows.Title} ({windows.Detail})", ordered);
+        return new HealthReport(now, machineId, AppInfo.Version, $"{windows.Title} ({windows.Detail})", ordered);
     }
 
     /// <summary>Si un dato vigilado (puntuación, velocidad…) ha empeorado más de lo normal desde el último chequeo, avisa.</summary>
-    private static ComponentHealth CompareWithPrevious(ComponentHealth result, HealthReport? previous)
+    private static ComponentHealth CompareWithPrevious(ComponentHealth result, HealthReport previous,
+        Dictionary<string, HealthMetric> before, DateTime now)
     {
-        if (previous is null) return result;
-        var before = previous.Components.SelectMany(c => c.Metrics)
-            .GroupBy(m => m.Key)
-            .ToDictionary(g => g.Key, g => g.First());
-
         var alerts = new List<string>();
         foreach (var metric in result.Metrics)
         {
-            if (metric.AlertDropPercent is not { } limit || metric.Value is not { } now) continue;
+            if (metric.AlertDropPercent is not { } limit || metric.Value is not { } value) continue;
             if (!before.TryGetValue(metric.Key, out var old) || old.Value is not { } then || then <= 0) continue;
 
-            var worsePercent = metric.Trend == Trend.LowerIsBetter ? (now - then) / then * 100 : (then - now) / then * 100;
+            var worsePercent = metric.Trend == Trend.LowerIsBetter ? (value - then) / then * 100 : (then - value) / then * 100;
             if (worsePercent > limit)
             {
-                alerts.Add($"{metric.Name}: {metric.Text}, un {worsePercent:0} % peor que el {previous.Date:dd/MM} ({old.Text}).");
+                alerts.Add($"{metric.Name}: {metric.Text}, un {worsePercent:0} % peor que {previous.WhenSeenFrom(now)} ({old.Text}).");
             }
         }
         if (alerts.Count == 0) return result;

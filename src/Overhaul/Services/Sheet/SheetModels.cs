@@ -64,16 +64,27 @@ public sealed record SheetSection(
 /// <summary>Un bloque en pantalla y si lleva raya separadora encima.</summary>
 public sealed record SheetGroupView(SheetGroup Group, bool HasDivider);
 
-/// <summary>La ficha completa del equipo: la licencia de Windows y una tarjeta por componente.</summary>
+/// <summary>
+/// La ficha completa del equipo: la licencia de Windows y una tarjeta por componente. MachineId solo sirve para
+/// saber en qué carpeta se guarda el informe; no se escribe en él.
+/// </summary>
 public sealed record MachineSheet(
-    DateTime Date,
     string MachineId,
-    string ComputerName,
     string ManufacturerModel,
-    string SerialNumber,
-    bool IsLaptop,
     SheetSection License,
-    IReadOnlyList<SheetSection> Sections);
+    IReadOnlyList<SheetSection> Sections)
+{
+    /// <summary>
+    /// Los datos privados y secretos de la ficha (números de serie, MAC, IP, claves, nombre del equipo): el informe
+    /// comprueba con ellos que no se le escapa ninguno, ni siquiera dentro de un título o una nota.
+    /// </summary>
+    public IEnumerable<string> PrivateValues() =>
+        Sections.Prepend(License)
+            .SelectMany(s => s.Groups)
+            .SelectMany(g => g.Fields)
+            .Where(f => f.IsHiddenInReport)
+            .SelectMany(f => f.Value.Split([',', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+}
 
 /// <summary>Lista de datos que omite los vacíos, para no llenar la ficha de «No disponible».</summary>
 internal sealed class FieldList : List<SheetField>

@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using System.Globalization;
+using System.Windows;
 using System.Windows.Threading;
 using Overhaul.Services;
 using Overhaul.Services.Health;
@@ -14,6 +15,10 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Overhaul está en español: las fechas y los números se escriben a la española aunque Windows esté en otro idioma
+        // (y las consultas que dependen del formato, como las del registro de eventos, no cambian de un equipo a otro).
+        CultureInfo.DefaultThreadCurrentCulture = MachineInfo.Spanish;
+        CultureInfo.CurrentCulture = MachineInfo.Spanish;
         // Las codificaciones antiguas (Windows-1252 de los MOBI viejos, las que declaran los FB2, TXT y HTML…) no vienen
         // de serie en .NET: se añaden una vez para toda la aplicación.
         System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);

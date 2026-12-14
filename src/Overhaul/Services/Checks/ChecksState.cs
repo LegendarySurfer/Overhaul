@@ -103,13 +103,6 @@ public sealed class ChecksState : INotifyPropertyChanged
     private static readonly TimeSpan StaleAfter = TimeSpan.FromDays(30);
     private const string StaleNote = "Hace más de un mes: conviene volver a comprobarlo.";
 
-    /// <summary>Las piezas que revisa el chequeo del estado del equipo, con el mismo id que usa HealthCheck.</summary>
-    private static readonly (string Id, string Title)[] HealthParts =
-    [
-        ("discos", "Discos"), ("ram", "Memoria"), ("cpu", "Procesador"), ("grafica", "Gráfica"),
-        ("estabilidad", "Estabilidad"), ("dispositivos", "Dispositivos"), ("red", "Red"), ("bateria", "Batería"),
-    ];
-
     private IReadOnlyDictionary<string, CheckResult> _stored = new Dictionary<string, CheckResult>();
     private (CheckStatus Status, string Summary)? _license;
     private (CheckStatus Status, string Summary)? _antivirus;
@@ -333,7 +326,7 @@ public sealed class ChecksState : INotifyPropertyChanged
         }
 
         // Sin chequeo todavía: las piezas que revisa, para que se vea lo que falta (la batería, solo en portátiles).
-        return (HealthParts
+        return (HealthCheck.Parts
                 .Where(p => p.Id != "bateria" || _isLaptop == true)
                 .Select(p => new CheckData("salud:" + p.Id, p.Title, CheckStatus.NotChecked, "", null, target))
                 .ToList(),
