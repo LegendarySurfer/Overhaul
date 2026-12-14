@@ -1,8 +1,13 @@
-using static Overhaul.Services.Health.ComponentBuilder;
+using Info = Overhaul.Services.MachineInfo;
 
 namespace Overhaul.Services.Health;
 
-/// <summary>Estabilidad: pantallazos azules, apagados inesperados y errores de hardware registrados por Windows.</summary>
+/// <summary>
+/// Estabilidad: pantallazos azules, apagados inesperados y errores de hardware registrados por Windows.
+/// De los apagados inesperados (Kernel-Power 41) solo preocupan los que pasan con el equipo en marcha
+/// (SleepInProgress = 0). Los demás ocurren mientras se apagaba o estaba en reposo, por ejemplo al quitar la
+/// corriente antes de que termine de apagarse: se anotan, pero no son un fallo del equipo.
+/// </summary>
 internal static class StabilityHealth
 {
     public static ComponentHealth Check(HealthProbe probe)
@@ -13,12 +18,15 @@ internal static class StabilityHealth
 
         var blueScreens = EventLogs.Count("Microsoft-Windows-WER-SystemErrorReporting", since, ids: [1001]);
         // El evento 41 también aparece tras un pantallazo azul: se descuentan.
-        var unexpected = Math.Max(0, EventLogs.Count("Microsoft-Windows-Kernel-Power", since, ids: [41]) - blueScreens);
+        var unexpected = Math.Max(0, EventLogs.Count("Microsoft-Windows-Kernel-Power", since, ids: [41],
+            data: "Data[@Name='SleepInProgress']=0") - blueScreens);
+        var interrupted = EventLogs.Count("Microsoft-Windows-Kernel-Power", since, ids: [41], data: "Data[@Name='SleepInProgress']!=0");
         var hardwareErrors = EventLogs.Count("Microsoft-Windows-WHEA-Logger", since, levels: [1, 2]);
         var correctedErrors = EventLogs.Count("Microsoft-Windows-WHEA-Logger", since, levels: [3]);
 
         b.Metric(new HealthMetric("estabilidad:pantallazos", "Pantallazos azules", $"{blueScreens}", blueScreens, "", Trend.LowerIsBetter));
-        b.Metric(new HealthMetric("estabilidad:apagados", "Apagados inesperados", $"{unexpected}", unexpected, "", Trend.LowerIsBetter));
+        // Clave nueva: hasta la 0.3.1 se contaban también los apagados interrumpidos y no serían comparables.
+        b.Metric(new HealthMetric("estabilidad:apagados-en-marcha", "Apagados inesperados", $"{unexpected}", unexpected, "", Trend.LowerIsBetter));
         b.Metric(new HealthMetric("estabilidad:whea", "Errores de hardware", $"{hardwareErrors + correctedErrors}",
             hardwareErrors + correctedErrors, "", Trend.LowerIsBetter));
 
@@ -42,6 +50,11 @@ internal static class StabilityHealth
         else if (unexpected > 0)
         {
             b.Detail($"{Times(unexpected, "apagado inesperado", "apagados inesperados")} desde el {since:dd/MM}.");
+        }
+        if (interrupted > 0)
+        {
+            b.Detail($"{Times(interrupted, "apagado no terminó", "apagados no terminaron")} desde el {since:dd/MM}: el equipo se quedó " +
+                     "sin corriente mientras se apagaba o estaba en reposo (por ejemplo, al apagar la regleta antes de tiempo). No es un fallo.");
         }
 
         return b.Build("Sin pantallazos azules ni errores de hardware.");
@@ -72,10 +85,11 @@ internal static class DeviceHealth
                   (withoutDriver > 0 ? $" ({withoutDriver} sin driver)." : ".");
             b.Problem(HealthStatus.Warning, text);
         }
+        // El nombre puede ser personal (un Bluetooth se llama como lo bautizó su dueño): se ve aquí, pero no va al informe.
         foreach (var row in problems)
         {
-            var name = row.Text("Name") is { Length: > 0 } n ? n : "Dispositivo desconocido";
-            b.Detail($"{name}: {Describe(row.Number("ConfigManagerErrorCode"))}.");
+            var name = row.Text("Name") is { Length: > 0 } n ? Info.CleanDeviceName(n) : "Dispositivo desconocido";
+            b.PrivateDetail($"{name}: {Describe(row.Number("ConfigManagerErrorCode"))}.");
         }
         if (disabled > 0) b.Detail($"{disabled} {(disabled == 1 ? "dispositivo desactivado" : "dispositivos desactivados")} a mano.");
 
@@ -104,23 +118,21 @@ internal static class DeviceHealth
 /// <summary>Red: velocidad de enlace de las tarjetas de cable y Wi-Fi conectadas.</summary>
 internal static class NetworkHealth
 {
-    private const int Ethernet = 14;  // NdisPhysicalMedium 802.3
-    private const int Wifi = 9;       // NdisPhysicalMedium 802.11
-
     public static ComponentHealth Check(HealthProbe probe)
     {
         var b = new ComponentBuilder("red", "Red");
         var adapters = Wmi.Query("SELECT InterfaceDescription, MediaConnectState, Speed, NdisPhysicalMedium FROM MSFT_NetAdapter " +
                                  "WHERE HardwareInterface = TRUE", @"root\StandardCimv2")
-            .Where(a => a.Number("NdisPhysicalMedium") is Ethernet or Wifi)
+            .Where(a => a.Number("NdisPhysicalMedium") is Info.EthernetMedium or Info.WifiMedium)
             .ToList();
         if (adapters.Count == 0) return b.Unknown("No se ha encontrado ninguna tarjeta de red.");
 
         var summary = new List<string>();
         foreach (var adapter in adapters)
         {
-            var name = adapter.Text("InterfaceDescription");
-            var isWifi = adapter.Number("NdisPhysicalMedium") == Wifi;
+            var rawName = adapter.Text("InterfaceDescription");
+            var name = Info.CleanDeviceName(rawName);
+            var isWifi = adapter.Number("NdisPhysicalMedium") == Info.WifiMedium;
             if (adapter.Number("MediaConnectState") != 1)
             {
                 b.Detail($"{name}: sin conectar.");
@@ -128,8 +140,9 @@ internal static class NetworkHealth
             }
 
             var mbps = adapter.Number("Speed") / 1e6;
-            var speedText = mbps >= 1000 ? $"{Number(mbps / 1000, "0.#")} Gb/s" : $"{Number(mbps, "0")} Mb/s";
-            b.Metric(new HealthMetric($"red:{name}", $"{name} ({(isWifi ? "Wi-Fi" : "cable")})", speedText,
+            var speedText = Info.LinkSpeed(adapter.Number("Speed"));
+            // La clave conserva el nombre tal cual lo da Windows, para seguir comparando con los chequeos guardados.
+            b.Metric(new HealthMetric($"red:{rawName}", $"{name} ({(isWifi ? "Wi-Fi" : "cable")})", speedText,
                 Math.Round(mbps), "Mb/s", Trend.HigherIsBetter));
             summary.Add($"{(isWifi ? "Wi-Fi" : "cable")} a {speedText}");
 
@@ -160,14 +173,11 @@ internal static class BatteryHealth
         var b = new ComponentBuilder("bateria", "Batería");
         if (Wmi.Query("SELECT DeviceID FROM Win32_Battery").Count == 0) return b.NotApplicable("Este equipo no tiene batería.");
 
-        var design = Wmi.Query("SELECT DesignedCapacity FROM BatteryStaticData", @"root\wmi").Sum(r => (double)r.Number("DesignedCapacity"));
-        var full = Wmi.Query("SELECT FullChargedCapacity FROM BatteryFullChargedCapacity", @"root\wmi").Sum(r => (double)r.Number("FullChargedCapacity"));
-        var cycles = Wmi.Query("SELECT CycleCount FROM BatteryCycleCount", @"root\wmi").Sum(r => (double)r.Number("CycleCount"));
+        var (design, full, cycles, health) = ReadCapacity();
         if (design <= 0 || full <= 0) return b.Unknown("La batería no informa de su capacidad.");
 
-        var health = Math.Min(100, full / design * 100);
         b.Metric(new HealthMetric("bateria:salud", "Capacidad respecto a la de fábrica", $"{health:0} %", Math.Round(health, 1), "%", Trend.HigherIsBetter));
-        b.Metric(new HealthMetric("bateria:capacidad", "Capacidad actual", $"{Number(full / 1000, "0.0")} Wh de {Number(design / 1000, "0.0")} Wh",
+        b.Metric(new HealthMetric("bateria:capacidad", "Capacidad actual", $"{ComponentBuilder.Number(full / 1000, "0.0")} Wh de {ComponentBuilder.Number(design / 1000, "0.0")} Wh",
             Math.Round(full / 1000, 2), "Wh", Trend.HigherIsBetter));
         if (cycles > 0) b.Metric(new HealthMetric("bateria:ciclos", "Ciclos de carga", $"{cycles:0}", cycles, "ciclos"));
 
@@ -175,5 +185,19 @@ internal static class BatteryHealth
         else if (health < 80) b.Problem(HealthStatus.Warning, $"La batería conserva el {health:0} % de su capacidad original: ya se nota el desgaste.");
 
         return b.Build($"La batería conserva el {health:0} % de su capacidad original" + (cycles > 0 ? $" ({cycles:0} ciclos)." : "."));
+    }
+
+    /// <summary>
+    /// Capacidad de fábrica y actual (en mWh), ciclos de carga y salud (% de la de fábrica, 0 si no se sabe).
+    /// También la usa la ficha del equipo.
+    /// </summary>
+    internal static (double Design, double Full, double Cycles, double Health) ReadCapacity()
+    {
+        const string scope = @"root\wmi";
+        var design = Wmi.Query("SELECT DesignedCapacity FROM BatteryStaticData", scope).Sum(r => (double)r.Number("DesignedCapacity"));
+        var full = Wmi.Query("SELECT FullChargedCapacity FROM BatteryFullChargedCapacity", scope).Sum(r => (double)r.Number("FullChargedCapacity"));
+        var cycles = Wmi.Query("SELECT CycleCount FROM BatteryCycleCount", scope).Sum(r => (double)r.Number("CycleCount"));
+        var health = design > 0 && full > 0 ? Math.Min(100, full / design * 100) : 0;
+        return (design, full, cycles, health);
     }
 }

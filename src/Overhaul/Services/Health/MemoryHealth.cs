@@ -11,7 +11,7 @@ internal static class MemoryHealth
         var b = new ComponentBuilder("ram", "Memoria");
         var modules = Wmi.Query("SELECT Capacity, Speed, ConfiguredClockSpeed, SMBIOSMemoryType FROM Win32_PhysicalMemory");
         var totalGb = modules.Sum(m => (double)m.Number("Capacity")) / (1UL << 30);
-        var type = modules.Select(m => MemoryType(m.Number("SMBIOSMemoryType"))).FirstOrDefault(t => t.Length > 0) ?? "";
+        var type = modules.Select(m => MachineInfo.MemoryType(m.Number("SMBIOSMemoryType"))).FirstOrDefault(t => t.Length > 0) ?? "";
         var rated = modules.Count > 0 ? modules.Max(m => m.Number("Speed")) : 0;
         var configured = modules.Count > 0 ? modules.Max(m => m.Number("ConfiguredClockSpeed")) : 0;
         var speed = configured > 0 ? configured : rated;
@@ -45,31 +45,38 @@ internal static class MemoryHealth
         }
 
         // Última prueba completa con el Diagnóstico de memoria de Windows.
-        var lastTest = EventLogs.Latest("Microsoft-Windows-MemoryDiagnostics-Results");
+        var lastTest = LastFullTest();
         if (lastTest is null)
         {
             b.Detail("No hay ninguna prueba completa de memoria registrada desde que se instaló Windows. Puedes programarla en Equipo.");
         }
-        else if (lastTest.Level is 1 or 2)
+        else if (lastTest.Value.FoundErrors)
         {
-            b.Problem(HealthStatus.Bad, $"La prueba completa de memoria del {lastTest.Time:dd/MM/yyyy} encontró errores: hay un módulo defectuoso.");
+            b.Problem(HealthStatus.Bad, $"La prueba completa de memoria del {lastTest.Value.Date:dd/MM/yyyy} encontró errores: hay un módulo defectuoso.");
         }
         else
         {
-            b.Detail($"Prueba completa de memoria del {lastTest.Time:dd/MM/yyyy}: sin errores.");
+            b.Detail($"Prueba completa de memoria del {lastTest.Value.Date:dd/MM/yyyy}: sin errores.");
         }
 
         probe.Report(0.2, "Midiendo la velocidad de la memoria…");
         if (MeasureCopySpeed(probe.Token) is { } gbPerSecond)
         {
             b.Metric(new HealthMetric("ram:copia", "Velocidad de copia", $"{Number(gbPerSecond, "0.0")} GB/s",
-                Math.Round(gbPerSecond, 2), "GB/s", Trend.HigherIsBetter, AlertDropPercent: 20));
+                Math.Round(gbPerSecond, 2), "GB/s", Trend.HigherIsBetter, AlertDropPercent: 20, SamePercent: HealthMetric.Measured));
         }
 
         return b.Build(modules.Count > 0 ? $"{description}, sin errores." : "Sin errores de memoria registrados.");
     }
 
-    /// <summary>Copia bloques grandes desde varios hilos durante unos 2 segundos. Devuelve GB/s copiados.</summary>
+    /// <summary>La última prueba completa del Diagnóstico de memoria de Windows, o null si no se ha hecho ninguna.</summary>
+    public static (DateTime Date, bool FoundErrors)? LastFullTest() =>
+        EventLogs.Latest("Microsoft-Windows-MemoryDiagnostics-Results") is { } test ? (test.Time, test.Level is 1 or 2) : null;
+
+    /// <summary>
+    /// Copia bloques grandes desde varios hilos durante unos 2 segundos. Devuelve GB/s copiados, o null si no se ha
+    /// podido medir (por ejemplo, si falta memoria para los bloques de prueba).
+    /// </summary>
     private static double? MeasureCopySpeed(CancellationToken token)
     {
         const int blockSize = 64 << 20;
@@ -78,14 +85,26 @@ internal static class MemoryHealth
         if (threads < 1) return null;
 
         var copied = new long[threads];
-        var elapsed = TimeSpan.Zero;
+        var failed = 0;
         using var ready = new Barrier(threads + 1);
         var workers = Enumerable.Range(0, threads).Select(index => new Thread(() =>
         {
-            var source = new byte[blockSize];
-            var target = new byte[blockSize];
-            Random.Shared.NextBytes(source.AsSpan(0, 4096));
-            source.AsSpan().CopyTo(target); // Que la memoria esté realmente reservada antes de medir.
+            byte[] source, target;
+            try
+            {
+                source = new byte[blockSize];
+                target = new byte[blockSize];
+                Random.Shared.NextBytes(source.AsSpan(0, 4096));
+                source.AsSpan().CopyTo(target); // Que la memoria esté realmente reservada antes de medir.
+            }
+            catch (OutOfMemoryException)
+            {
+                // Sin memoria para los bloques: este hilo se retira y la medida no vale. Una excepción sin capturar
+                // en un hilo cerraría Overhaul, y sin retirarse de la barrera los demás esperarían para siempre.
+                Interlocked.Exchange(ref failed, 1);
+                ready.RemoveParticipant();
+                return;
+            }
             ready.SignalAndWait();
             var clock = Stopwatch.StartNew();
             while (clock.ElapsedMilliseconds < 2000 && !token.IsCancellationRequested)
@@ -99,24 +118,15 @@ internal static class MemoryHealth
         ready.SignalAndWait();
         var total = Stopwatch.StartNew();
         workers.ForEach(w => w.Join());
-        elapsed = total.Elapsed;
+        var elapsed = total.Elapsed;
 
         GC.Collect(); // Devolver enseguida los bloques de prueba.
         token.ThrowIfCancellationRequested();
+        if (failed != 0)
+        {
+            Log.Warning("No se ha podido medir la velocidad de la memoria: no hay memoria libre suficiente para la prueba.");
+            return null;
+        }
         return copied.Sum() / 1e9 / elapsed.TotalSeconds;
     }
-
-    private static string MemoryType(ulong smbiosType) => smbiosType switch
-    {
-        20 => "DDR",
-        21 => "DDR2",
-        24 => "DDR3",
-        26 => "DDR4",
-        28 => "LPDDR2",
-        29 => "LPDDR3",
-        30 => "LPDDR4",
-        34 => "DDR5",
-        35 => "LPDDR5",
-        _ => "",
-    };
 }

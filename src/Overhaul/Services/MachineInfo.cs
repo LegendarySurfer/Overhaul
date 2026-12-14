@@ -11,6 +11,12 @@ public sealed record SpecItem(string Title, string Detail = "");
 /// <summary>Identificador del equipo para logs e informes, apto para nombres de archivo.</summary>
 public sealed record MachineId(string Id, bool FromBios);
 
+/// <summary>
+/// Windows tal y como se enseña: edición sin «Microsoft» (Windows 11 Pro), versión (24H2), compilación con su
+/// revisión (26100.2605), arquitectura y fecha de instalación (o de la última actualización grande).
+/// </summary>
+internal sealed record WindowsVersion(string Edition, string Release, string Build, string Architecture, DateTime? Installed);
+
 /// <summary>Resumen del equipo en el que se está ejecutando Overhaul, ya preparado para mostrar.</summary>
 public sealed partial record MachineInfo(
     string ComputerName,
@@ -88,7 +94,15 @@ public sealed partial record MachineInfo(
 
     private static SpecItem DetectWindows()
     {
-        var caption = Wmi.First("SELECT Caption FROM Win32_OperatingSystem").Text("Caption");
+        var windows = ReadWindowsVersion();
+        return new SpecItem(windows.Edition, JoinParts(windows.Release, $"compilación {windows.Build}", windows.Architecture));
+    }
+
+    /// <summary>La versión de Windows. La usan Inicio, la ficha del equipo y la licencia.</summary>
+    internal static WindowsVersion ReadWindowsVersion()
+    {
+        var os = Wmi.First("SELECT Caption, InstallDate FROM Win32_OperatingSystem");
+        var caption = os.Text("Caption").Trim();
         if (caption.StartsWith("Microsoft ", StringComparison.OrdinalIgnoreCase)) caption = caption["Microsoft ".Length..];
 
         using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
@@ -104,7 +118,7 @@ public sealed partial record MachineInfo(
             Architecture.Arm64 => "ARM64",
             var other => other.ToString(),
         };
-        return new SpecItem(caption, JoinParts(release, $"compilación {build}", architecture));
+        return new WindowsVersion(caption, release, build, architecture, Wmi.Date(os.Text("InstallDate")));
     }
 
     private static Task<MachineId>? _machineId;
@@ -220,20 +234,15 @@ public sealed partial record MachineInfo(
 
     private static IReadOnlyList<SpecItem> DetectStorage()
     {
-        // MSFT_PhysicalDisk distingue SSD/HDD y el bus (NVMe, SATA…). Se omiten USB, tarjetas SD/MMC
-        // y discos virtuales montados (VHD/ISO): no forman parte del equipo (entre ellos, el propio USB de Overhaul).
-        var disks = Wmi.Query("SELECT DeviceId, FriendlyName, Size, MediaType, BusType FROM MSFT_PhysicalDisk",
-            @"root\Microsoft\Windows\Storage");
-        var items = disks
-            .Where(d => d.Number("BusType") is not (7 or 12 or 13 or 15))
-            .OrderBy(d => d.Number("DeviceId"))
+        // MSFT_PhysicalDisk distingue SSD/HDD y el bus (NVMe, SATA…).
+        var items = InternalDisks("FriendlyName, Size, MediaType")
             .Select(d => new SpecItem(
                 JoinParts(FormatDecimalSize(d.Number("Size")),
                     $"{DiskMediaType(d.Number("MediaType"))} {DiskBusType(d.Number("BusType"))}".Trim()),
                 d.Text("FriendlyName")))
             .ToList();
 
-        if (disks.Count == 0)
+        if (items.Count == 0)
         {
             items = Wmi.Query("SELECT Model, Size, InterfaceType FROM Win32_DiskDrive")
                 .Where(d => !d.Text("InterfaceType").Equals("USB", StringComparison.OrdinalIgnoreCase))
@@ -242,6 +251,33 @@ public sealed partial record MachineInfo(
         }
         return items.Count > 0 ? items : [new SpecItem(NotAvailable)];
     }
+
+    /// <summary>
+    /// Los discos del equipo según MSFT_PhysicalDisk, por número de disco. Se omiten USB, tarjetas SD/MMC y discos
+    /// virtuales montados (VHD/ISO), que no forman parte del equipo (entre ellos, el propio USB de Overhaul).
+    /// Lo usan Inicio, la ficha y el chequeo, para que cuenten los mismos discos. columns: lo que haga falta
+    /// además de DeviceId y BusType.
+    /// </summary>
+    internal static List<WmiRow> InternalDisks(string columns) =>
+        Wmi.Query($"SELECT DeviceId, BusType, {columns} FROM MSFT_PhysicalDisk", @"root\Microsoft\Windows\Storage")
+            .Where(d => d.Number("BusType") is not (7 or 12 or 13 or 15)) // USB, SD, MMC y disco virtual
+            .OrderBy(d => d.Number("DeviceId"))
+            .ToList();
+
+    // Tipos de tarjeta de red (NdisPhysicalMedium de MSFT_NetAdapter).
+    internal const ulong EthernetMedium = 14; // 802.3
+    internal const ulong WifiMedium = 9;      // 802.11
+
+    /// <summary>Velocidad de enlace de una tarjeta de red: 1 Gb/s, 100 Mb/s…</summary>
+    internal static string LinkSpeed(ulong bitsPerSecond)
+    {
+        var mbps = bitsPerSecond / 1e6;
+        return mbps >= 1000 ? $"{(mbps / 1000).ToString("0.#", Spanish)} Gb/s" : $"{mbps.ToString("0", Spanish)} Mb/s";
+    }
+
+    /// <summary>La primera letra en mayúscula: «lunes, 3 de…» → «Lunes, 3 de…».</summary>
+    internal static string Capitalize(string text) =>
+        text.Length == 0 ? text : char.ToUpper(text[0], Spanish) + text[1..];
 
     private static SpecItem DetectMotherboard(WmiRow bios)
     {

@@ -18,7 +18,27 @@ public partial class EquipmentView : UserControl
         TabRequest.Apply(this);
     }
 
-    private async void CheckHealth_Click(object sender, RoutedEventArgs e) => await HealthState.Current.RunAsync();
+    private async void CheckHealth_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await HealthState.Current.RunAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("No se ha podido hacer el chequeo del estado del equipo", ex);
+        }
+    }
+
+    /// <summary>Enseña arriba el chequeo pulsado en el historial y sube hasta él.</summary>
+    private void HistoryItem_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not HistoryItemView item) return;
+        HealthState.Current.Show(item.Report);
+        HealthHeader.BringIntoView();
+    }
+
+    private void ShowLatest_Click(object sender, RoutedEventArgs e) => HealthState.Current.ShowLatest();
 
     /// <summary>Abre el Diagnóstico de memoria de Windows, que pregunta si reiniciar ahora o en el próximo arranque.</summary>
     private void MemoryTest_Click(object sender, RoutedEventArgs e)

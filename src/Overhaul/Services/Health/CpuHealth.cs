@@ -59,7 +59,7 @@ internal static class CpuHealth
 
         var score = chunks.Sum() * (double)IterationsPerChunk / clock.Elapsed.TotalSeconds / 1e6;
         b.Metric(new HealthMetric("cpu:puntuacion", "Puntuación (todos los núcleos)", $"{Number(score, "N0")} puntos",
-            Math.Round(score), "puntos", Trend.HigherIsBetter, AlertDropPercent: 10));
+            Math.Round(score), "puntos", Trend.HigherIsBetter, AlertDropPercent: 10, SamePercent: HealthMetric.Measured));
         b.Detail($"{threads} hilos al 100 % durante {LoadSeconds} segundos.");
 
         // Frecuencia sostenida: la media del último tercio de la prueba, cuando ya se ha calentado.
@@ -75,7 +75,7 @@ internal static class CpuHealth
         var mhz = baseClock * percentOfBase / 100;
         var peak = samples.Max(s => s.BaseMhz * s.Percent / 100);
         b.Metric(new HealthMetric("cpu:frecuencia", "Frecuencia sostenida en carga", $"{Number(mhz, "N0")} MHz",
-            Math.Round(mhz), "MHz", Trend.HigherIsBetter));
+            Math.Round(mhz), "MHz", Trend.HigherIsBetter, SamePercent: HealthMetric.Measured));
         b.Detail($"Frecuencia base {Number(baseClock, "N0")} MHz · máxima en la prueba {Number(peak, "N0")} MHz.");
 
         if (percentOfBase < 80)

@@ -4,19 +4,18 @@ using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
+using Overhaul.Services.Health;
 using Info = Overhaul.Services.MachineInfo;
 
 namespace Overhaul.Services.Sheet;
 
 /// <summary>
-/// Reúne la ficha completa del equipo. Todo es de solo lectura y nada lanza excepciones:
-/// si una tarjeta no se puede leer, no aparece y queda anotado en el registro.
+/// Reúne la ficha completa del equipo. Todo es de solo lectura. Si una tarjeta no se puede leer, no aparece y queda
+/// anotado en el registro; solo falla la ficha entera si no se puede leer ni lo básico (WMI estropeado).
+/// Las tarjetas no dependen unas de otras y se leen a la vez.
 /// </summary>
 internal static partial class SheetCollector
 {
-    private const ulong Ethernet = 14; // NdisPhysicalMedium 802.3
-    private const ulong Wifi = 9;      // NdisPhysicalMedium 802.11
-
     private static Task<MachineSheet>? _current;
 
     /// <summary>La ficha de esta sesión. Se lee una vez (tarda unos segundos) salvo que se pida releerla.</summary>
@@ -26,17 +25,19 @@ internal static partial class SheetCollector
         return _current;
     }
 
-    private static MachineSheet Collect()
+    private static async Task<MachineSheet> Collect()
     {
         var system = Wmi.First("SELECT Manufacturer, Model, PCSystemType, HypervisorPresent FROM Win32_ComputerSystem");
         var bios = Wmi.First("SELECT Manufacturer, SerialNumber, SMBIOSBIOSVersion, ReleaseDate FROM Win32_BIOS");
         var hasBattery = Wmi.Query("SELECT DeviceID FROM Win32_Battery").Count > 0;
-        var machineId = Info.GetMachineIdAsync().GetAwaiter().GetResult().Id;
+        var manufacturerModel = Info.DetectManufacturerModel(system);
+        var windows = Info.ReadWindowsVersion();
+        var machineId = (await Info.GetMachineIdAsync()).Id;
 
-        var sections = new[]
+        var reads = new[]
         {
-            Read("Windows", WindowsSection),
-            Read("Equipo y placa base", () => MachineSection(system, bios)),
+            Read("Windows", () => WindowsSection(windows)),
+            Read("Equipo y placa base", () => MachineSection(system, bios, manufacturerModel)),
             Read("Procesador", () => ProcessorSection(system)),
             Read("Memoria", MemorySection),
             Read("Gráfica", GraphicsSection),
@@ -44,22 +45,17 @@ internal static partial class SheetCollector
             Read("Discos", DiskSection),
             Read("Red", NetworkSection),
             Read("Sonido", SoundSection),
-            hasBattery ? Read("Batería", BatterySection) : null,
+            hasBattery ? Read("Batería", BatterySection) : Task.FromResult<SheetSection?>(null),
         };
-        var license = Read("Licencia de Windows", LicenseSheet.Collect) ?? LicenseSheet.Unreadable();
+        var license = Read("Licencia de Windows", () => LicenseSheet.Collect(windows.Edition));
+        var sections = await Task.WhenAll(reads);
 
-        return new MachineSheet(
-            DateTime.Now,
-            machineId,
-            Environment.MachineName,
-            Info.DetectManufacturerModel(system),
-            Info.OrNotAvailable(Info.Clean(bios.Text("SerialNumber"))),
-            system.Number("PCSystemType") == 2,
-            license,
+        return new MachineSheet(machineId, manufacturerModel, await license ?? LicenseSheet.Unreadable(),
             sections.OfType<SheetSection>().ToList());
     }
 
-    private static SheetSection? Read(string name, Func<SheetSection?> read)
+    /// <summary>Lee una tarjeta en segundo plano. Si falla, se queda fuera de la ficha y se anota en el registro.</summary>
+    private static Task<SheetSection?> Read(string name, Func<SheetSection?> read) => Task.Run(() =>
     {
         try
         {
@@ -70,47 +66,28 @@ internal static partial class SheetCollector
             Log.Warning($"Ficha del equipo: no se ha podido leer «{name}»: {ex.Message}");
             return null;
         }
-    }
+    });
 
     private static SheetSection OneGroup(string id, string title, string glyph, FieldList fields, string note = "") =>
         new(id, title, glyph, [new SheetGroup("", "", fields)], Note: note);
 
     // ---- Windows ----
 
-    private static SheetSection WindowsSection()
-    {
-        var os = Wmi.First("SELECT Caption, InstallDate FROM Win32_OperatingSystem");
-        var caption = os.Text("Caption");
-        if (caption.StartsWith("Microsoft ", StringComparison.OrdinalIgnoreCase)) caption = caption["Microsoft ".Length..];
-
-        using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
-        var build = key?.GetValue("CurrentBuild") as string ?? "";
-        if (key?.GetValue("UBR") is int ubr) build += "." + ubr.ToString(CultureInfo.InvariantCulture);
-
-        var architecture = RuntimeInformation.OSArchitecture switch
+    private static SheetSection WindowsSection(WindowsVersion windows) =>
+        OneGroup("windows", "Windows", "", new FieldList
         {
-            Architecture.X64 => "64 bits",
-            Architecture.X86 => "32 bits",
-            Architecture.Arm64 => "ARM64",
-            var other => other.ToString(),
-        };
-        var installed = Wmi.Date(os.Text("InstallDate"));
-
-        return OneGroup("windows", "Windows", "", new FieldList
-        {
-            { "Edición", caption },
-            { "Versión", key?.GetValue("DisplayVersion") as string },
-            { "Compilación", build },
-            { "Arquitectura", architecture },
-            { "Idioma", Capitalize(CultureInfo.InstalledUICulture.NativeName) },
-            { "Instalado o actualizado", installed?.ToString("d 'de' MMMM 'de' yyyy", Info.Spanish) },
+            { "Edición", windows.Edition },
+            { "Versión", windows.Release },
+            { "Compilación", windows.Build },
+            { "Arquitectura", windows.Architecture },
+            { "Idioma", Info.Capitalize(CultureInfo.InstalledUICulture.NativeName) },
+            { "Instalado o actualizado", windows.Installed?.ToString("d 'de' MMMM 'de' yyyy", Info.Spanish) },
             { "Nombre del equipo", FieldList.Private(Environment.MachineName) },
         });
-    }
 
     // ---- Equipo, placa base y firmware ----
 
-    private static SheetSection MachineSection(WmiRow system, WmiRow bios)
+    private static SheetSection MachineSection(WmiRow system, WmiRow bios, string manufacturerModel)
     {
         var board = Wmi.First("SELECT Manufacturer, Product FROM Win32_BaseBoard");
         var biosDate = Wmi.Date(bios.Text("ReleaseDate"));
@@ -119,7 +96,7 @@ internal static partial class SheetCollector
 
         var fields = new FieldList
         {
-            { "Fabricante y modelo", Info.DetectManufacturerModel(system) },
+            { "Fabricante y modelo", manufacturerModel },
             { "Tipo", system.Number("PCSystemType") switch { 1 => "Sobremesa", 2 => "Portátil", 3 => "Estación de trabajo", _ => "" } },
             { "Nº de serie", FieldList.Private(Info.Clean(bios.Text("SerialNumber"))) },
             { "Placa base", Info.JoinBrand(Info.Clean(board.Text("Manufacturer")), Info.Clean(board.Text("Product"))) },
@@ -186,14 +163,12 @@ internal static partial class SheetCollector
 
     private static (string Text, SheetTone Tone) Tpm()
     {
+        // Sin permisos de administrador Windows no deja leer el TPM (y tarda unos segundos en negarlo): ni se intenta.
+        if (!Elevation.IsAdministrator()) return ("Hace falta abrir Overhaul como administrador", SheetTone.Normal);
+
         var tpm = Wmi.First("SELECT IsEnabled_InitialValue, SpecVersion, ManufacturerIdTxt FROM Win32_Tpm",
             @"root\cimv2\Security\MicrosoftTpm");
-        if (tpm.Text("SpecVersion").Length == 0)
-        {
-            return Elevation.IsAdministrator()
-                ? ("No encontrado o desactivado en la BIOS", SheetTone.Warning)
-                : ("Hace falta abrir Overhaul como administrador", SheetTone.Normal);
-        }
+        if (tpm.Text("SpecVersion").Length == 0) return ("No encontrado o desactivado en la BIOS", SheetTone.Warning);
 
         var version = tpm.Text("SpecVersion").Split(',')[0].Trim();     // "2.0, 0, 1.59" → "2.0"
         var enabled = tpm.Value("IsEnabled_InitialValue") is true;
@@ -402,11 +377,8 @@ internal static partial class SheetCollector
     private static SheetSection? DiskSection()
     {
         const string storage = @"root\Microsoft\Windows\Storage";
-        // Como en Inicio: se omiten USB, tarjetas SD/MMC y discos virtuales (entre ellos, el propio USB de Overhaul).
-        var disks = Wmi.Query("SELECT DeviceId, FriendlyName, Size, MediaType, BusType, SerialNumber, FirmwareVersion FROM MSFT_PhysicalDisk", storage)
-            .Where(d => d.Number("BusType") is not (7 or 12 or 13 or 15))
-            .OrderBy(d => d.Number("DeviceId"))
-            .ToList();
+        // Los mismos discos que en Inicio y en el chequeo: ni USB, ni tarjetas SD/MMC, ni discos virtuales.
+        var disks = Info.InternalDisks("FriendlyName, Size, MediaType, SerialNumber, FirmwareVersion");
         if (disks.Count == 0) return null;
 
         var styles = Wmi.Query("SELECT Number, PartitionStyle FROM MSFT_Disk", storage)
@@ -464,17 +436,17 @@ internal static partial class SheetCollector
     {
         var adapters = Wmi.Query("SELECT DeviceID, InterfaceDescription, PermanentAddress, MediaConnectState, Speed, NdisPhysicalMedium, " +
                                  "DriverVersionString, DriverDate FROM MSFT_NetAdapter WHERE HardwareInterface = TRUE", @"root\StandardCimv2")
-            .Where(a => a.Number("NdisPhysicalMedium") is Ethernet or Wifi)
-            .OrderBy(a => a.Number("NdisPhysicalMedium") == Wifi)
+            .Where(a => a.Number("NdisPhysicalMedium") is Info.EthernetMedium or Info.WifiMedium)
+            .OrderBy(a => a.Number("NdisPhysicalMedium") == Info.WifiMedium)
             .ToList();
         if (adapters.Count == 0) return null;
 
         var interfaces = NetworkInterfaces();
         var groups = adapters.Select(adapter =>
         {
-            var isWifi = adapter.Number("NdisPhysicalMedium") == Wifi;
+            var isWifi = adapter.Number("NdisPhysicalMedium") == Info.WifiMedium;
             var connected = adapter.Number("MediaConnectState") == 1;
-            var subtitle = $"{(isWifi ? "Wi-Fi" : "Cable")} · {(connected ? $"conectada a {LinkSpeed(adapter.Number("Speed"))}" : "sin conectar")}";
+            var subtitle = $"{(isWifi ? "Wi-Fi" : "Cable")} · {(connected ? $"conectada a {Info.LinkSpeed(adapter.Number("Speed"))}" : "sin conectar")}";
             var driverDate = DateTime.TryParse(adapter.Text("DriverDate"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
                 ? $"del {d:dd/MM/yyyy}" : "";
             var (mac, ips) = interfaces.GetValueOrDefault(adapter.Text("DeviceID"));
@@ -488,12 +460,6 @@ internal static partial class SheetCollector
             return new SheetGroup(Info.CleanDeviceName(adapter.Text("InterfaceDescription")), subtitle, fields);
         }).ToList();
         return new SheetSection("red", "Red", "", groups);
-    }
-
-    private static string LinkSpeed(ulong bitsPerSecond)
-    {
-        var mbps = bitsPerSecond / 1e6;
-        return mbps >= 1000 ? $"{(mbps / 1000).ToString("0.#", Info.Spanish)} Gb/s" : $"{mbps.ToString("0", Info.Spanish)} Mb/s";
     }
 
     /// <summary>MAC en uso y direcciones IPv4 de cada tarjeta, por su identificador ({GUID}, el DeviceID de MSFT_NetAdapter).</summary>
@@ -546,11 +512,8 @@ internal static partial class SheetCollector
 
     private static SheetSection? BatterySection()
     {
-        const string scope = @"root\wmi";
-        var info = Wmi.First("SELECT DeviceName, ManufactureName FROM BatteryStaticData", scope);
-        var design = Wmi.Query("SELECT DesignedCapacity FROM BatteryStaticData", scope).Sum(r => (double)r.Number("DesignedCapacity"));
-        var full = Wmi.Query("SELECT FullChargedCapacity FROM BatteryFullChargedCapacity", scope).Sum(r => (double)r.Number("FullChargedCapacity"));
-        var cycles = Wmi.Query("SELECT CycleCount FROM BatteryCycleCount", scope).Sum(r => (double)r.Number("CycleCount"));
+        var info = Wmi.First("SELECT DeviceName, ManufactureName FROM BatteryStaticData", @"root\wmi");
+        var (design, full, cycles, health) = BatteryHealth.ReadCapacity();
         var chemistry = Wmi.First("SELECT Chemistry FROM Win32_Battery").Number("Chemistry") switch
         {
             5 => "Níquel-metal hidruro",
@@ -559,7 +522,6 @@ internal static partial class SheetCollector
             _ => "",
         };
 
-        var health = design > 0 && full > 0 ? Math.Min(100, full / design * 100) : 0;
         var healthTone = health switch { <= 0 => SheetTone.Normal, < 60 => SheetTone.Bad, < 80 => SheetTone.Warning, _ => SheetTone.Good };
         return OneGroup("bateria", "Batería", "", new FieldList
         {
@@ -572,9 +534,6 @@ internal static partial class SheetCollector
     }
 
     // ---- Utilidades ----
-
-    private static string Capitalize(string text) =>
-        text.Length == 0 ? text : char.ToUpper(text[0], Info.Spanish) + text[1..];
 
     [GeneratedRegex(@"^(?:socket\s+)?(?:FC)?(?:LGA|BGA|AM|FM|sTR|sWRX|TR|SP|FP|FT)\s*\d", RegexOptions.IgnoreCase)]
     private static partial Regex KnownSocket();

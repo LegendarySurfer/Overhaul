@@ -27,7 +27,8 @@ internal static partial class LicenseSheet
     public static SheetSection Unreadable() =>
         new("licencia", Title, Glyph, [], "No se ha podido leer la licencia de Windows", SheetTone.Normal);
 
-    public static SheetSection Collect()
+    /// <summary>edition: la edición instalada («Windows 11 Pro»), si ya se ha leído; si no, se lee aquí.</summary>
+    public static SheetSection Collect(string? edition = null)
     {
         var product = Wmi.Query("SELECT Description, LicenseStatus, PartialProductKey, GracePeriodRemaining FROM SoftwareLicensingProduct " +
                                 $"WHERE ApplicationID = '{WindowsApplicationId}' AND PartialProductKey IS NOT NULL")
@@ -37,7 +38,7 @@ internal static partial class LicenseSheet
 
         using var registry = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
         var installedEdition = registry?.GetValue("EditionID") as string ?? "";
-        var caption = Wmi.First("SELECT Caption FROM Win32_OperatingSystem").Text("Caption").Replace("Microsoft ", "");
+        var caption = edition ?? MachineInfo.ReadWindowsVersion().Edition;
 
         var firmwareKey = service.Text("OA3xOriginalProductKey");
         var firmwareEdition = EditionInDescription().Match(service.Text("OA3xOriginalProductKeyDescription")) is { Success: true } m
