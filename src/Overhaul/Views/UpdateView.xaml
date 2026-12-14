@@ -19,7 +19,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <CheckBox Margin="0,0,0,10" IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanSelect}"
-                                          VerticalContentAlignment="Top">
+                                          VerticalContentAlignment="Top" AutomationProperties.Name="{Binding Title}">
                                     <StackPanel>
                                         <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
                                         <WrapPanel Margin="0,2,0,0">
@@ -103,8 +103,10 @@
                         <TextBlock Style="{StaticResource IconText}" Text="&#xE713;" FontSize="14" />
                     </Button>
                     <Button Content="Buscar actualizaciones" Style="{StaticResource AccentButtonStyle}" Click="Search_Click"
+                            AutomationProperties.Name="Buscar actualizaciones de Windows"
                             IsEnabled="{Binding CanSearch}" Visibility="{Binding HasNoUpdates, Converter={StaticResource BoolToVisibility}}" />
                     <Button Content="Buscar otra vez" Margin="0,0,8,0" Click="Search_Click"
+                            AutomationProperties.Name="Buscar otra vez actualizaciones de Windows"
                             IsEnabled="{Binding CanSearch}" Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
                     <Button Content="{Binding InstallText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110" Click="Install_Click"
                             IsEnabled="{Binding CanInstall}" Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
@@ -152,8 +154,10 @@
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
                     <Button Content="Buscar actualizaciones" Style="{StaticResource AccentButtonStyle}" Click="AppsSearch_Click"
+                            AutomationProperties.Name="Buscar actualizaciones de aplicaciones"
                             IsEnabled="{Binding CanSearch}" Visibility="{Binding HasNoUpdates, Converter={StaticResource BoolToVisibility}}" />
                     <Button Content="Buscar otra vez" Margin="0,0,8,0" Click="AppsSearch_Click"
+                            AutomationProperties.Name="Buscar otra vez actualizaciones de aplicaciones"
                             IsEnabled="{Binding CanSearch}" Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
                     <Button Content="{Binding UpdateText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110" Click="AppsUpdate_Click"
                             IsEnabled="{Binding CanUpdate}" Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
@@ -213,21 +217,27 @@
 
     <!-- ===== Microsoft Store ===== -->
     <Border Style="{StaticResource Card}" Margin="0,12,0,0" DataContext="{x:Static updates:StoreUpdatesState.Current}">
-        <DockPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                <Button Content="Ver en la Store" Margin="0,0,8,0" Click="OpenStoreDownloads_Click" />
-                <Button Content="Buscar e instalar" Style="{StaticResource AccentButtonStyle}" Click="StoreUpdate_Click"
-                        IsEnabled="{Binding CanRequest}" />
-            </StackPanel>
-            <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
-                <Border Style="{StaticResource IconBackdrop}" />
-                <TextBlock Style="{StaticResource IconText}" Text="&#xE719;" HorizontalAlignment="Center"
-                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-            </Grid>
-            <StackPanel Margin="12,0,16,0">
-                <TextBlock Text="Microsoft Store" Style="{StaticResource SubtitleTextBlockStyle}" />
-                <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                           Text="Las apps de la Store (Fotos, Cámara, extensiones de vídeo, el Instalador de aplicaciones…) se actualizan con la propia Store: Overhaul le pide que busque e instale todo lo pendiente y sigue el progreso de cada una. Las que estén abiertas se actualizan al cerrarlas." />
+        <StackPanel>
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button Content="Ver en la Store" Margin="0,0,8,0" Click="OpenStoreDownloads_Click" />
+                    <Button Content="Buscar e instalar" Style="{StaticResource AccentButtonStyle}" Click="StoreUpdate_Click"
+                            IsEnabled="{Binding CanRequest}" />
+                </StackPanel>
+                <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                    <Border Style="{StaticResource IconBackdrop}" />
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE719;" HorizontalAlignment="Center"
+                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                </Grid>
+                <StackPanel Margin="12,0,16,0">
+                    <TextBlock Text="Microsoft Store" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
+                               Text="Las apps de la Store (Fotos, Cámara, extensiones de vídeo, el Instalador de aplicaciones…) se actualizan con la propia Store: Overhaul le pide que busque e instale todo lo pendiente y sigue el progreso de cada una. Las que estén abiertas se actualizan al cerrarlas." />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Cada app y cómo va, a todo el ancho de la tarjeta para que el estado no se quede sin sitio en una ventana estrecha -->
+            <StackPanel Margin="44,0,0,0">
                 <ItemsControl ItemsSource="{Binding Items}" Focusable="False" Margin="0,10,0,0" Grid.IsSharedSizeScope="True"
                               Visibility="{Binding HasItems, Converter={StaticResource BoolToVisibility}}">
                     <ItemsControl.ItemTemplate>
@@ -237,8 +247,8 @@
                                     <ColumnDefinition Width="Auto" SharedSizeGroup="StoreAppName" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding Name}" Margin="0,0,24,0" />
-                                <TextBlock x:Name="State" Grid.Column="1" Text="{Binding StateText}"
+                                <TextBlock Text="{Binding Name}" Margin="0,0,24,0" MaxWidth="300" TextWrapping="Wrap" />
+                                <TextBlock x:Name="State" Grid.Column="1" Text="{Binding StateText}" TextWrapping="Wrap"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </Grid>
                             <DataTemplate.Triggers>
@@ -269,7 +279,7 @@
                     </TextBlock.Style>
                 </TextBlock>
             </StackPanel>
-        </DockPanel>
+        </StackPanel>
     </Border>
     </StackPanel>
 

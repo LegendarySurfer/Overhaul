@@ -146,7 +146,6 @@ public sealed class DriversState : INotifyPropertyChanged
         Error = "";
         NotifyAll();
 
-        // La búsqueda de Windows Update no se puede interrumpir a medias.
         var outcome = await TaskManager.Current.RunOnlineAsync("Buscar drivers nuevos", context =>
         {
             try
@@ -155,13 +154,13 @@ public sealed class DriversState : INotifyPropertyChanged
                 inventory = DriverScanner.Scan();
                 offers = WindowsUpdate.SearchDrivers(context);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 error = ex.Message;
                 throw;
             }
             return Task.CompletedTask;
-        }, cancellable: false);
+        });
 
         _searching = false;
         if (inventory is not null) _inventory = inventory;
@@ -204,18 +203,30 @@ public sealed class DriversState : INotifyPropertyChanged
 
         var dispatcher = Application.Current.Dispatcher;
         var results = new List<UpdateInstallResult>();
+        var error = "";
         foreach (var item in selected) item.Result = "";
+        Error = "";
+        NotifyAll();
 
         var name = selected.Count == 1 ? "Instalar 1 driver" : $"Instalar {selected.Count} drivers";
-        await TaskManager.Current.RunOnlineAsync(name, context =>
+        var outcome = await TaskManager.Current.RunOnlineAsync(name, context =>
         {
-            WindowsUpdate.Install(selected.Select(i => (WindowsUpdateInfo)i.Source).ToList(), context, result =>
+            try
             {
-                lock (results) results.Add(result);
-                dispatcher.Invoke(() => Apply(result));
-            });
+                WindowsUpdate.Install(selected.Select(i => (WindowsUpdateInfo)i.Source).ToList(), context, result =>
+                {
+                    lock (results) results.Add(result);
+                    dispatcher.Invoke(() => Apply(result));
+                });
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                error = ex.Message;
+                throw;
+            }
             return Task.CompletedTask;
         });
+        if (outcome == TaskOutcome.Failed) Error = UpdatesState.InstallError(error);
 
         var installed = results.Count(r => r.Succeeded);
         var failed = results.Count - installed;

@@ -7,7 +7,8 @@
     <UserControl.Resources>
         <!-- Una versión nueva de un driver, con su casilla y, tras instalar, su resultado -->
         <DataTemplate x:Key="DriverUpdateTemplate">
-            <CheckBox Margin="0,6,0,0" IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanSelect}" VerticalContentAlignment="Top">
+            <CheckBox Margin="0,6,0,0" IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanSelect}" VerticalContentAlignment="Top"
+                      AutomationProperties.Name="{Binding Title}">
                 <StackPanel>
                     <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
                     <WrapPanel Margin="0,2,0,0">
@@ -103,8 +104,10 @@
                         <TextBlock Style="{StaticResource IconText}" Text="&#xE7F8;" FontSize="14" />
                     </Button>
                     <Button Content="Buscar actualizaciones" Style="{StaticResource AccentButtonStyle}" Click="Search_Click"
+                            AutomationProperties.Name="Buscar actualizaciones de drivers"
                             IsEnabled="{Binding CanSearch}" Visibility="{Binding HasNoUpdates, Converter={StaticResource BoolToVisibility}}" />
                     <Button Content="Buscar otra vez" Margin="0,0,8,0" Click="Search_Click"
+                            AutomationProperties.Name="Buscar otra vez actualizaciones de drivers"
                             IsEnabled="{Binding CanSearch}" Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
                     <Button Content="{Binding InstallText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110" Click="Install_Click"
                             IsEnabled="{Binding CanInstall}" Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
@@ -147,8 +150,10 @@
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
                         <Button Content="Buscar" Style="{StaticResource AccentButtonStyle}" MinWidth="90" Click="OemSearch_Click"
+                                AutomationProperties.Name="{Binding Brand, StringFormat=Buscar drivers de {0}}"
                                 IsEnabled="{Binding CanSearch}" Visibility="{Binding ShowSearch, Converter={StaticResource BoolToVisibility}}" />
                         <Button Content="Buscar otra vez" Margin="0,0,8,0" Click="OemSearch_Click"
+                                AutomationProperties.Name="{Binding Brand, StringFormat=Buscar otra vez drivers de {0}}"
                                 IsEnabled="{Binding CanSearch}" Visibility="{Binding ShowSearchAgain, Converter={StaticResource BoolToVisibility}}" />
                         <Button Content="{Binding InstallText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110" Click="OemInstall_Click"
                                 IsEnabled="{Binding CanInstall}" Visibility="{Binding ShowInstall, Converter={StaticResource BoolToVisibility}}" />

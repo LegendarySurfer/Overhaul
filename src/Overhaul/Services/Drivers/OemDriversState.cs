@@ -41,7 +41,7 @@ public sealed class OemDriversState : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private IOemTool? Tool => _machine?.Tool;
-    private string Brand => _machine?.Brand ?? "";
+    public string Brand => _machine?.Brand ?? "";
 
     public bool IsVisible => Brand.Length > 0;
     public string Title => $"Drivers de {Brand}";

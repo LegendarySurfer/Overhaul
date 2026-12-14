@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -57,6 +58,9 @@ internal static partial class WindowsUpdate
     // OperationResultCode de la API.
     private const int Succeeded = 2;
     private const int SucceededWithErrors = 3;
+
+    /// <summary>Lo más que se espera a una búsqueda: si Windows Update se queda colgado, Overhaul no se queda ocupado para siempre.</summary>
+    private static readonly TimeSpan SearchLimit = TimeSpan.FromMinutes(30);
 
     private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
     private static dynamic? _session;
@@ -124,7 +128,7 @@ internal static partial class WindowsUpdate
     public static IReadOnlyList<WindowsUpdateInfo> Search(TaskContext context)
     {
         context.Report("Buscando actualizaciones (puede tardar unos minutos)…");
-        var result = RunSearch("IsInstalled=0 and IsHidden=0");
+        var result = RunSearch("IsInstalled=0 and IsHidden=0", context.Token);
 
         var updates = new List<WindowsUpdateInfo>();
         int count = result.Updates.Count;
@@ -147,7 +151,7 @@ internal static partial class WindowsUpdate
     public static IReadOnlyList<WindowsDriverOffer> SearchDrivers(TaskContext context)
     {
         context.Report("Buscando drivers en Windows Update…");
-        var result = RunSearch("IsInstalled=0 and IsHidden=0 and Type='Driver'");
+        var result = RunSearch("IsInstalled=0 and IsHidden=0 and Type='Driver'", context.Token);
 
         var offers = new List<WindowsDriverOffer>();
         int count = result.Updates.Count;
@@ -185,18 +189,46 @@ internal static partial class WindowsUpdate
         return offers;
     }
 
-    private static dynamic RunSearch(string criteria)
+    /// <summary>
+    /// Busca con BeginSearch en lugar de Search para poder pararla: al cancelar, o si pasa SearchLimit, se le pide a
+    /// Windows Update que la abandone (RequestAbort, que responde en un par de segundos).
+    /// </summary>
+    private static dynamic RunSearch(string criteria, CancellationToken token)
     {
         dynamic result;
+        dynamic? job = null;
         try
         {
             dynamic searcher = Session.CreateUpdateSearcher();
             searcher.Online = true;
-            result = searcher.Search(criteria);
+            // BeginSearch no admite null como aviso de que ha terminado: se le da uno que no hace nada y se mira IsCompleted.
+            job = searcher.BeginSearch(criteria, new SearchCompleted(), null);
+            var waited = Stopwatch.StartNew();
+            Stopwatch? aborting = null;
+            while (!(bool)job.IsCompleted)
+            {
+                if (aborting is null && (token.IsCancellationRequested || waited.Elapsed > SearchLimit))
+                {
+                    job.RequestAbort();
+                    aborting = Stopwatch.StartNew();
+                }
+                if (aborting?.Elapsed > TimeSpan.FromSeconds(30)) break; // Ni siquiera responde a abandonarla.
+                Thread.Sleep(250);
+            }
+            if (aborting is not null)
+            {
+                token.ThrowIfCancellationRequested();
+                throw new TimeoutException($"Windows Update lleva más de {SearchLimit.TotalMinutes:0} minutos buscando sin terminar y se ha dejado de esperar. Reinicia el equipo y vuelve a buscar.");
+            }
+            result = searcher.EndSearch(job);
         }
         catch (COMException ex)
         {
             throw new InvalidOperationException($"Windows Update no ha podido buscar: {ErrorText(ex.HResult)}.", ex);
+        }
+        finally
+        {
+            try { job?.CleanUp(); } catch (COMException) { /* Ya no hacía falta. */ }
         }
 
         int code = result.ResultCode;
@@ -317,6 +349,11 @@ internal static partial class WindowsUpdate
             {
                 Report(new UpdateInstallResult(update, false, false, $"No se ha podido instalar: {ErrorText(ex.HResult)}"));
             }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Cualquier otro fallo (de la API COM usada con dynamic, por ejemplo) solo afecta a esta: se sigue con las demás.
+                Report(new UpdateInstallResult(update, false, false, $"No se ha podido instalar: {ex.Message.TrimEnd('.')}"));
+            }
         }
         context.Report("Terminado", 100);
 
@@ -388,4 +425,18 @@ internal static partial class WindowsUpdate
     // Una versión de driver suelta en el título («NVIDIA - Display - 32.0.15.8299»): se toma la última.
     [GeneratedRegex(@"\d+(?:\.\d+){2,}")]
     private static partial Regex AnyVersion();
+}
+
+/// <summary>El aviso de que una búsqueda de Windows Update ha terminado (ISearchCompletedCallback de wuapi.h).</summary>
+[ComVisible(true), Guid("88AEE058-D4B0-4725-A2F1-814A67AE964C"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface ISearchCompletedCallback
+{
+    void Invoke([MarshalAs(UnmanagedType.IUnknown)] object searchJob, [MarshalAs(UnmanagedType.IUnknown)] object callbackArgs);
+}
+
+/// <summary>No hace nada: RunSearch mira IsCompleted, pero BeginSearch exige un aviso.</summary>
+[ComVisible(true), ClassInterface(ClassInterfaceType.None)]
+public sealed class SearchCompleted : ISearchCompletedCallback
+{
+    public void Invoke(object searchJob, object callbackArgs) { }
 }
