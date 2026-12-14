@@ -6,7 +6,10 @@ namespace Overhaul.Services.Apps;
 /// <summary>Un programa instalado: su nombre y su versión (vacía si no la declara).</summary>
 public sealed record InstalledProgram(string Name, string Version);
 
-/// <summary>Programas instalados según el registro de Windows (la lista de "Aplicaciones instaladas").</summary>
+/// <summary>
+/// Programas instalados según el registro de Windows (la lista de "Aplicaciones instaladas") y los paquetes de la
+/// Microsoft Store del usuario.
+/// </summary>
 public static class InstalledPrograms
 {
     private const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";

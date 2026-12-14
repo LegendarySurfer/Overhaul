@@ -29,9 +29,7 @@ public static class GitHubReleases
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
-        using var request = new HttpRequestMessage(HttpMethod.Get, apiUrl ?? $"https://api.github.com/repos/{repository}/releases/latest");
-        request.Headers.Accept.ParseAdd("application/vnd.github+json");
-        request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
+        using var request = ApiRequest(apiUrl ?? $"https://api.github.com/repos/{repository}/releases/latest");
         using var response = await Web.Client.SendAsync(request, timeout.Token);
         if (response.StatusCode == HttpStatusCode.NotFound) return null;
         if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
@@ -45,6 +43,37 @@ public static class GitHubReleases
         var tag = release.TryGetProperty("tag_name", out var name) ? name.GetString() : null;
         if (string.IsNullOrWhiteSpace(tag)) throw new IOException($"GitHub no da la etiqueta de la última versión de {repository}.");
         return new GitHubRelease(repository, tag, release, null);
+    }
+
+    /// <summary>
+    /// La etiqueta de la última versión sin gastar consultas de la API (por la redirección de releases/latest), o null si
+    /// todavía no hay ninguna publicada.
+    /// </summary>
+    public static async Task<string?> LatestTagAsync(string repository, CancellationToken token) =>
+        (await LatestFromPageAsync(repository, token))?.Tag;
+
+    /// <summary>Lo que dice la API de una versión concreta (sus archivos, con la huella de cada uno).</summary>
+    public static async Task<JsonElement> ReleaseAsync(string repository, string tag, CancellationToken token)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        using var request = ApiRequest($"https://api.github.com/repos/{repository}/releases/tags/{Uri.EscapeDataString(tag)}");
+        using var response = await Web.Client.SendAsync(request, timeout.Token);
+        if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+        {
+            throw new IOException("GitHub limita las consultas desde esta conexión (60 por hora): vuelve a probar dentro de un rato");
+        }
+        response.EnsureSuccessStatusCode();
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(timeout.Token));
+        return json.RootElement.Clone();
+    }
+
+    private static HttpRequestMessage ApiRequest(string url)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Accept.ParseAdd("application/vnd.github+json");
+        request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
+        return request;
     }
 
     /// <summary>Sin la API: releases/latest redirige a la página de la última versión, cuya dirección acaba en su etiqueta.</summary>

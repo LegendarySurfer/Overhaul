@@ -1,17 +1,15 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using Overhaul.Services.Updates;
 
 namespace Overhaul.Services.Apps;
 
 /// <summary>Resultado de instalar una app. Opened: se ha abierto su instalador, que sigue el usuario en su ventana.</summary>
-public enum InstallOutcome { Installed, AlreadyInstalled, NotDetected, Failed, Skipped, Opened }
+public enum InstallOutcome { Installed, AlreadyInstalled, NotDetected, Failed, Opened }
 
 public sealed record InstallResult(CatalogApp App, InstallOutcome Outcome, string Detail);
 
@@ -25,13 +23,17 @@ public sealed record InstallResult(CatalogApp App, InstallOutcome Outcome, strin
 /// - Las de la web de su fabricante (NVIDIA App, AMD Software): se descarga su instalador, se comprueba su firma digital
 ///   y se ejecuta; el de NVIDIA en silencio y el de AMD, que no tiene modo silencioso, con su ventana, al final de todo.
 /// - Ninite, todas a la vez con un único instalador de ninite.com, que muestra su propia ventana.
-/// Al final se compara la lista de programas instalados de antes y de después.
+/// Lo que ya está instalado se omite, y cada app se da por instalada cuando aparece entre los programas instalados.
+/// Todo instalador descargado se comprueba (huella o firma digital) y se ejecuta sin soltarlo, para que nadie lo cambie entre medias.
 /// </summary>
 public static partial class AppInstaller
 {
-    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
+    /// <summary>Lo más que se espera a un instalador silencioso: si se cuelga (con un diálogo que no se ve), se deja de esperar.</summary>
+    private static readonly TimeSpan InstallerTimeout = TimeSpan.FromMinutes(30);
 
-    public static async Task<IReadOnlyList<InstallResult>> InstallAsync(IReadOnlyList<CatalogApp> apps, TaskContext context)
+    /// <param name="reported">Se llama con el resultado de cada app en cuanto se sabe (desde el hilo de la tarea).</param>
+    public static async Task<IReadOnlyList<InstallResult>> InstallAsync(IReadOnlyList<CatalogApp> apps, TaskContext context,
+        Action<InstallResult>? reported = null)
     {
         var token = context.Token;
         var folder = InstallersFolder();
@@ -46,22 +48,28 @@ public static partial class AppInstaller
         var steps = direct.Count + (ninite.Count > 0 ? 1 : 0) + interactive.Count;
         var step = 0;
 
+        void Add(InstallResult result)
+        {
+            results.Add(result);
+            reported?.Invoke(result);
+        }
+
         foreach (var app in direct)
         {
             token.ThrowIfCancellationRequested();
-            results.Add(await InstallOneAsync(app, before, folder, context, step++, steps));
+            Add(await InstallOneAsync(app, before, folder, context, step++, steps));
         }
 
         if (ninite.Count > 0)
         {
             token.ThrowIfCancellationRequested();
-            results.AddRange(await InstallNiniteAsync(ninite, before, folder, context, step++ * 100.0 / steps));
+            foreach (var result in await InstallNiniteAsync(ninite, before, folder, context, step++ * 100.0 / steps)) Add(result);
         }
 
         foreach (var app in interactive)
         {
             token.ThrowIfCancellationRequested();
-            results.Add(await InstallOneAsync(app, before, folder, context, step++, steps));
+            Add(await InstallOneAsync(app, before, folder, context, step++, steps));
         }
 
         var installed = results.Count(r => r.Outcome == InstallOutcome.Installed);
@@ -86,11 +94,7 @@ public static partial class AppInstaller
     private static async Task<InstallResult> InstallOneAsync(CatalogApp app, List<string> before, string folder, TaskContext context,
         int step, int steps)
     {
-        if (InstalledPrograms.IsInstalled(app, before))
-        {
-            Log.Info($"{app.Name} ya está instalada: se omite.");
-            return new InstallResult(app, InstallOutcome.AlreadyInstalled, "Ya estaba instalada.");
-        }
+        if (InstalledPrograms.IsInstalled(app, before)) return AlreadyInstalled(app);
         return await InstallDirectAsync(app, folder, context, step * 100.0 / steps, 100.0 / steps);
     }
 
@@ -104,12 +108,13 @@ public static partial class AppInstaller
             AppSource.GitHub => InstallGitHubAsync(app, folder, context, start, share),
             AppSource.Winget or AppSource.Store => InstallWithWingetAsync(app, context, start),
             AppSource.Official => InstallOfficialAsync(app, folder, context, start, share),
-            _ => InstallArtCraftAsync(app, folder, context, start, share),
+            AppSource.ArtCraft => InstallArtCraftAsync(app, folder, context, start, share),
+            _ => Task.FromResult(Fail(app, "no se sabe instalarla así (las de Ninite van todas juntas)")),
         };
 
     /// <summary>Progreso de una descarga: ocupa el primer 70 % de la parte de la barra que le toca a la app.</summary>
     private static Action<long, long?> DownloadProgress(CatalogApp app, TaskContext context, double start, double share) =>
-        (done, total) => context.Report($"{app.Name}: descargando ({Megabytes(done)}{(total is { } t ? $" de {Megabytes(t)}" : "")})",
+        (done, total) => context.Report($"{app.Name}: descargando ({ByteSize.Amount(done)}{(total is { } t ? $" de {ByteSize.Amount(t)}" : "")})",
             total is { } size && size > 0 ? start + share * 0.7 * done / size : null);
 
     // ---- ArtCraft ----
@@ -118,22 +123,25 @@ public static partial class AppInstaller
     {
         var token = context.Token;
         string? file = null;
+        string? log = null;
         try
         {
             context.Report($"{app.Name}: buscando la última versión…", start);
             var release = await ResolveArtCraftAsync(app.Key, token);
             Log.Info($"{app.Name} {release.Version}: descargando {release.FileName}…");
 
-            file = Path.Combine(folder, release.FileName);
-            var hash = await Web.DownloadAsync(release.Url, file, DownloadProgress(app, context, start, share), token);
-            if (hash != release.Sha256)
+            file = Path.Combine(folder, SafeFileName(release.FileName));
+            await Web.DownloadAsync(release.Url, file, DownloadProgress(app, context, start, share), token);
+            context.Report($"{app.Name}: comprobando la descarga…", start + share * 0.7);
+            using var locked = LockInstaller(file);
+            if (Convert.ToHexStringLower(await SHA256.HashDataAsync(locked, token)) != release.Sha256)
             {
                 return Fail(app, "la descarga no coincide con la huella SHA-256 publicada y se ha descartado");
             }
 
             context.Report($"{app.Name}: instalando…", start + share * 0.75);
-            var log = Path.Combine(folder, Path.ChangeExtension(release.FileName, ".log"));
-            var exitCode = await RunMsiAsync(file, log);
+            log = Path.ChangeExtension(file, ".log");
+            var exitCode = await RunMsiAsync(file, log, token);
             switch (exitCode)
             {
                 case 0:
@@ -158,10 +166,12 @@ public static partial class AppInstaller
         finally
         {
             if (file is not null) TryDelete(file);
+            // El registro de msiexec pesa varios MB: si ha fallado, ya se ha copiado junto a los de Overhaul.
+            if (log is not null) TryDelete(log);
         }
     }
 
-    private sealed record ArtCraftRelease(string Tag, string Version, string FileName, string Url, string Sha256);
+    private sealed record ArtCraftRelease(string Version, string FileName, string Url, string Sha256);
 
     /// <summary>
     /// Última versión de una app de ArtCraft. La etiqueta sale de a dónde redirige releases/latest (sin gastar consultas
@@ -169,14 +179,10 @@ public static partial class AppInstaller
     /// </summary>
     private static async Task<ArtCraftRelease> ResolveArtCraftAsync(string repo, CancellationToken token)
     {
-        var latest = await Web.GetRedirectAsync($"https://github.com/storytold/{repo}/releases/latest", token)
-                     ?? throw new InvalidOperationException("GitHub no indica cuál es la última versión.");
-        var tagIndex = latest.AbsolutePath.LastIndexOf("/tag/", StringComparison.Ordinal);
-        if (tagIndex < 0) throw new InvalidOperationException("Todavía no hay ninguna versión publicada.");
-        var tag = Uri.UnescapeDataString(latest.AbsolutePath[(tagIndex + 5)..]);
+        var tag = await LatestTagAsync($"storytold/{repo}", token);
         var baseUrl = $"https://github.com/storytold/{repo}/releases/download/{Uri.EscapeDataString(tag)}/";
 
-        var version = VersionNumber().Match(tag) is { Success: true } v ? v.Value : tag;
+        var version = VersionOf(tag);
         var files = new List<(string Sha256, string Name)>();
         try
         {
@@ -198,7 +204,7 @@ public static partial class AppInstaller
         }
         if (msi is not { } chosen) throw new InvalidOperationException($"La versión {tag} no trae instalador MSI para este equipo.");
 
-        return new ArtCraftRelease(tag, version, chosen.Name, baseUrl + Uri.EscapeDataString(chosen.Name), chosen.Sha256);
+        return new ArtCraftRelease(version, chosen.Name, baseUrl + Uri.EscapeDataString(chosen.Name), chosen.Sha256);
     }
 
     /// <summary>El MSI de 64 bits (o ARM64, según el equipo) de una lista de archivos con su huella.</summary>
@@ -218,9 +224,8 @@ public static partial class AppInstaller
     private static async Task<List<(string Sha256, string Name)>> ReadReleaseDigestsAsync(string repo, string tag, CancellationToken token)
     {
         var files = new List<(string, string)>();
-        var json = await Web.GetStringAsync($"https://api.github.com/repos/storytold/{repo}/releases/tags/{Uri.EscapeDataString(tag)}", token);
-        using var document = JsonDocument.Parse(json);
-        foreach (var asset in document.RootElement.GetProperty("assets").EnumerateArray())
+        var release = await GitHubReleases.ReleaseAsync($"storytold/{repo}", tag, token);
+        foreach (var asset in release.GetProperty("assets").EnumerateArray())
         {
             if (asset.TryGetProperty("digest", out var digest) && digest.GetString() is { } text &&
                 text.StartsWith("sha256:", StringComparison.Ordinal))
@@ -232,18 +237,17 @@ public static partial class AppInstaller
     }
 
     /// <summary>Instala un MSI sin preguntas ni reinicio. Si hay otra instalación en marcha (1618), espera y lo reintenta.</summary>
-    private static async Task<int> RunMsiAsync(string file, string log)
+    private static async Task<int> RunMsiAsync(string file, string log, CancellationToken token)
     {
         for (var attempt = 1; ; attempt++)
         {
             var startInfo = new ProcessStartInfo("msiexec.exe") { UseShellExecute = false, CreateNoWindow = true };
             foreach (var argument in new[] { "/i", file, "/qn", "/norestart", "/l*v", log }) startInfo.ArgumentList.Add(argument);
             using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("No se ha podido iniciar Windows Installer.");
-            // No se corta a medias: una instalación interrumpida puede dejar la app rota.
-            await process.WaitForExitAsync();
+            await WaitForInstallerAsync(process, "Windows Installer", token);
             if (process.ExitCode != 1618 || attempt == 4) return process.ExitCode;
             Log.Info("Hay otra instalación en marcha; se espera y se reintenta.");
-            await Task.Delay(TimeSpan.FromSeconds(15));
+            await Task.Delay(TimeSpan.FromSeconds(15), token);
         }
     }
 
@@ -259,26 +263,22 @@ public static partial class AppInstaller
             var release = await ResolveGitHubAsync(app.Key, token);
             Log.Info($"{app.Name} {release.Version}: descargando {release.FileName}…");
 
-            file = Path.Combine(folder, release.FileName);
+            file = Path.Combine(folder, SafeFileName(release.FileName));
             await Web.DownloadAsync(release.Url, file, DownloadProgress(app, context, start, share), token);
+
             context.Report($"{app.Name}: comprobando la descarga…", start + share * 0.7);
-            if (!await MatchesSha512Async(file, release.Sha512, token))
+            using var locked = LockInstaller(file);
+            if (!await MatchesSha512Async(locked, release.Sha512, token))
             {
                 return Fail(app, "la descarga no coincide con la huella SHA-512 publicada y se ha descartado");
             }
 
             context.Report($"{app.Name}: instalando…", start + share * 0.75);
-            var exitCode = await RunSilentSetupAsync(file, "/S");
+            var exitCode = await RunSilentSetupAsync(file, "/S", app.Name, token);
             if (exitCode != 0) return Fail(app, $"el instalador ha terminado con el código {exitCode}");
 
             // El instalador no informa de nada más: se comprueba que la app aparece entre los programas instalados.
-            if (!InstalledPrograms.IsInstalled(app, InstalledPrograms.Read()))
-            {
-                Log.Warning($"{app.Name}: el instalador ha terminado bien, pero no aparece entre los programas instalados.");
-                return new InstallResult(app, InstallOutcome.NotDetected, "No aparece entre los programas instalados.");
-            }
-            Log.Success($"{app.Name} {release.Version} instalada.");
-            return new InstallResult(app, InstallOutcome.Installed, $"Versión {release.Version}.");
+            return await ConfirmAsync(app, $"Versión {release.Version}.", token, checks: 3);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -294,20 +294,16 @@ public static partial class AppInstaller
         }
     }
 
-    private sealed record GitHubRelease(string Version, string FileName, string Url, string Sha512);
+    private sealed record ElectronRelease(string Version, string FileName, string Url, string Sha512);
 
     /// <summary>
     /// Última versión de una app de GitHub hecha con electron-builder. La etiqueta sale de a dónde redirige releases/latest
     /// y el nombre del instalador y su huella, del latest.yml de esa versión: el mismo archivo que usa la propia app para
     /// actualizarse sola. Así no se gastan consultas de la API de GitHub.
     /// </summary>
-    private static async Task<GitHubRelease> ResolveGitHubAsync(string repo, CancellationToken token)
+    private static async Task<ElectronRelease> ResolveGitHubAsync(string repo, CancellationToken token)
     {
-        var latest = await Web.GetRedirectAsync($"https://github.com/{repo}/releases/latest", token)
-                     ?? throw new InvalidOperationException("GitHub no indica cuál es la última versión.");
-        var tagIndex = latest.AbsolutePath.LastIndexOf("/tag/", StringComparison.Ordinal);
-        if (tagIndex < 0) throw new InvalidOperationException("Todavía no hay ninguna versión publicada.");
-        var tag = Uri.UnescapeDataString(latest.AbsolutePath[(tagIndex + 5)..]);
+        var tag = await LatestTagAsync(repo, token);
         var baseUrl = $"https://github.com/{repo}/releases/download/{Uri.EscapeDataString(tag)}/";
 
         var yaml = await Web.GetStringAsync(baseUrl + "latest.yml", token);
@@ -324,30 +320,50 @@ public static partial class AppInstaller
         }
 
         var version = values.GetValueOrDefault("version") is { Length: > 0 } v ? v
-            : VersionNumber().Match(tag) is { Success: true } number ? number.Value : tag;
-        return new GitHubRelease(version, fileName, baseUrl + Uri.EscapeDataString(fileName), sha512);
+            : VersionOf(tag);
+        return new ElectronRelease(version, fileName, baseUrl + Uri.EscapeDataString(fileName), sha512);
     }
 
     /// <summary>Si el archivo tiene la huella SHA-512 que publica electron-builder (en Base64).</summary>
-    private static async Task<bool> MatchesSha512Async(string file, string expected, CancellationToken token)
-    {
-        await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, useAsync: true);
-        return Convert.ToBase64String(await SHA512.HashDataAsync(stream, token)) == expected;
-    }
+    private static async Task<bool> MatchesSha512Async(Stream file, string expected, CancellationToken token) =>
+        Convert.ToBase64String(await SHA512.HashDataAsync(file, token)) == expected;
 
     /// <summary>
     /// Ejecuta un instalador sin ventanas y con su opción para no hacer preguntas. Los de electron-builder (NSIS) usan /S:
     /// instalan para el usuario actual, o para todos si ya estaba instalada así, y no abren la app al terminar (eso solo lo
     /// hacen si además se les pasa --force-run). El de NVIDIA usa -s.
     /// </summary>
-    private static async Task<int> RunSilentSetupAsync(string file, string silentSwitch)
+    private static async Task<int> RunSilentSetupAsync(string file, string silentSwitch, string appName, CancellationToken token)
     {
         var startInfo = new ProcessStartInfo(file) { UseShellExecute = false, CreateNoWindow = true };
         startInfo.ArgumentList.Add(silentSwitch);
         using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("No se ha podido abrir el instalador.");
-        // No se corta a medias: una instalación interrumpida puede dejar la app rota.
-        await process.WaitForExitAsync();
+        await WaitForInstallerAsync(process, $"El instalador de {appName}", token);
         return process.ExitCode;
+    }
+
+    /// <summary>
+    /// Espera a que termine un instalador. No se cierra nunca a medias (una instalación interrumpida puede dejar la app
+    /// rota): si se cancela, o si pasan 30 minutos (se ha colgado con un diálogo que no se ve), Overhaul deja de esperarlo.
+    /// </summary>
+    private static async Task WaitForInstallerAsync(Process process, string name, CancellationToken token)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+        limit.CancelAfter(InstallerTimeout);
+        try
+        {
+            await process.WaitForExitAsync(limit.Token);
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            throw new TimeoutException($"{name} sigue trabajando después de {InstallerTimeout.TotalMinutes:0} minutos: " +
+                                       "Overhaul deja de esperarlo, pero no lo cierra, por si aún está terminando");
+        }
+        catch (OperationCanceledException)
+        {
+            Log.Warning($"{name} seguía trabajando al cancelar: no se cierra, para no dejar la instalación a medias.");
+            throw;
+        }
     }
 
     // ---- winget y Microsoft Store ----
@@ -391,11 +407,12 @@ public static partial class AppInstaller
             var download = await ResolveOfficialAsync(app, token);
             Log.Info($"{app.Name} {download.Version}: descargando {download.FileName}…");
 
-            file = Path.Combine(folder, download.FileName);
+            file = Path.Combine(folder, SafeFileName(download.FileName));
             await Web.DownloadAsync(download.Url, file, DownloadProgress(app, context, start, share), token, download.Referer);
 
             // No publican la huella de sus instaladores: se comprueba que llevan una firma digital válida a su nombre.
             context.Report($"{app.Name}: comprobando la firma digital…", start + share * 0.7);
+            using var locked = LockInstaller(file);
             if (!Authenticode.IsSignedBy(file, download.Signer, out var problem))
             {
                 return Fail(app, $"el instalador descargado no tiene una firma válida de {download.Signer} ({problem}) y se ha descartado");
@@ -404,7 +421,7 @@ public static partial class AppInstaller
             if (IsInteractive(app)) return await RunInteractiveAsync(app, file, download.Version, context);
 
             context.Report($"{app.Name}: instalando…", start + share * 0.75);
-            var exitCode = await RunSilentSetupAsync(file, "-s");
+            var exitCode = await RunSilentSetupAsync(file, "-s", app.Name, token);
             if (exitCode is not (0 or 3010 or 1641)) return Fail(app, $"el instalador ha terminado con el código {exitCode}");
             return await ConfirmAsync(app, $"Versión {download.Version}.{(exitCode != 0 ? " Pide reiniciar el equipo." : "")}", token);
         }
@@ -491,21 +508,30 @@ public static partial class AppInstaller
 
     /// <summary>
     /// Comprueba que una app recién instalada aparece entre los programas instalados: su instalador no siempre lo dice, y
-    /// algunos terminan dejando a otro proceso suyo acabando el trabajo, así que se espera hasta un par de minutos.
+    /// algunos terminan dejando a otro proceso suyo acabando el trabajo, así que se mira cada 5 s (por defecto, durante
+    /// un par de minutos).
     /// </summary>
-    private static async Task<InstallResult> ConfirmAsync(CatalogApp app, string detail, CancellationToken token)
+    private static async Task<InstallResult> ConfirmAsync(CatalogApp app, string detail, CancellationToken token, int checks = 25)
     {
-        for (var attempt = 0; !InstalledPrograms.IsInstalled(app, InstalledPrograms.Read()); attempt++)
+        for (var check = 1; !InstalledPrograms.IsInstalled(app, InstalledPrograms.Read()); check++)
         {
-            if (attempt == 24)
-            {
-                Log.Warning($"{app.Name}: el instalador ha terminado bien, pero no aparece entre los programas instalados.");
-                return new InstallResult(app, InstallOutcome.NotDetected, "No aparece entre los programas instalados.");
-            }
+            if (check >= checks) return NotDetected(app, "el instalador ha terminado bien, pero");
             await Task.Delay(TimeSpan.FromSeconds(5), token);
         }
         Log.Success($"{app.Name} instalada.{(detail.Length > 0 ? " " + detail : "")}");
         return new InstallResult(app, InstallOutcome.Installed, detail.Length > 0 ? detail : "Instalada.");
+    }
+
+    private static InstallResult AlreadyInstalled(CatalogApp app)
+    {
+        Log.Info($"{app.Name} ya está instalada: se omite.");
+        return new InstallResult(app, InstallOutcome.AlreadyInstalled, "Ya estaba instalada.");
+    }
+
+    private static InstallResult NotDetected(CatalogApp app, string reason)
+    {
+        Log.Warning($"{app.Name}: {reason} no aparece entre los programas instalados (puede que se llame de otra forma).");
+        return new InstallResult(app, InstallOutcome.NotDetected, "No aparece entre los programas instalados.");
     }
 
     // ---- Ninite ----
@@ -518,15 +544,8 @@ public static partial class AppInstaller
         var pending = new List<CatalogApp>();
         foreach (var app in apps)
         {
-            if (InstalledPrograms.IsInstalled(app, before))
-            {
-                Log.Info($"{app.Name} ya está instalada: se omite.");
-                results.Add(new InstallResult(app, InstallOutcome.AlreadyInstalled, "Ya estaba instalada."));
-            }
-            else
-            {
-                pending.Add(app);
-            }
+            if (InstalledPrograms.IsInstalled(app, before)) results.Add(AlreadyInstalled(app));
+            else pending.Add(app);
         }
         if (pending.Count == 0) return results;
 
@@ -556,8 +575,7 @@ public static partial class AppInstaller
             }
             else
             {
-                Log.Warning($"{app.Name}: no aparece entre los programas instalados (puede que Ninite haya fallado o que se llame de otra forma).");
-                results.Add(new InstallResult(app, InstallOutcome.NotDetected, "No aparece entre los programas instalados."));
+                results.Add(NotDetected(app, "Ninite ha terminado, pero"));
             }
         }
 
@@ -586,6 +604,13 @@ public static partial class AppInstaller
             context.Report("Ninite: descargando el instalador…", start);
             await Web.DownloadAsync(url, installer, null, token);
 
+            // Se abre como administrador: antes se comprueba que es de verdad de Ninite (su firma digital).
+            using var locked = LockInstaller(installer);
+            if (!Authenticode.IsSignedBy(installer, NiniteSigner, out var problem))
+            {
+                throw new InvalidOperationException($"el instalador descargado no tiene una firma válida de Ninite ({problem}) y se ha descartado");
+            }
+
             context.Report("Ninite está trabajando: sigue su ventana y ciérrala cuando termine", null);
             Log.Info("Se abre Ninite. Cuando termine, cierra su ventana para que Overhaul compruebe el resultado.");
             WindowPin.LetOthersInFront();
@@ -597,8 +622,8 @@ public static partial class AppInstaller
             }
             catch (OperationCanceledException)
             {
-                try { process.Kill(entireProcessTree: true); } catch (Exception) { /* Ya había terminado. */ }
-                Log.Warning("Ninite cerrado a mitad: alguna app puede haber quedado sin instalar o sin actualizar.");
+                // No se cierra: cortarlo a mitad puede dejar alguna app instalada a medias.
+                Log.Warning("Se ha dejado de esperar a Ninite, pero sigue abierto: deja que termine y cierra su ventana.");
                 throw;
             }
         }
@@ -613,7 +638,8 @@ public static partial class AppInstaller
     /// <summary>Última versión publicada de una app que no es de Ninite (ArtCraft o GitHub).</summary>
     internal static async Task<string> LatestVersionAsync(CatalogApp app, CancellationToken token) => app.Source == AppSource.GitHub
         ? (await ResolveGitHubAsync(app.Key, token)).Version
-        : (await ResolveArtCraftAsync(app.Key, token)).Version;
+        // Para ArtCraft basta con la etiqueta (sin leer SHA256SUMS.txt ni gastar consultas de la API).
+        : VersionOf(await LatestTagAsync($"storytold/{app.Key}", token));
 
     /// <summary>Instala encima la última versión de una app que no es de Ninite: su instalador sustituye a la versión anterior.</summary>
     internal static Task<InstallResult> UpdateAsync(CatalogApp app, TaskContext context, double start, double share) =>
@@ -634,6 +660,32 @@ public static partial class AppInstaller
     }
 
     // ---- Utilidades ----
+
+    /// <summary>Quien firma ninite.exe (el «O=» de su certificado).</summary>
+    private const string NiniteSigner = "Secure By Design Inc.";
+
+    /// <summary>La etiqueta de la última versión de un repositorio de GitHub, sin gastar consultas de su API.</summary>
+    private static async Task<string> LatestTagAsync(string repository, CancellationToken token) =>
+        await GitHubReleases.LatestTagAsync(repository, token) ?? throw new InvalidOperationException("todavía no hay ninguna versión publicada");
+
+    private static string VersionOf(string tag) => VersionNumber().Match(tag) is { Success: true } v ? v.Value : tag;
+
+    /// <summary>
+    /// Un nombre de archivo que viene de internet (SHA256SUMS.txt, latest.yml, la web del fabricante): solo vale un nombre,
+    /// sin carpetas. Con «..\» o una ruta entera, el instalador se guardaría (y luego se borraría) fuera de su carpeta.
+    /// </summary>
+    private static string SafeFileName(string name) =>
+        name.Trim('.', ' ').Length > 0 && name == Path.GetFileName(name) && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+            ? name
+            : throw new InvalidOperationException($"el nombre del instalador publicado no es válido («{name}»)");
+
+    /// <summary>
+    /// Abre el instalador descargado de forma que nadie pueda cambiarlo, borrarlo ni renombrarlo mientras siga abierto: se
+    /// comprueba (huella o firma) y se ejecuta sin soltarlo. Está en la carpeta temporal del usuario, donde cualquier
+    /// programa sin permisos de administrador podría cambiarlo entre la comprobación y la instalación, que va como administrador.
+    /// </summary>
+    private static FileStream LockInstaller(string file) =>
+        new(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.Asynchronous);
 
     private static InstallResult Fail(CatalogApp app, string reason)
     {
@@ -668,7 +720,6 @@ public static partial class AppInstaller
         _ => "error de Windows Installer",
     };
 
-    private static string Megabytes(long bytes) => (bytes / 1e6).ToString("0.0", Spanish) + " MB";
 
     private static void TryDelete(string file)
     {

@@ -2,97 +2,155 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:apps="clr-namespace:Overhaul.Services.Apps">
-    <StackPanel DataContext="{x:Static apps:AppsState.Current}">
+    <Grid DataContext="{x:Static apps:AppsState.Current}">
+        <StackPanel>
 
-        <!-- Cabecera: buscador, selección e instalación -->
-        <Border Style="{StaticResource Card}">
-            <StackPanel>
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                        <Button Content="Quitar selección" Margin="0,0,8,0" Click="ClearSelection_Click" />
-                        <Button Content="{Binding InstallText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110"
-                                Click="Install_Click" IsEnabled="{Binding CanInstall}" />
-                    </StackPanel>
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="{Binding SelectionText}" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                                   Text="Casi todas se instalan solas, una a una. Las de Ninite se instalan juntas con la ventana de Ninite: ciérrala cuando termine. La de AMD abre su instalador al final para que sigas sus pasos. En «Drivers y hardware» solo salen las que sirven para este equipo. La selección se recuerda para la próxima vez." />
-                    </StackPanel>
-                </DockPanel>
-                <DockPanel Margin="0,16,0,0">
-                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE721;" Margin="0,0,10,0"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Width="320" HorizontalAlignment="Left"
-                             ToolTip="Buscar una app por su nombre" />
-                </DockPanel>
+            <!-- Cabecera: selección, instalación y buscador -->
+            <Border x:Name="Header" Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Button Content="Quitar selección" Margin="0,0,8,0" Click="ClearSelection_Click" IsEnabled="{Binding CanClear}"
+                                    ToolTip="Quita las casillas marcadas. Las apps que ya tienes instaladas se siguen recordando para cuando formatees." />
+                            <Button Content="{Binding InstallText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110"
+                                    Click="Install_Click" IsEnabled="{Binding CanInstall}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding SelectionText}" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,0,16,0"
+                                   VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,8,0,0"
+                               Text="Casi todas se instalan solas, una a una. Las de Ninite se instalan juntas con la ventana de Ninite: ciérrala cuando termine. La de AMD abre su instalador al final para que sigas sus pasos. En «Drivers y hardware» solo salen las que sirven para este equipo. La selección se recuerda para la próxima vez, también la de las apps que ya tienes (para cuando formatees)." />
+                    <DockPanel Margin="0,16,0,0">
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE721;" Margin="0,0,10,0"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <Grid Width="320" HorizontalAlignment="Left">
+                            <TextBox x:Name="SearchBox" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="Buscar por nombre, para qué sirve o categoría"
+                                     AutomationProperties.Name="Buscar una app por nombre, para qué sirve o categoría" />
+                            <TextBlock Text="Buscar una app («pdf», «navegador», «música»…)" IsHitTestVisible="False" Margin="12,0,8,0"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Cargando / error / sin resultados -->
+            <StackPanel Orientation="Horizontal" Margin="4,16,0,0"
+                        Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}">
+                <ProgressBar IsIndeterminate="True" Width="120" VerticalAlignment="Center" />
+                <TextBlock Text="Cargando el catálogo de Ninite y ArtCraft…" Style="{StaticResource SecondaryText}" Margin="12,0,0,0" />
             </StackPanel>
-        </Border>
+            <Border Style="{StaticResource Card}" Margin="0,12,0,0"
+                    Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Reintentar" Click="Retry_Click" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Margin="0,0,16,0"
+                               Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                </DockPanel>
+            </Border>
+            <TextBlock Text="{Binding NoResultsText}" Style="{StaticResource SecondaryText}" Margin="4,16,0,0"
+                       Visibility="{Binding HasNoResults, Converter={StaticResource BoolToVisibility}}" />
 
-        <!-- Cargando / error -->
-        <StackPanel Orientation="Horizontal" Margin="4,16,0,0"
-                    Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}">
-            <ProgressBar IsIndeterminate="True" Width="120" VerticalAlignment="Center" />
-            <TextBlock Text="Cargando el catálogo de Ninite y ArtCraft…" Style="{StaticResource SecondaryText}" Margin="12,0,0,0" />
+            <!-- Categorías -->
+            <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" Margin="0,12,0,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,8"
+                                Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Name}" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,0,0,10" />
+                                <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <CheckBox Width="230" Margin="0,0,8,8" VerticalContentAlignment="Center"
+                                                      IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanSelect}"
+                                                      ToolTip="{Binding Tooltip}" ToolTipService.ShowOnDisabled="True"
+                                                      AutomationProperties.Name="{Binding SpokenName}"
+                                                      AutomationProperties.HelpText="{Binding Tooltip}"
+                                                      Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}">
+                                                <DockPanel>
+                                                    <!-- Logo de la app (o un icono genérico mientras no lo hay) -->
+                                                    <Grid DockPanel.Dock="Left" Width="24" Height="24" Margin="0,0,10,0" VerticalAlignment="Center">
+                                                        <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality" />
+                                                        <TextBlock Style="{StaticResource IconText}" Text="&#xE71D;" HorizontalAlignment="Center"
+                                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                                   Visibility="{Binding HasNoIcon, Converter={StaticResource BoolToVisibility}}" />
+                                                    </Grid>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                        <WrapPanel>
+                                                            <TextBlock Text="{Binding SourceText}" FontSize="11"
+                                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                            <TextBlock Text="{Binding Status, StringFormat='· {0}'}" FontSize="11" Margin="4,0,0,0"
+                                                                       Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                                       Visibility="{Binding HasStatus, Converter={StaticResource BoolToVisibility}}" />
+                                                            <TextBlock Text="· Instalada" FontSize="11" Margin="4,0,0,0"
+                                                                       Foreground="{DynamicResource SystemFillColorSuccessBrush}"
+                                                                       Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVisibility}}" />
+                                                        </WrapPanel>
+                                                        <!-- Cómo ha ido la última instalación (el detalle, en el tooltip) -->
+                                                        <TextBlock Text="{Binding ResultText}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                                                   Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding ResultKind}" Value="Good">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding ResultKind}" Value="Bad">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </CheckBox>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Hueco para que la barra flotante no tape las últimas apps -->
+            <Border x:Name="BarSpace" Height="0" />
         </StackPanel>
-        <Border Style="{StaticResource Card}" Margin="0,12,0,0"
-                Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+
+        <!-- Barra flotante: con apps marcadas y la cabecera fuera de la vista, Instalar sigue a mano abajo -->
+        <Border x:Name="FloatingBar" VerticalAlignment="Top" Visibility="Collapsed" CornerRadius="8" BorderThickness="1"
+                Padding="20,12" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="BarOffset" />
+            </Border.RenderTransform>
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Reintentar" Click="Retry_Click" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Margin="0,0,16,0"
-                           Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                <Button DockPanel.Dock="Right" Content="{Binding InstallText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110"
+                        Click="Install_Click" IsEnabled="{Binding CanInstall}" />
+                <TextBlock Text="{Binding SelectionText}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center"
+                           Margin="0,0,16,0" TextTrimming="CharacterEllipsis" />
             </DockPanel>
         </Border>
-
-        <!-- Categorías -->
-        <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" Margin="0,12,0,0">
-            <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,8"
-                            Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel>
-                            <TextBlock Text="{Binding Name}" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,0,0,10" />
-                            <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <CheckBox Width="230" Margin="0,0,8,8" VerticalContentAlignment="Center"
-                                                  IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanSelect}"
-                                                  ToolTip="{Binding Tooltip}" ToolTipService.ShowOnDisabled="True"
-                                                  Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}">
-                                            <DockPanel>
-                                                <!-- Logo de la app (o un icono genérico mientras no lo hay) -->
-                                                <Grid DockPanel.Dock="Left" Width="24" Height="24" Margin="0,0,10,0" VerticalAlignment="Center">
-                                                    <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality" />
-                                                    <TextBlock Style="{StaticResource IconText}" Text="&#xE71D;" HorizontalAlignment="Center"
-                                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                               Visibility="{Binding HasNoIcon, Converter={StaticResource BoolToVisibility}}" />
-                                                </Grid>
-                                                <StackPanel>
-                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                                <WrapPanel>
-                                                    <TextBlock Text="{Binding SourceText}" FontSize="11"
-                                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                                                    <TextBlock Text="{Binding Status, StringFormat='· {0}'}" FontSize="11" Margin="4,0,0,0"
-                                                               Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                                                               Visibility="{Binding HasStatus, Converter={StaticResource BoolToVisibility}}" />
-                                                    <TextBlock Text="· Instalada" FontSize="11" Margin="4,0,0,0"
-                                                               Foreground="{DynamicResource SystemFillColorSuccessBrush}"
-                                                               Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVisibility}}" />
-                                                </WrapPanel>
-                                                </StackPanel>
-                                            </DockPanel>
-                                        </CheckBox>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
-    </StackPanel>
+    </Grid>
 </UserControl>

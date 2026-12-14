@@ -71,11 +71,8 @@ internal static partial class OemDrivers
 
     public static OemMachine Detect()
     {
-        var system = Wmi.First("SELECT Manufacturer, Model FROM Win32_ComputerSystem");
-        var product = Wmi.First("SELECT Version FROM Win32_ComputerSystemProduct");
-        var brand = DriverScanner.Brand(system.Text("Manufacturer"));
-        // En los Lenovo el modelo es un código (20XW…) y el nombre comercial (ThinkPad X1…) va en la versión.
-        var model = $"{MachineInfo.Clean(system.Text("Model"))} {MachineInfo.Clean(product.Text("Version"))}".Trim();
+        var (manufacturer, model) = MachineInfo.ComputerModel();
+        var brand = DriverScanner.Brand(manufacturer);
         Log.Debug($"Drivers del fabricante: {brand} «{model}».");
 
 #if DEBUG
