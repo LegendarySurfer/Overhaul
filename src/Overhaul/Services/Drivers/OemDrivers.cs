@@ -259,19 +259,15 @@ internal static partial class OemDrivers
     public static async Task<int> RunAsync(string file, IEnumerable<string> arguments, TaskContext context, TimeSpan timeout,
         bool cancellable)
     {
-        var startInfo = new ProcessStartInfo(file)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            WorkingDirectory = Path.GetDirectoryName(file) ?? "",
-        };
+        var startInfo = new ProcessStartInfo(file) { WorkingDirectory = Path.GetDirectoryName(file) ?? "" };
         foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
         Log.Debug($"Ejecutando {Path.GetFileName(file)} {string.Join(" ", startInfo.ArgumentList)}");
-
-        Process process;
         try
         {
-            process = Process.Start(startInfo) ?? throw new InvalidOperationException($"no se ha podido abrir {Path.GetFileName(file)}");
+            var (code, _) = await ProcessRunner.RunAsync(startInfo, cancellable ? context.Token : CancellationToken.None, timeout,
+                killOnTimeout: cancellable);
+            Log.Debug($"{Path.GetFileName(file)} ha terminado con el código {code}.");
+            return code;
         }
         catch (Win32Exception ex)
         {
@@ -279,28 +275,13 @@ internal static partial class OemDrivers
                 ? $"{Path.GetFileName(file)} necesita que Overhaul se ejecute como administrador"
                 : $"no se ha podido abrir {Path.GetFileName(file)}: {ex.Message}");
         }
-        using var _ = process;
-        using var limit = cancellable ? CancellationTokenSource.CreateLinkedTokenSource(context.Token) : new CancellationTokenSource();
-        limit.CancelAfter(timeout);
-        try
+        catch (ProcessStillRunningException ex)
         {
-            await process.WaitForExitAsync(limit.Token);
+            // Sigue usando su carpeta de trabajo: no se borra hasta que termine (ver TryDeleteFolder).
+            _stillRunning = ex.Process;
+            throw new TimeoutException($"{Path.GetFileName(file)} lleva más de {timeout.TotalMinutes:0} minutos y sigue trabajando en " +
+                                       "segundo plano: no apagues ni reinicies el equipo hasta que termine (se ve en el Administrador de tareas)");
         }
-        catch (OperationCanceledException)
-        {
-            if (!cancellable)
-            {
-                // Sigue usando su carpeta de trabajo: no se borra hasta que termine (ver TryDeleteFolder).
-                try { _stillRunning = Process.GetProcessById(process.Id); } catch (ArgumentException) { /* Ya ha terminado. */ }
-                throw new TimeoutException($"{Path.GetFileName(file)} lleva más de {timeout.TotalMinutes:0} minutos y sigue trabajando en " +
-                                           "segundo plano: no apagues ni reinicies el equipo hasta que termine (se ve en el Administrador de tareas)");
-            }
-            try { process.Kill(entireProcessTree: true); } catch (Exception) { /* Ya había terminado. */ }
-            context.Token.ThrowIfCancellationRequested();
-            throw new TimeoutException($"{Path.GetFileName(file)} no ha terminado en {timeout.TotalMinutes:0} minutos y se ha detenido");
-        }
-        Log.Debug($"{Path.GetFileName(file)} ha terminado con el código {process.ExitCode}.");
-        return process.ExitCode;
     }
 
     /// <summary>

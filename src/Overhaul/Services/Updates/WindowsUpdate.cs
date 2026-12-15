@@ -19,7 +19,8 @@ public sealed record WindowsUpdateInfo(
     string Title,
     string Detail,
     bool MayRequireReboot,
-    object Com);
+    object Com,
+    bool IsDriver = false);
 
 /// <summary>
 /// Un driver que ofrece Windows Update, con lo necesario para saber a qué dispositivo va.
@@ -62,7 +63,6 @@ internal static partial class WindowsUpdate
     /// <summary>Lo más que se espera a una búsqueda: si Windows Update se queda colgado, Overhaul no se queda ocupado para siempre.</summary>
     private static readonly TimeSpan SearchLimit = TimeSpan.FromMinutes(30);
 
-    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
     private static dynamic? _session;
 
     private static dynamic Session => _session ??= CreateSession();
@@ -160,26 +160,20 @@ internal static partial class WindowsUpdate
             try
             {
                 object com = result.Updates.Item(i);
+                // Describe ya lee lo común; aquí solo lo que hace falta para saber a qué pieza va.
+                var info = Describe(com, out var driver);
+                if (driver is null) continue;
                 dynamic update = com;
-                string title = update.Title;
-                string hardwareId = (string?)update.DriverHardwareID ?? "";
-                string model = Clean(update.DriverModel);
-                string driverClass = (string?)update.DriverClass ?? "";
-                string manufacturer = Clean(update.DriverManufacturer);
-                object? verDate = update.DriverVerDate;
-                bool optional = update.BrowseOnly;
-                decimal size = update.MaxDownloadSize;
-                bool downloaded = update.IsDownloaded;
                 offers.Add(new WindowsDriverOffer(
-                    Describe(com),
-                    hardwareId,
-                    model,
-                    driverClass,
-                    manufacturer,
-                    AnyVersion().Matches(title) is { Count: > 0 } versions ? versions[^1].Value : "",
-                    verDate is DateTime date && date.Year > 2000 ? date : null,
-                    optional,
-                    downloaded ? "ya descargado" : FormatSize(size)));
+                    info,
+                    (string?)update.DriverHardwareID ?? "",
+                    driver.Model,
+                    (string?)update.DriverClass ?? "",
+                    driver.Manufacturer,
+                    AnyVersion().Matches(driver.Title) is { Count: > 0 } versions ? versions[^1].Value : "",
+                    driver.Date,
+                    driver.IsOptional,
+                    driver.SizeText));
             }
             catch (Exception ex)
             {
@@ -239,8 +233,14 @@ internal static partial class WindowsUpdate
         return result;
     }
 
-    private static WindowsUpdateInfo Describe(object com)
+    /// <summary>Lo que se lee de un driver al describirlo, para no volver a pedírselo a Windows Update en SearchDrivers.</summary>
+    private sealed record DriverFields(string Title, string Model, string Manufacturer, DateTime? Date, bool IsOptional, string SizeText);
+
+    private static WindowsUpdateInfo Describe(object com) => Describe(com, out _);
+
+    private static WindowsUpdateInfo Describe(object com, out DriverFields? driver)
     {
+        driver = null;
         dynamic update = com;
         string id = update.Identity.UpdateID;
         string title = update.Title;
@@ -265,7 +265,9 @@ internal static partial class WindowsUpdate
 
         decimal size = update.MaxDownloadSize;
         bool downloaded = update.IsDownloaded;
-        var sizeText = downloaded ? "ya descargada" : FormatSize(size);
+        // MaxDownloadSize es el máximo: en las de Defender son las definiciones completas (más de 1 GB), aunque lo normal es
+        // que se descargue solo la diferencia, de pocos MB. Para no asustar, en esas no se pone.
+        var sizeText = downloaded ? isDriver ? "ya descargado" : "ya descargada" : kind == UpdateKind.Defender ? "" : FormatSize(size);
 
         if (isDriver)
         {
@@ -274,16 +276,18 @@ internal static partial class WindowsUpdate
             string model = Clean(update.DriverModel);
             string manufacturer = Clean(update.DriverManufacturer);
             var version = DriverVersion().Match(title) is { Success: true } m ? $"versión {m.Groups[1].Value}" : "";
-            var date = update.DriverVerDate is DateTime d && d.Year > 2000 ? $"del {d:dd/MM/yyyy}" : "";
-            var detail = Join(manufacturer.Length > 0 ? $"Driver de {manufacturer}" : "Driver", version, date, sizeText);
-            return new WindowsUpdateInfo(id, kind, model.Length > 0 ? model : title, detail, rebootBehavior != 0, com);
+            DateTime? verDate = update.DriverVerDate is DateTime d && d.Year > 2000 ? d : null;
+            var date = verDate is { } day ? $"del {day:dd/MM/yyyy}" : "";
+            var detail = MachineInfo.JoinParts(manufacturer.Length > 0 ? $"Driver de {manufacturer}" : "Driver", version, date, sizeText);
+            driver = new DriverFields(title, model, manufacturer, verDate, browseOnly, sizeText);
+            return new WindowsUpdateInfo(id, kind, model.Length > 0 ? model : title, detail, rebootBehavior != 0, com, IsDriver: true);
         }
 
         var kbs = new List<string>();
         int kbCount = update.KBArticleIDs.Count;
         for (var i = 0; i < kbCount; i++) kbs.Add("KB" + (string)update.KBArticleIDs.Item(i));
         var reboot = rebootBehavior != 0 ? "pide reiniciar" : "";
-        return new WindowsUpdateInfo(id, kind, title, Join(string.Join(", ", kbs), sizeText, reboot), rebootBehavior != 0, com);
+        return new WindowsUpdateInfo(id, kind, title, MachineInfo.JoinParts(string.Join(", ", kbs), sizeText, reboot), rebootBehavior != 0, com);
     }
 
     // ---- Instalar ----
@@ -388,7 +392,7 @@ internal static partial class WindowsUpdate
     // ---- Utilidades ----
 
     /// <summary>Explicación de los errores más habituales de Windows Update.</summary>
-    public static string ErrorText(int hresult) => unchecked((uint)hresult) switch
+    private static string ErrorText(int hresult) => unchecked((uint)hresult) switch
     {
         0x8024402C or 0x80072EFD or 0x80072EE2 or 0x80072EE7 or 0x8024401C or 0x80244022 => "no hay conexión con Windows Update (revisa internet)",
         0x80070422 => "el servicio de Windows Update está desactivado",
@@ -405,9 +409,9 @@ internal static partial class WindowsUpdate
     private static string FormatSize(decimal bytes) => bytes switch
     {
         <= 0 => "",
-        < 1_000_000 => $"{Math.Max(1, Math.Round(bytes / 1000)).ToString("0", Spanish)} KB",
-        < 1_000_000_000 => $"{(bytes / 1_000_000).ToString("0", Spanish)} MB",
-        _ => $"{(bytes / 1_000_000_000).ToString("0.0", Spanish)} GB",
+        < 1_000_000 => $"{Math.Max(1, Math.Round(bytes / 1000)).ToString("0", MachineInfo.Spanish)} KB",
+        < 1_000_000_000 => $"{(bytes / 1_000_000).ToString("0", MachineInfo.Spanish)} MB",
+        _ => $"{(bytes / 1_000_000_000).ToString("0.0", MachineInfo.Spanish)} GB",
     };
 
     /// <summary>Nombre de dispositivo limpio y con espacio antes del paréntesis: «Dell P2412H(Digital)» → «Dell P2412H (Digital)».</summary>
@@ -416,8 +420,6 @@ internal static partial class WindowsUpdate
 
     [GeneratedRegex(@"(?<=\S)\(")]
     private static partial Regex SpaceBeforeParenthesis();
-
-    private static string Join(params string[] parts) => string.Join(" · ", parts.Where(p => p.Length > 0));
 
     [GeneratedRegex(@"\((\d+(?:\.\d+){2,})\)")]
     private static partial Regex DriverVersion();

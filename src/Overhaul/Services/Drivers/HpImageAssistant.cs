@@ -19,8 +19,6 @@ internal sealed partial class HpImageAssistant : IOemTool
     // Sin «Accessories» (los accesorios conectados, como las bases), que HPIA tampoco incluye en «All».
     private const string Categories = "/Category:BIOS,Drivers,Firmware,Software";
 
-    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
-
     public string Name => "HP Image Assistant";
 
     public string Description =>
@@ -105,7 +103,7 @@ internal sealed partial class HpImageAssistant : IOemTool
                 256 or 257 => OemDrivers.All(updates, UpdateItemState.Installed, "Ya no hace falta: HP ya no la propone"),
                 // Alguna no se ha instalado: se vuelve a analizar el equipo para saber cuáles.
                 3011 or 3020 => await CheckAsync(program, updates, code, context),
-                _ => OemDrivers.All(updates, UpdateItemState.Failed, Capitalize(Failure(code).Message)),
+                _ => OemDrivers.All(updates, UpdateItemState.Failed, MachineInfo.Capitalize(Failure(code).Message)),
             };
         }
         finally
@@ -149,7 +147,8 @@ internal sealed partial class HpImageAssistant : IOemTool
     /// programa y esa carpeta (hay que borrarla al acabar). En datos\descargas\HPIA se guarda la SoftPaq tal como la
     /// publica HP, firmada: como Overhaul va en un USB, lo que hay ahí lo puede cambiar cualquiera, así que su firma se
     /// comprueba cada vez y el programa (con sus DLL) solo se ejecuta desde la copia descomprimida en la carpeta protegida.
-    /// Si no está, no es de HP o HP tiene una versión más nueva, se descarga. Si la web de HP no responde, vale la que haya.
+    /// Si no está, no es de HP o HP tiene una versión más nueva, se descarga. Si la web de HP no responde o la descarga de
+    /// la nueva falla, vale la que haya.
     /// </summary>
     private static async Task<(string Program, string Work)> EnsureAsync(TaskContext context)
     {
@@ -178,7 +177,15 @@ internal sealed partial class HpImageAssistant : IOemTool
             {
                 throw new InvalidOperationException("no se ha podido averiguar en la web de HP cuál es la última versión de HP Image Assistant");
             }
-            saved = (await DownloadAsync(download.Version, download.Url, context), Version.Parse(download.Version));
+            try
+            {
+                saved = (await DownloadAsync(download.Version, download.Url, context), Version.Parse(download.Version));
+            }
+            catch (Exception ex) when (saved is not null && !token.IsCancellationRequested)
+            {
+                // La nueva no ha llegado, pero la guardada sirve igual.
+                Log.Warning($"No se ha podido descargar HP Image Assistant {download.Version} ({ex.Message.TrimEnd('.')}): se usa la {saved.Value.Version}, que ya estaba guardada.");
+            }
         }
         return await ExtractAsync(saved.Value.File, context);
     }
@@ -339,9 +346,7 @@ internal sealed partial class HpImageAssistant : IOemTool
         _ => new InvalidOperationException($"HP Image Assistant ha terminado con el código {code}"),
     };
 
-    private static string Capitalize(string text) => text.Length > 0 ? char.ToUpper(text[0], Spanish) + text[1..] : text;
-
-    private static string Megabytes(long bytes) => (bytes / 1e6).ToString("0.0", Spanish) + " MB";
+    private static string Megabytes(long bytes) => (bytes / 1e6).ToString("0.0", MachineInfo.Spanish) + " MB";
 
     // https://hpia.hpcloud.hp.com/downloads/hpia/hp-hpia-5.3.7.exe (o un enlace relativo a la página)
     [GeneratedRegex(@"(?<url>[^""'\s<>=]*hp-hpia-(?<version>\d+(?:\.\d+)+)\.exe)", RegexOptions.IgnoreCase)]

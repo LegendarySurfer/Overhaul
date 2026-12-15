@@ -168,26 +168,9 @@ Una categoría nueva dentro de *Apps* para trabajar con placas y aparatos conect
 > 💡 La BIOS nunca se marca sola: si se va la luz mientras se actualiza, la placa puede quedar inservible. En los portátiles
 > se prefiere el driver de gráfica del fabricante del equipo, y en los sobremesa, el último de NVIDIA, AMD o Intel.
 
-**Detalles pendientes** (vistos en la auditoría de Actualizar; ninguno rompe nada):
+**Falta probar** (como administrador):
 
-- [ ] HP: si hay versión nueva de HP Image Assistant pero su descarga falla, seguir con la que ya está guardada en vez de fallar
-- [ ] Microsoft Store: preparar la conexión con la Store dentro de la tarea, para que si falla salga en la tarjeta y no en una ventana de error
-- [ ] Los drivers de Windows Update salen en las dos pestañas y se buscan dos veces: quitarlos de «Windows y aplicaciones» y
-  poner un enlace «Ver en Drivers»
-- [ ] Defender enseña el tamaño máximo que da Windows (1,7 GB) aunque se descarga mucho menos: no mostrar su tamaño
-- [ ] Detalles de cada driver (los dispositivos que lo usan y su identificador) en un desplegable al que se llegue con el
-  teclado y el Narrador, en vez de solo al pasar el ratón
-- [ ] Textos: el historial repite la fecha («buscó el 14/12/2026 a las 10:49 e instaló el 14/12/2026 a las 10:51»),
-  «Aplicaciones» sale dos veces (tarjeta y grupo), el estado largo de un driver deja el nombre muy estrecho y el detalle de
-  Windows Update no pasa a la línea siguiente
-- [ ] Unir código repetido: `Plural` (7 copias), `Join` (3), `Capitalize` (2, con culturas distintas), `Spanish` (4, ya está
-  `MachineInfo.Spanish`), las tres copias de ejecutar un proceso con tiempo límite y las cuatro de «abrir enlace»; pasar los
-  argumentos de winget con `ArgumentList`
-- [ ] Limpieza menor: hacer privados `Winget.ErrorText`, `WindowsUpdate.ErrorText` y `DriverScanner.ShortVendor`; quitar
-  `Plural(failed, "con error", "con error")` y los `TextWrapping` que ya trae el estilo
-- [ ] No repetir consultas: los datos fijos del equipo (modelo, BIOS, placa) se leen en cada búsqueda de drivers y las
-  propiedades de cada driver de Windows Update se leen dos veces
-- [ ] Falta probar como administrador: la descarga real de HP Image Assistant en un HP profesional, Lenovo System Update en un
+- [ ] La descarga real de HP Image Assistant en un HP profesional, Lenovo System Update en un
   ThinkPad y las instalaciones reales de Windows Update, winget y la Store
 
 ### 📡 Red e IoT · versión 0.4

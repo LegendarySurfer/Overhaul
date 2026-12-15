@@ -21,6 +21,15 @@ public sealed class UpdateItem(string title, string detail, object source, bool 
 
     public object Source { get; } = source;
     public string Title { get; } = title;
+
+    /// <summary>Lo que lee el Narrador en la casilla: el título, o algo más completo si el título solo no se entiende.</summary>
+    public string SpokenName
+    {
+        get => _spokenName ?? Title;
+        init => _spokenName = value;
+    }
+
+    private readonly string? _spokenName;
     public string Detail { get; } = detail;
 
     /// <summary>Las ya instaladas no se pueden volver a marcar; las que han fallado, sí (para reintentar).</summary>
@@ -83,14 +92,14 @@ public sealed class UpdatesState : INotifyPropertyChanged
     private static readonly (UpdateKind Kind, string Name, string Description, bool Checked)[] GroupInfo =
     [
         (UpdateKind.Quality, "Seguridad y calidad", "Las acumulativas y las de seguridad de Windows: las más importantes.", true),
-        (UpdateKind.Driver, "Drivers", "Los que Windows Update tiene para el hardware de este equipo.", true),
         (UpdateKind.Defender, "Microsoft Defender", "Definiciones del antivirus de Windows.", true),
-        (UpdateKind.Optional, "Opcionales", "Mejoras y drivers en prueba. Microsoft solo las recomienda si tienes algún problema con el equipo.", false),
+        (UpdateKind.Optional, "Opcionales", "Mejoras en prueba. Microsoft solo las recomienda si tienes algún problema con el equipo.", false),
         (UpdateKind.Upgrade, "Nueva versión de Windows", "Una actualización grande, como pasar de 24H2 a 25H2. Tarda bastante: mejor hacerla con calma.", false),
     ];
 
     private List<UpdateItem> _items = [];
     private bool _searching;
+    private int _drivers;
 
     private UpdatesState()
     {
@@ -131,7 +140,7 @@ public sealed class UpdatesState : INotifyPropertyChanged
             if (_items.Count == 0) return "Windows está al día: no hay actualizaciones pendientes.";
             var pending = _items.Count(i => i.CanSelect);
             if (pending == 0) return "Todas las actualizaciones encontradas están instaladas.";
-            return $"{Plural(pending, "actualización pendiente", "actualizaciones pendientes")} · {Plural(SelectedCount, "marcada", "marcadas")}.";
+            return $"{MachineInfo.Plural(pending, "actualización pendiente", "actualizaciones pendientes")} · {MachineInfo.Plural(SelectedCount, "marcada", "marcadas")}.";
         }
     }
 
@@ -140,13 +149,26 @@ public sealed class UpdatesState : INotifyPropertyChanged
         get
         {
             var parts = new List<string>();
-            if (Status?.LastSearch is { } search) parts.Add($"Windows buscó por última vez el {search:dd/MM/yyyy} a las {search:HH:mm}");
-            if (Status?.LastInstall is { } install) parts.Add($"instaló el {install:dd/MM/yyyy} a las {install:HH:mm}");
-            return parts.Count > 0 ? string.Join(" e ", parts) + "." : "";
+            var search = Status?.LastSearch;
+            if (search is { } searched) parts.Add($"Windows buscó por última vez el {searched:dd/MM/yyyy} a las {searched:HH:mm}");
+            if (Status?.LastInstall is { } install)
+            {
+                // El mismo día no se repite la fecha: «buscó el 14/12/2026 a las 10:49 e instaló a las 10:51».
+                parts.Add(search?.Date == install.Date ? $"instaló a las {install:HH:mm}" : $"instaló el {install:dd/MM/yyyy} a las {install:HH:mm}");
+            }
+            if (parts.Count == 0) return "";
+            var text = string.Join(" e ", parts) + ".";
+            return search is null ? MachineInfo.Capitalize(text) : text;
         }
     }
 
     public bool HasHistory => HistoryText.Length > 0;
+
+    /// <summary>Los drivers no salen aquí sino en la pestaña Drivers, con la pieza a la que va cada uno: aquí solo se avisa.</summary>
+    public bool HasDrivers => _drivers > 0;
+    public string DriversText => _drivers == 1
+        ? "Windows Update también tiene un driver para este equipo: se instala desde la pestaña Drivers, con la pieza a la que va."
+        : $"Windows Update también tiene {_drivers} drivers para este equipo: se instalan desde la pestaña Drivers, con la pieza a la que va cada uno.";
 
     /// <summary>Lee el estado (reinicio pendiente, últimas búsquedas…) sin buscar nada. Se llama al abrir la sección.</summary>
     public async Task LoadStatusAsync()
@@ -181,14 +203,17 @@ public sealed class UpdatesState : INotifyPropertyChanged
         if (outcome == TaskOutcome.Completed && found is not null)
         {
             HasSearched = true;
-            _items = found.Select(u => new UpdateItem(u.Title, u.Detail, u, GroupInfo.First(g => g.Kind == u.Kind).Checked, SelectionChanged)).ToList();
+            _drivers = found.Count(u => u.IsDriver);
+            _items = found.Where(u => !u.IsDriver)
+                .Select(u => new UpdateItem(u.Title, u.Detail, u, GroupInfo.First(g => g.Kind == u.Kind).Checked, SelectionChanged)).ToList();
             Groups = GroupInfo
                 .Select(g => new UpdateGroup(g.Name, g.Description, _items.Where(i => ((WindowsUpdateInfo)i.Source).Kind == g.Kind).ToList()))
                 .Where(g => g.Items.Count > 0)
                 .ToList();
-            Log.Info(found.Count == 0
+            Log.Info((_items.Count == 0
                 ? "Windows está al día: no hay actualizaciones pendientes."
-                : $"Windows Update: {string.Join(", ", Groups.Select(g => $"{g.Name.ToLowerInvariant()} ({g.Items.Count})"))}.");
+                : $"Windows Update: {string.Join(", ", Groups.Select(g => $"{g.Name.ToLowerInvariant()} ({g.Items.Count})"))}.")
+                + (_drivers > 0 ? $" Drivers: {_drivers}, en la pestaña Drivers." : ""));
         }
         else if (outcome == TaskOutcome.Failed)
         {
@@ -205,7 +230,7 @@ public sealed class UpdatesState : INotifyPropertyChanged
         var pending = _items.Count(i => i.CanSelect);
         Checks.CheckResults.Record(Checks.CheckResults.WindowsUpdate,
             pending > 0 || RebootPending ? Checks.CheckStatus.Warning : Checks.CheckStatus.Good,
-            pending > 0 ? $"{Plural(pending, "actualización pendiente", "actualizaciones pendientes")}."
+            pending > 0 ? $"{MachineInfo.Plural(pending, "actualización pendiente", "actualizaciones pendientes")}."
             : RebootPending ? "Falta reiniciar el equipo para terminar de instalar."
             : "Windows está al día.");
     }
@@ -247,7 +272,7 @@ public sealed class UpdatesState : INotifyPropertyChanged
         var failed = results.Count(r => !r.Succeeded);
         if (results.Count > 0)
         {
-            var summary = $"Windows Update: {Plural(installed, "instalada", "instaladas")}" + (failed > 0 ? $", {Plural(failed, "con error", "con error")}" : "");
+            var summary = $"Windows Update: {MachineInfo.Plural(installed, "instalada", "instaladas")}" + (failed > 0 ? $", {failed} con error" : "");
             if (failed > 0) Log.Warning(summary + ".");
             else Log.Success(summary + ".");
         }
@@ -278,8 +303,6 @@ public sealed class UpdatesState : INotifyPropertyChanged
             Notify(name);
         }
     }
-
-    private static string Plural(int count, string singular, string plural) => $"{count} {(count == 1 ? singular : plural)}";
 
     private void NotifyAll() => Notify("");
 

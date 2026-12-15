@@ -452,14 +452,14 @@ public sealed class NetworkState : INotifyPropertyChanged
         var newOnes = Devices.Where(d => d.IsNew).ToList();
         var parts = new List<string>
         {
-            Plural(found.Count, "aparato encontrado", "aparatos encontrados"),
-            Plural(ping, "responde al ping", "responden al ping"),
+            MachineInfo.Plural(found.Count, "aparato encontrado", "aparatos encontrados"),
+            MachineInfo.Plural(ping, "responde al ping", "responden al ping"),
             $"{named} con nombre",
             restored ? $"{identified} con fabricante" : VendorsText(identified),
             $"{withServices} con servicios",
         };
-        if (newOnes.Count > 0) parts.Add(Plural(newOnes.Count, "nuevo", "nuevos"));
-        if (memory.Offline.Count > 0) parts.Add(Plural(memory.Offline.Count, "apagado o desconectado", "apagados o desconectados"));
+        if (newOnes.Count > 0) parts.Add(MachineInfo.Plural(newOnes.Count, "nuevo", "nuevos"));
+        if (memory.Offline.Count > 0) parts.Add(MachineInfo.Plural(memory.Offline.Count, "apagado o desconectado", "apagados o desconectados"));
         var when = restored ? DeviceView.When(scannedAt) : $"a las {scannedAt:HH:mm}";
         Summary = string.Join(" · ", parts) + $" · escaneado {when} en {duration.TotalSeconds:0} s.";
 
@@ -491,9 +491,9 @@ public sealed class NetworkState : INotifyPropertyChanged
         Notify(nameof(Devices), nameof(HasDevices), nameof(Summary), nameof(HasSummary), nameof(Notes));
         if (restored) return;
 
-        Log.Info($"Red {network.NetworkText}: {Plural(found.Count, "aparato", "aparatos")} ({Plural(ping, "responde", "responden")} al ping, " +
+        Log.Info($"Red {network.NetworkText}: {MachineInfo.Plural(found.Count, "aparato", "aparatos")} ({MachineInfo.Plural(ping, "responde", "responden")} al ping, " +
                  $"{named} con nombre, {identified} con fabricante, {privateMacs} con MAC privada, {withServices} con servicios, " +
-                 $"{Plural(newOnes.Count, "nuevo", "nuevos")}).");
+                 $"{MachineInfo.Plural(newOnes.Count, "nuevo", "nuevos")}).");
         foreach (var device in newOnes)
         {
             Log.Warning($"Aparato nuevo en la red: {(device.HasName ? $"«{device.Name}», " : "")}{device.Ip} · {device.Mac} · {device.Vendor}.");
@@ -547,8 +547,6 @@ public sealed class NetworkState : INotifyPropertyChanged
         : Vendors.IsDownloading ? "la lista de fabricantes aún se está descargando (saldrán en el próximo escaneo)"
         : NetworkStatus.Current.HasInternet ? "sin la lista de fabricantes (no se ha podido descargar del IEEE; se volverá a probar mañana)"
         : "sin la lista de fabricantes (hace falta internet la primera vez)";
-
-    private static string Plural(int count, string singular, string plural) => $"{count} {(count == 1 ? singular : plural)}";
 
     private void Notify(params string[] names)
     {

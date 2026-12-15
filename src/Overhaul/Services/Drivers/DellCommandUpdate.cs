@@ -91,7 +91,7 @@ internal sealed class DellCommandUpdate : IOemTool
                 0 => OemDrivers.All(updates, UpdateItemState.Installed, "Instalada"),
                 1 => OemDrivers.All(updates, UpdateItemState.NeedsReboot, "Instalada: falta reiniciar"),
                 500 => OemDrivers.All(updates, UpdateItemState.Installed, "Ya no hace falta: Dell ya no la propone"),
-                _ => OemDrivers.All(updates, UpdateItemState.Failed, Capitalize(ErrorText(code))),
+                _ => OemDrivers.All(updates, UpdateItemState.Failed, MachineInfo.Capitalize(ErrorText(code))),
             };
         }
         finally
@@ -123,5 +123,4 @@ internal sealed class DellCommandUpdate : IOemTool
         _ => $"Dell Command | Update ha terminado con el código {code}",
     };
 
-    private static string Capitalize(string text) => text.Length > 0 ? char.ToUpperInvariant(text[0]) + text[1..] : text;
 }

@@ -29,11 +29,10 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
 - **Auditoría por módulos** (funcionamiento, interfaz, fallos y limpieza de código, un módulo cada
   vez; al terminar cada uno se para y se da un resumen numerado con opciones, sin corregir nada
   hasta que el usuario elija):
-  - Hechos: Inicio, Ajustes (con Preparar USB), Ebook, Red e IoT, Apps, Equipo y Actualizar
-    (puntos 1–10).
+  - Hechos: Inicio, Ajustes (con Preparar USB), Ebook, Red e IoT, Apps, Equipo y Actualizar.
   - **Falta: Mantenimiento.**
 - **Lo pendiente está en el README:** las casillas sin marcar de la hoja de ruta y las listas
-  «Detalles pendientes» de Red e IoT y de Actualizar.
+  «Detalles pendientes» de Red e IoT.
 - **Falta probar** (como administrador o con el aparato real):
   - Actualizar: HP Image Assistant en un HP profesional, Lenovo System Update en un ThinkPad y las
     instalaciones reales de Windows Update, winget y la Store.

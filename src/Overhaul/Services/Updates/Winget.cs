@@ -47,7 +47,7 @@ internal static partial class Winget
 
     public static async Task<IReadOnlyList<WingetUpgrade>> ListUpgradesAsync(string winget, CancellationToken token)
     {
-        var (code, output) = await RunAsync(winget, "upgrade --accept-source-agreements --disable-interactivity", token, TimeSpan.FromMinutes(5));
+        var (code, output) = await RunAsync(winget, ["upgrade", "--accept-source-agreements", "--disable-interactivity"], token, TimeSpan.FromMinutes(5));
         var (rows, unreadable) = Parse(output);
         if (unreadable > 0)
         {
@@ -68,9 +68,10 @@ internal static partial class Winget
     /// <summary>Actualiza una app, sin ventanas. Lo que esté instalando no se puede interrumpir a medias.</summary>
     public static async Task<(bool Succeeded, bool RebootRequired, string Message)> UpgradeAsync(string winget, WingetUpgrade upgrade)
     {
-        var source = upgrade.Source.Length > 0 ? $" --source \"{upgrade.Source}\"" : "";
+        string[] source = upgrade.Source.Length > 0 ? ["--source", upgrade.Source] : [];
         var (code, _) = await RunAsync(winget,
-            $"upgrade --id \"{upgrade.Id}\" --exact{source} --silent --accept-package-agreements --accept-source-agreements --disable-interactivity",
+            ["upgrade", "--id", upgrade.Id, "--exact", .. source, "--silent", "--accept-package-agreements", "--accept-source-agreements",
+             "--disable-interactivity"],
             CancellationToken.None, TimeSpan.FromMinutes(30));
         return unchecked((uint)code) switch
         {
@@ -87,7 +88,8 @@ internal static partial class Winget
     public static async Task<(bool Succeeded, bool RebootRequired, string Message)> InstallAsync(string winget, string id, string source)
     {
         var (code, _) = await RunAsync(winget,
-            $"install --id \"{id}\" --exact --source {source} --silent --accept-package-agreements --accept-source-agreements --disable-interactivity",
+            ["install", "--id", id, "--exact", "--source", source, "--silent", "--accept-package-agreements", "--accept-source-agreements",
+             "--disable-interactivity"],
             CancellationToken.None, TimeSpan.FromMinutes(30));
         return unchecked((uint)code) switch
         {
@@ -220,34 +222,12 @@ internal static partial class Winget
 
     // ---- Ejecutar winget ----
 
-    private static async Task<(int ExitCode, string Output)> RunAsync(string winget, string arguments, CancellationToken token, TimeSpan timeout)
+    private static async Task<(int ExitCode, string Output)> RunAsync(string winget, IEnumerable<string> arguments, CancellationToken token,
+        TimeSpan timeout)
     {
-        var info = new ProcessStartInfo(winget, arguments)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-        };
-        using var process = Process.Start(info) ?? throw new InvalidOperationException("No se ha podido abrir winget.");
-        var output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
-        var error = process.StandardError.ReadToEndAsync(CancellationToken.None);
-
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
-        limit.CancelAfter(timeout);
-        try
-        {
-            await process.WaitForExitAsync(limit.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            try { process.Kill(entireProcessTree: true); } catch (Exception) { /* Ya había terminado. */ }
-            if (token.IsCancellationRequested) throw;
-            throw new TimeoutException($"winget no ha terminado en {timeout.TotalMinutes:0} minutos y se ha detenido.");
-        }
-        return (process.ExitCode, await output + await error);
+        var startInfo = new ProcessStartInfo(winget);
+        foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
+        return await ProcessRunner.RunAsync(startInfo, token, timeout, captureOutput: true);
     }
 
     // ---- Códigos de winget (https://aka.ms/winget-returncodes) ----
@@ -258,7 +238,7 @@ internal static partial class Winget
     private const uint AlreadyInstalled = 0x8A150061;
     private const uint UpdateNotApplicable = 0x8A15002B;
 
-    public static string ErrorText(int exitCode) => unchecked((uint)exitCode) switch
+    private static string ErrorText(int exitCode) => unchecked((uint)exitCode) switch
     {
         0x8A150101 or 0x8A150103 => "la app está abierta: ciérrala y vuelve a intentarlo",
         0x8A150102 => "hay otra instalación en marcha; inténtalo en unos minutos",

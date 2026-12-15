@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using Overhaul.Services;
@@ -30,33 +29,15 @@ public partial class UpdateView : UserControl
     private void OpenStoreDownloads_Click(object sender, RoutedEventArgs e) => StoreUpdates.OpenDownloadsPage();
 
     /// <summary>La página del «Instalador de aplicaciones» (que trae winget) en la Microsoft Store.</summary>
-    private void OpenAppInstaller_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            WindowPin.LetOthersInFront();
-            Process.Start(new ProcessStartInfo("ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1") { UseShellExecute = true })?.Dispose();
-        }
-        catch (Exception ex)
-        {
-            Log.Warning($"No se ha podido abrir la Microsoft Store: {ex.Message}");
-        }
-    }
+    private void OpenAppInstaller_Click(object sender, RoutedEventArgs e) =>
+        Explorer.OpenShell("ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1", "la Microsoft Store");
 
     private void Reboot_Click(object sender, RoutedEventArgs e) => RestartPrompt.Ask(this, "para terminar de instalar las actualizaciones");
 
-    private void OpenSettings_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            WindowPin.LetOthersInFront();
-            Process.Start(new ProcessStartInfo("ms-settings:windowsupdate") { UseShellExecute = true })?.Dispose();
-        }
-        catch (Exception ex)
-        {
-            Log.Warning($"No se ha podido abrir Windows Update en Configuración: {ex.Message}");
-        }
-    }
+    private void OpenSettings_Click(object sender, RoutedEventArgs e) =>
+        Explorer.OpenShell("ms-settings:windowsupdate", "Windows Update en Configuración");
+
+    private void ShowDrivers_Click(object sender, RoutedEventArgs e) => DriversTab.IsChecked = true;
 
     private void OpenSheet_Click(object sender, RoutedEventArgs e) => TabRequest.Open(this, Sections.Equipment, nameof(EquipmentView.SheetTab));
 }

@@ -17,13 +17,16 @@ public enum DriverStatus { Normal, UpdateAvailable, Generic, Problem }
 public sealed record DriverRow(
     string Title,
     string Detail,
-    string Tooltip,
+    string MoreInfo,
     DriverStatus Status,
     string StatusText,
     IReadOnlyList<UpdateItem> Updates)
 {
     public bool HasStatus => StatusText.Length > 0;
     public bool HasUpdates => Updates.Count > 0;
+
+    /// <summary>Los datos de más (las piezas que usan el driver, sus archivos, el identificador de hardware), en «Más datos».</summary>
+    public bool HasMoreInfo => MoreInfo.Length > 0;
 }
 
 public sealed record DriverGroup(DriverCategory Category, string Name, string Description, IReadOnlyList<DriverRow> Rows)
@@ -40,8 +43,6 @@ public sealed record DriverGroup(DriverCategory Category, string Name, string De
 public sealed class DriversState : INotifyPropertyChanged
 {
     public static DriversState Current { get; } = new();
-
-    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
 
     private static readonly (DriverCategory Category, string Name, string Description)[] GroupInfo =
     [
@@ -95,7 +96,7 @@ public sealed class DriversState : INotifyPropertyChanged
         {
             if (_inventory?.Machine is not { } machine) return "";
             var bios = machine.BiosVersion.Length > 0
-                ? $"BIOS {machine.BiosVersion}{(machine.BiosDate is { } date ? $" del {date.ToString("dd/MM/yyyy", Spanish)}" : "")}"
+                ? $"BIOS {machine.BiosVersion}{(machine.BiosDate is { } date ? $" del {date.ToString("dd/MM/yyyy", MachineInfo.Spanish)}" : "")}"
                 : "";
             return string.Join(" · ", new[] { machine.Name, machine.IsLaptop ? "portátil" : "sobremesa", bios }.Where(p => p.Length > 0));
         }
@@ -110,12 +111,12 @@ public sealed class DriversState : INotifyPropertyChanged
             if (_inventory is null) return "";
             var installed = Groups.Where(g => g.Category != DriverCategory.Missing).Sum(g => g.Rows.Count);
             var components = Groups.Count(g => g.Category != DriverCategory.Missing);
-            var inventory = $"{Plural(installed, "driver", "drivers")} en {Plural(components, "componente", "componentes")}";
+            var inventory = $"{MachineInfo.Plural(installed, "driver", "drivers")} en {MachineInfo.Plural(components, "componente", "componentes")}";
             if (!HasSearched) return $"{inventory}. Pulsa «Buscar actualizaciones» para ver si hay versiones nuevas.";
             if (_items.Count == 0) return "Windows Update no tiene drivers nuevos para este equipo.";
             var pending = _items.Count(i => i.CanSelect);
             if (pending == 0) return _rebootNeeded ? "Drivers instalados: falta reiniciar el equipo para terminar." : "Todos los drivers nuevos están instalados.";
-            return $"{Plural(pending, "driver nuevo", "drivers nuevos")} en Windows Update · {Plural(SelectedCount, "marcado", "marcados")}.";
+            return $"{MachineInfo.Plural(pending, "driver nuevo", "drivers nuevos")} en Windows Update · {MachineInfo.Plural(SelectedCount, "marcado", "marcados")}.";
         }
     }
 
@@ -171,7 +172,7 @@ public sealed class DriversState : INotifyPropertyChanged
             _rebootNeeded = false;
             Log.Info(offers.Count == 0
                 ? "Windows Update no tiene drivers nuevos para este equipo."
-                : $"Windows Update tiene {Plural(offers.Count, "driver nuevo", "drivers nuevos")}: {string.Join(", ", offers.Select(o => o.Model.Length > 0 ? o.Model : o.Update.Title))}.");
+                : $"Windows Update tiene {MachineInfo.Plural(offers.Count, "driver nuevo", "drivers nuevos")}: {string.Join(", ", offers.Select(o => o.Model.Length > 0 ? o.Model : o.Update.Title))}.");
         }
         else if (outcome == TaskOutcome.Failed)
         {
@@ -187,8 +188,8 @@ public sealed class DriversState : INotifyPropertyChanged
         var pending = _items.Count(i => i.CanSelect);
         var missing = _inventory?.Devices.Count(d => d.Category == DriverCategory.Missing) ?? 0;
         var problems = new List<string>();
-        if (pending > 0) problems.Add($"{Plural(pending, "driver nuevo", "drivers nuevos")} sin instalar");
-        if (missing > 0) problems.Add($"{Plural(missing, "pieza", "piezas")} sin driver");
+        if (pending > 0) problems.Add($"{MachineInfo.Plural(pending, "driver nuevo", "drivers nuevos")} sin instalar");
+        if (missing > 0) problems.Add($"{MachineInfo.Plural(missing, "pieza", "piezas")} sin driver");
         if (pending == 0 && _rebootNeeded) problems.Add("falta reiniciar para terminar de instalarlos");
         Checks.CheckResults.Record(Checks.CheckResults.Drivers,
             problems.Count > 0 ? Checks.CheckStatus.Warning : Checks.CheckStatus.Good,
@@ -232,7 +233,7 @@ public sealed class DriversState : INotifyPropertyChanged
         var failed = results.Count - installed;
         if (results.Count > 0)
         {
-            var summary = $"Drivers: {Plural(installed, "instalado", "instalados")}" + (failed > 0 ? $", {failed} con error" : "");
+            var summary = $"Drivers: {MachineInfo.Plural(installed, "instalado", "instalados")}" + (failed > 0 ? $", {failed} con error" : "");
             if (failed > 0) Log.Warning(summary + ".");
             else Log.Success(summary + ".");
         }
@@ -304,7 +305,7 @@ public sealed class DriversState : INotifyPropertyChanged
             var updates = new List<UpdateItem> { NewItem(offer, items) };
             var title = offer.Model.Length > 0 ? offer.Model : offer.Update.Title;
             rows.Add((DriverScanner.CategoryOf(offer.DriverClass),
-                new DriverRow(title, Join(offer.Manufacturer, "pieza que Windows Update ha encontrado en este equipo"),
+                new DriverRow(title, MachineInfo.JoinParts(offer.Manufacturer, "pieza que Windows Update ha encontrado en este equipo"),
                     $"Identificador de hardware: {offer.HardwareId}", DriverStatus.UpdateAvailable, "Versión nueva en Windows Update", updates)));
         }
 
@@ -333,15 +334,15 @@ public sealed class DriversState : INotifyPropertyChanged
         var namesOnly = devices.All(IsNamesOnly);
         var infs = devices.Select(d => d.InfName).Where(i => i.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-        var tooltip = new List<string>();
-        if (names.Count > 1) tooltip.Add("Usan este driver:\n" + string.Join("\n", names.Select(n => $"· {n}")));
-        if (infs.Count > 0) tooltip.Add($"{(infs.Count == 1 ? "Archivo del driver" : "Archivos del driver")}: {string.Join(", ", infs)}");
+        var moreInfo = new List<string>();
+        if (names.Count > 1) moreInfo.Add("Usan este driver:\n" + string.Join("\n", names.Select(n => $"· {n}")));
+        if (infs.Count > 0) moreInfo.Add($"{(infs.Count == 1 ? "Archivo del driver" : "Archivos del driver")}: {string.Join(", ", infs)}");
         if (first.Date is { Year: < 2000 })
         {
-            tooltip.Add($"Fecha {first.Date.Value.ToString("dd/MM/yyyy", Spanish)}: el fabricante la pone a propósito en los drivers que " +
+            moreInfo.Add($"Fecha {first.Date.Value.ToString("dd/MM/yyyy", MachineInfo.Spanish)}: el fabricante la pone a propósito en los drivers que " +
                         "solo dan nombre a los dispositivos, para que cualquier otro driver tenga preferencia.");
         }
-        if (first.HardwareIds.Count > 0) tooltip.Add($"Identificador de hardware: {first.HardwareIds[0]}");
+        if (first.HardwareIds.Count > 0) moreInfo.Add($"Identificador de hardware: {first.HardwareIds[0]}");
 
         var title = names[0];
         string detail;
@@ -350,7 +351,7 @@ public sealed class DriversState : INotifyPropertyChanged
         if (first.Category == DriverCategory.Missing)
         {
             var vendor = VendorFromHardwareId(first.HardwareIds);
-            detail = Join(vendor.Length > 0 ? $"De {vendor}" : "", first.HardwareIds.FirstOrDefault() ?? first.DeviceId);
+            detail = MachineInfo.JoinParts(vendor.Length > 0 ? $"De {vendor}" : "", first.HardwareIds.FirstOrDefault() ?? first.DeviceId);
             (status, statusText) = (DriverStatus.Problem, "Sin driver");
         }
         else
@@ -358,7 +359,7 @@ public sealed class DriversState : INotifyPropertyChanged
             if (namesOnly && names.Count > 1) title = $"Chipset de {first.Provider}";
             // Con el driver básico, Windows no sabe ni el nombre de la gráfica: al menos, de qué marca es.
             var vendor = first.IsGeneric && first.Category == DriverCategory.Graphics ? VendorFromHardwareId(first.HardwareIds) : "";
-            detail = Join(vendor.Length > 0 ? $"Gráfica de {vendor}" : "",
+            detail = MachineInfo.JoinParts(vendor.Length > 0 ? $"Gráfica de {vendor}" : "",
                 first.IsGeneric ? (vendor.Length > 0 ? "driver de Windows" : "Driver de Windows") : first.Provider,
                 VersionText(devices),
                 DateText(first),
@@ -370,7 +371,7 @@ public sealed class DriversState : INotifyPropertyChanged
         {
             (status, statusText) = (DriverStatus.UpdateAvailable, "Versión nueva en Windows Update");
         }
-        return new DriverRow(title, detail, string.Join("\n\n", tooltip), status, statusText, updates);
+        return new DriverRow(title, detail, string.Join("\n\n", moreInfo), status, statusText, updates);
     }
 
     /// <summary>
@@ -400,7 +401,7 @@ public sealed class DriversState : INotifyPropertyChanged
     {
         null or { Year: < 2000 } => "",
         { Year: 2006, Month: 6, Day: 21 } when device.IsGeneric => "",
-        { } date => $"del {date.ToString("dd/MM/yyyy", Spanish)}",
+        { } date => $"del {date.ToString("dd/MM/yyyy", MachineInfo.Spanish)}",
     };
 
     /// <summary>Si alguna pieza falla o usa un driver genérico donde debería llevar el de su fabricante.</summary>
@@ -427,15 +428,19 @@ public sealed class DriversState : INotifyPropertyChanged
     {
         var isFirmware = offer.DriverClass.Equals("Firmware", StringComparison.OrdinalIgnoreCase);
         var title = offer.Version.Length > 0 ? $"Versión {offer.Version} de Windows Update" : "Versión nueva de Windows Update";
-        var detail = Join(
-            offer.Date is { } date ? $"del {date.ToString("dd/MM/yyyy", Spanish)}" : "",
+        var detail = MachineInfo.JoinParts(
+            offer.Date is { } date ? $"del {date.ToString("dd/MM/yyyy", MachineInfo.Spanish)}" : "",
             offer.SizeText,
             offer.IsOptional ? "opcional" : "",
             offer.Update.MayRequireReboot ? "pide reiniciar" : "",
             isFirmware ? "BIOS: no apagues ni desenchufes el equipo mientras se instala" : "");
         // Las opcionales y la BIOS salen sin marcar: las primeras porque Microsoft no las recomienda si no hay
         // problemas; la BIOS, porque un corte de luz a mitad puede dejar la placa inservible.
-        var item = new UpdateItem(title, detail, offer.Update, !offer.IsOptional && !isFirmware, SelectionChanged);
+        var item = new UpdateItem(title, detail, offer.Update, !offer.IsOptional && !isFirmware, SelectionChanged)
+        {
+            // En pantalla va debajo de su pieza; el Narrador, que lee la casilla suelta, necesita también el nombre.
+            SpokenName = $"{offer.Update.Title}: {title}",
+        };
         items.Add(item);
         return item;
     }
@@ -448,7 +453,7 @@ public sealed class DriversState : INotifyPropertyChanged
         if (missing.Count > 0)
         {
             var notFound = missing.Count(d => !withOffers.Contains(d));
-            var text = Plural(missing.Count, "pieza sin driver", "piezas sin driver");
+            var text = MachineInfo.Plural(missing.Count, "pieza sin driver", "piezas sin driver");
             notes.Add(!HasSearched ? $"{text}: pulsa «Buscar actualizaciones» para ver si Windows Update lo tiene."
                 : notFound == 0 ? $"{text}: Windows Update tiene su driver, más abajo."
                 : notFound == missing.Count ? $"{text} y Windows Update no tiene el suyo: búscalo en la web del fabricante del equipo."
@@ -459,7 +464,7 @@ public sealed class DriversState : INotifyPropertyChanged
             notes.Add("La gráfica funciona con el driver básico de Windows: sin aceleración, sin la resolución correcta y sin juegos. Hace falta el de su fabricante.");
         }
         var broken = inventory.Devices.Count(d => d.Category != DriverCategory.Missing && d.ErrorCode != 0);
-        if (broken > 0) notes.Add($"{Plural(broken, "pieza no funciona bien", "piezas no funcionan bien")}: mira su aviso en la lista.");
+        if (broken > 0) notes.Add($"{MachineInfo.Plural(broken, "pieza no funciona bien", "piezas no funcionan bien")}: mira su aviso en la lista.");
         return notes;
     }
 
@@ -497,10 +502,6 @@ public sealed class DriversState : INotifyPropertyChanged
     {
         foreach (var name in new[] { nameof(SelectedCount), nameof(CanInstall), nameof(InstallText), nameof(SummaryText) }) Notify(name);
     }
-
-    private static string Join(params string[] parts) => string.Join(" · ", parts.Where(p => p.Length > 0));
-
-    private static string Plural(int count, string singular, string plural) => $"{count} {(count == 1 ? singular : plural)}";
 
     private void NotifyAll() => Notify("");
 
