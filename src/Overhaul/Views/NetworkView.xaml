@@ -15,11 +15,11 @@
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
 
-        <!-- Un servicio: las webs son un botón que la abre; lo demás, una etiqueta -->
+        <!-- Un servicio: las webs son un botón que la abre; lo demás, una etiqueta. Los que conviene revisar, en amarillo. -->
         <DataTemplate x:Key="ServiceTemplate">
             <Grid>
                 <Button x:Name="Web" Style="{StaticResource RowButton}" Click="OpenWeb_Click" ToolTip="{Binding Tooltip}" Visibility="Collapsed"
-                        AutomationProperties.HelpText="{Binding Description}">
+                        AutomationProperties.HelpText="{Binding Tooltip}">
                     <AutomationProperties.Name>
                         <MultiBinding StringFormat="Abrir {0} de {1}">
                             <Binding Path="Label" />
@@ -27,20 +27,30 @@
                         </MultiBinding>
                     </AutomationProperties.Name>
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource IconText}" Text="&#xE8A7;" FontSize="12" />
+                        <TextBlock x:Name="WebIcon" Style="{StaticResource IconText}" Text="&#xE8A7;" FontSize="12" />
                         <TextBlock Text="{Binding Label}" Margin="6,0,0,0" />
                     </StackPanel>
                 </Button>
                 <Border x:Name="Chip" CornerRadius="10" Padding="8,2" Margin="0,2,6,2" BorderThickness="1" VerticalAlignment="Center"
                         Background="{DynamicResource SubtleFillColorSecondaryBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                         ToolTip="{Binding Tooltip}">
-                    <TextBlock Text="{Binding Label}" FontSize="12" AutomationProperties.HelpText="{Binding Description}" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="ChipIcon" Style="{StaticResource IconText}" Text="&#xE7BA;" FontSize="11" Margin="0,0,5,0"
+                                   Visibility="Collapsed" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                        <TextBlock Text="{Binding Label}" FontSize="12" AutomationProperties.HelpText="{Binding Tooltip}" />
+                    </StackPanel>
                 </Border>
             </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding IsWeb}" Value="True">
                     <Setter TargetName="Web" Property="Visibility" Value="Visible" />
                     <Setter TargetName="Chip" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasWarning}" Value="True">
+                    <Setter TargetName="WebIcon" Property="Text" Value="&#xE7BA;" />
+                    <Setter TargetName="WebIcon" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                    <Setter TargetName="ChipIcon" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource SystemFillColorCautionBrush}" />
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -68,11 +78,27 @@
                 </ItemsControl>
             </StackPanel>
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding CanWake}" Value="True">
+                <DataTrigger Binding="{Binding ShowsWakeButton}" Value="True">
                     <Setter TargetName="WakeButton" Property="Visibility" Value="Visible" />
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
+
+        <!-- Una línea con icono: los avisos del escaneo y los cambios de la red -->
+        <DataTemplate x:Key="NoteTemplate">
+            <DockPanel Margin="0,6,0,0">
+                <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE946;" FontSize="14"
+                           VerticalAlignment="Top" Margin="0,2,8,0"
+                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+            </DockPanel>
+        </DataTemplate>
+
+        <!-- Título de un apartado dentro de una tarjeta -->
+        <Style x:Key="CardHeading" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,14,0,0" />
+        </Style>
     </UserControl.Resources>
 
     <StackPanel>
@@ -80,6 +106,8 @@
         <StackPanel Orientation="Horizontal" Margin="0,-6,0,10">
             <RadioButton x:Name="ScannerTab" Style="{StaticResource PivotTab}" GroupName="NetworkTabs" IsChecked="True"
                          Content="Escáner de red" />
+            <RadioButton x:Name="DiagnosticsTab" Style="{StaticResource PivotTab}" GroupName="NetworkTabs"
+                         Content="Diagnóstico" />
             <RadioButton x:Name="BoardsTab" Style="{StaticResource PivotTab}" GroupName="NetworkTabs"
                          Content="Placas USB" />
         </StackPanel>
@@ -110,19 +138,36 @@
                                   Width="380" HorizontalAlignment="Left" Margin="0,10,0,0" AutomationProperties.Name="Red que se escanea"
                                   Visibility="{Binding HasManyNetworks, Converter={StaticResource BoolToVisibility}}" />
                         <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" Margin="0,10,0,0" TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite"
                                    Visibility="{Binding HasSummary, Converter={StaticResource BoolToVisibility}}" />
-                        <ItemsControl ItemsSource="{Binding Notes}" Focusable="False" Margin="0,2,0,0">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <DockPanel Margin="0,6,0,0">
-                                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE946;" FontSize="14"
-                                                   VerticalAlignment="Top" Margin="0,2,8,0"
-                                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
-                                    </DockPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <ItemsControl ItemsSource="{Binding Notes}" ItemTemplate="{StaticResource NoteTemplate}" Focusable="False" Margin="0,2,0,0" />
+
+                        <!-- Vigilar la red -->
+                        <DockPanel Margin="0,14,0,0">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Center" Margin="24,0,0,0"
+                                      IsChecked="{Binding IsWatching}" AutomationProperties.Name="Vigilar la red"
+                                      AutomationProperties.HelpText="{Binding WatchText}" />
+                            <StackPanel>
+                                <TextBlock Text="Vigilar la red" />
+                                <TextBlock Text="{Binding WatchText}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <!-- Quién ha entrado y salido -->
+                        <StackPanel Visibility="{Binding HasChanges, Converter={StaticResource BoolToVisibility}}">
+                            <DockPanel Margin="0,14,0,0">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource RowButton}" Content="Borrar la lista" Margin="0"
+                                        Click="ClearChanges_Click" AutomationProperties.Name="Borrar la lista de cambios en la red" />
+                                <TextBlock Text="Cambios en la red" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding Changes}" Focusable="False" AutomationProperties.Name="Cambios en la red">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
                     </StackPanel>
                 </DockPanel>
             </Border>
@@ -131,6 +176,43 @@
             <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="20,14,16,12"
                     Visibility="{Binding HasDevices, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel Grid.IsSharedSizeScope="True">
+                    <!-- Buscar, filtrar, ordenar y exportar -->
+                    <WrapPanel Margin="0,0,0,12">
+                        <Grid Width="240" Margin="0,0,8,6">
+                            <TextBox x:Name="Search" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=200}"
+                                     AutomationProperties.Name="Buscar aparatos"
+                                     AutomationProperties.HelpText="Busca por nombre, IP, MAC, fabricante o servicio."
+                                     ToolTip="Busca por nombre, IP, MAC, fabricante o servicio." />
+                            <TextBlock Text="Buscar por nombre, IP, MAC…" IsHitTestVisible="False" Margin="12,0,0,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=Search}" Value="">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                        <ComboBox ItemsSource="{Binding FilterChoices}" SelectedValue="{Binding Filter}" SelectedValuePath="Value"
+                                  DisplayMemberPath="Text" Width="200" Margin="0,0,8,6" AutomationProperties.Name="Qué aparatos se ven" />
+                        <ComboBox ItemsSource="{Binding SortChoices}" SelectedValue="{Binding Sort}" SelectedValuePath="Value"
+                                  DisplayMemberPath="Text" Width="160" Margin="0,0,8,6" AutomationProperties.Name="Ordenar los aparatos" />
+                        <Button Click="ExportCsv_Click" Margin="0,0,0,6"
+                                ToolTip="Guarda los aparatos que se ven en la tabla en un archivo CSV (se abre con Excel)."
+                                AutomationProperties.Name="Exportar los aparatos a CSV">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xEDE1;" FontSize="14" />
+                                <TextBlock Text="Exportar a CSV…" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding ShownText}" Style="{StaticResource SecondaryText}" Margin="0,-4,0,10"
+                               Visibility="{Binding HasShownText, Converter={StaticResource BoolToVisibility}}" />
+
                     <Grid Margin="0,0,0,8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="36" />
@@ -158,6 +240,8 @@
                         <Border Grid.Column="4" Height="0" VerticalAlignment="Top" SizeChanged="ServicesColumn_SizeChanged" />
                     </Grid>
                     <Border Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                    <TextBlock Text="Ningún aparato coincide con la búsqueda o el filtro." Style="{StaticResource SecondaryText}" Margin="36,12,0,0"
+                               Visibility="{Binding HasNoMatches, Converter={StaticResource BoolToVisibility}}" />
                     <ItemsControl ItemsSource="{Binding Devices}" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -235,15 +319,22 @@
                                         <TextBlock Style="{StaticResource IconText}" Text="&#xE712;" FontSize="12" Margin="0,2" />
                                         <Button.ContextMenu>
                                             <ContextMenu>
-                                                <MenuItem Header="Detalles…" Click="Details_Click">
+                                                <MenuItem Header="Ficha del aparato…" Click="Details_Click"
+                                                          ToolTip="Todo lo que se sabe de él, las IP que ha tenido y todos sus puertos abiertos.">
                                                     <MenuItem.Icon>
                                                         <TextBlock Style="{StaticResource IconText}" Text="&#xE946;" FontSize="14" />
                                                     </MenuItem.Icon>
                                                 </MenuItem>
-                                                <MenuItem Header="Hacer ping" Click="Ping_Click" IsEnabled="{Binding CanPing}"
+                                                <MenuItem Header="Hacer ping" Click="Ping_Click" IsEnabled="{Binding CanPingOnce}"
                                                           ToolTip="Comprueba si responde ahora mismo y cuánto tarda (manda unos pings).">
                                                     <MenuItem.Icon>
                                                         <TextBlock Style="{StaticResource IconText}" Text="&#xE9D9;" FontSize="14" />
+                                                    </MenuItem.Icon>
+                                                </MenuItem>
+                                                <MenuItem Header="{Binding ContinuousPingHeader}" Click="ContinuousPing_Click" IsEnabled="{Binding CanPingContinuously}"
+                                                          ToolTip="Un ping por segundo hasta que lo pares: cuánto tarda, cuánto fluctúa y cuántos se pierden.">
+                                                    <MenuItem.Icon>
+                                                        <TextBlock Style="{StaticResource IconText}" Text="&#xE9F9;" FontSize="14" />
                                                     </MenuItem.Icon>
                                                 </MenuItem>
                                                 <Separator />
@@ -290,11 +381,14 @@
                                         <Setter TargetName="DeviceName" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
                                         <Setter TargetName="DeviceName" Property="FontWeight" Value="Normal" />
                                     </DataTrigger>
-                                    <DataTrigger Binding="{Binding IsPrivateMac}" Value="True">
+                                    <DataTrigger Binding="{Binding MarksPrivateMac}" Value="True">
                                         <Setter TargetName="PrivateIcon" Property="Visibility" Value="Visible" />
                                         <Setter TargetName="Vendor" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding RespondsToPing}" Value="False">
+                                        <Setter TargetName="Ping" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsStale}" Value="True">
                                         <Setter TargetName="Ping" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding IsOffline}" Value="True">
@@ -309,6 +403,8 @@
                                         <Setter TargetName="NameBlock" Property="Margin" Value="0,0,16,0" />
                                         <Setter TargetName="AddressBlock" Property="Margin" Value="0,0,16,0" />
                                         <Setter TargetName="Ping" Property="Margin" Value="0,0,16,0" />
+                                        <Setter TargetName="Ping" Property="MaxWidth" Value="120" />
+                                        <Setter TargetName="Ping" Property="TextWrapping" Value="Wrap" />
                                         <Setter TargetName="Services" Property="Grid.Column" Value="1" />
                                         <Setter TargetName="Services" Property="Grid.Row" Value="1" />
                                         <Setter TargetName="Services" Property="MaxWidth" Value="200" />
@@ -320,6 +416,115 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- ===== Diagnóstico: prueba de conexión y grabación del tráfico ===== -->
+        <StackPanel DataContext="{x:Static network:DiagnosticsState.Current}"
+                    Visibility="{Binding IsChecked, ElementName=DiagnosticsTab, Converter={StaticResource BoolToVisibility}}">
+
+            <!-- ¿Falla el Wi-Fi o falla internet? -->
+            <Border Style="{StaticResource Card}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="Probar la conexión" Style="{StaticResource AccentButtonStyle}"
+                            Click="Test_Click" IsEnabled="{Binding CanTest}" />
+                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                        <Border Style="{StaticResource IconBackdrop}" />
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE701;" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    </Grid>
+                    <StackPanel Margin="12,0,16,0">
+                        <TextBlock Text="¿Falla el Wi-Fi o falla internet?" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                   Text="Hace 20 pings al router y a dos servidores de internet (Cloudflare y Google) y traduce dos nombres de webs. Así se sabe si el problema está en casa (el Wi-Fi o el cable), en el router o el operador, o en los DNS. Tarda unos 5 segundos." />
+                        <StackPanel Visibility="{Binding HasReport, Converter={StaticResource BoolToVisibility}}">
+                            <DockPanel Margin="0,12,0,0">
+                                <TextBlock DockPanel.Dock="Left" FontSize="16" VerticalAlignment="Top" Margin="0,1,8,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource IconText}">
+                                            <Setter Property="Text" Value="&#xE930;" />
+                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Report.IsBad}" Value="True">
+                                                    <Setter Property="Text" Value="&#xE7BA;" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding Report.Verdict}" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding Report.Checks}" Focusable="False" Margin="24,4,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,6,0,0">
+                                            <TextBlock x:Name="CheckIcon" DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE73E;" FontSize="12"
+                                                       VerticalAlignment="Top" Margin="0,3,8,0" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding What}" />
+                                                <TextBlock Text="{Binding Result}" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsBad}" Value="True">
+                                                <Setter TargetName="CheckIcon" Property="Text" Value="&#xE7BA;" />
+                                                <Setter TargetName="CheckIcon" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="{Binding ReportTime}" Style="{StaticResource SecondaryText}" Margin="24,8,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Grabar el tráfico -->
+            <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="{Binding CaptureButtonText}" Style="{StaticResource AccentButtonStyle}"
+                            Click="Capture_Click" IsEnabled="{Binding CanToggleCapture}" />
+                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                        <Border Style="{StaticResource IconBackdrop}" />
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE7C8;" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    </Grid>
+                    <StackPanel Margin="12,0,16,0">
+                        <TextBlock Text="Grabar el tráfico" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                   Text="Graba lo que entra y sale por la tarjeta de red de este equipo con pktmon, que viene con Windows, y lo guarda como .pcapng para abrirlo con Wireshark. Al parar, resume con qué servidores ha hablado cada aparato. Solo se ve el tráfico que pasa por este equipo: el suyo y, si compartes internet desde él (zona con cobertura inalámbrica móvil), el de los aparatos conectados a él." />
+                        <DockPanel Margin="0,10,0,0" Visibility="{Binding HasCaptureBlocker, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE7BA;" FontSize="14" VerticalAlignment="Top"
+                                       Margin="0,2,8,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                            <TextBlock Text="{Binding CaptureBlocker}" TextWrapping="Wrap" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding CaptureStatus}" TextWrapping="Wrap" Margin="0,10,0,0" AutomationProperties.LiveSetting="Polite"
+                                   Visibility="{Binding HasCaptureStatus, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Content="Abrir la carpeta" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OpenCaptureFolder_Click"
+                                Visibility="{Binding HasSavedCapture, Converter={StaticResource BoolToVisibility}}"
+                                AutomationProperties.Name="Abrir la carpeta de la grabación" />
+                        <ItemsControl ItemsSource="{Binding Traffic}" Focusable="False"
+                                      Visibility="{Binding HasTraffic, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,14,0,0">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource SecondaryText}" />
+                                        <ItemsControl ItemsSource="{Binding Peers}" Focusable="False" Margin="16,2,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </DockPanel>
             </Border>
         </StackPanel>
 

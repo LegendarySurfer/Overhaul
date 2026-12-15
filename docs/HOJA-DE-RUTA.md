@@ -126,38 +126,50 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 - [x] Hacer ping a un aparato para ver si responde ahora y cuánto tarda
 - [x] Abrir el panel del router para cambiar la contraseña del Wi-Fi, bloquear aparatos o ver quién se conecta
 - [x] Bloquear un aparato en el router: Overhaul copia su MAC y abre el router con los pasos del filtrado MAC
-- [ ] Ping continuo de un aparato, con su latencia, sus saltos (jitter) y el porcentaje de paquetes perdidos
-- [ ] Prueba de internet: ping al router y a un DNS público, para distinguir si falla tu Wi-Fi o falla internet
-- [ ] Reescaneo automático cada pocos minutos, con aviso cuando un aparato se conecta o se desconecta
+- [x] Ping continuo de un aparato, con su latencia, sus saltos (jitter) y el porcentaje de paquetes perdidos
+- [x] Prueba de internet: ping al router y a un DNS público, para distinguir si falla tu Wi-Fi o falla internet
+- [x] Reescaneo automático cada pocos minutos, con aviso cuando un aparato se conecta o se desconecta
 
 **Reconocer más aparatos** (los que ahora salen como «Sin nombre»):
 
-- [ ] Preguntar por UPnP/SSDP: muchos aparatos dan ahí su nombre, marca y modelo (teles, consolas, impresoras, el router…)
-- [ ] Usar el título de su página web como nombre cuando no dé ninguno
-- [ ] Llevar la lista de fabricantes dentro del propio Overhaul, para reconocerlos también sin internet
-- [ ] Reconocer más servicios (Home Assistant, Node-RED, Plex, NAS, paneles de domótica…)
+- [x] Preguntar por UPnP/SSDP: muchos aparatos dan ahí su nombre, marca y modelo (teles, consolas, impresoras, el router…)
+- [x] Usar el título de su página web como nombre cuando no dé ninguno
+- [x] Llevar la lista de fabricantes dentro del propio Overhaul, para reconocerlos también sin internet
+  (`Services\Network\fabricantes.gz`; se renueva con `.\Fabricantes.ps1`)
+- [x] Reconocer más servicios (Home Assistant, Node-RED, Plex, NAS, paneles de domótica…)
 
 **Seguridad y orden:**
 
-- [ ] Avisar de servicios abiertos que conviene revisar (Telnet, FTP, paneles sin contraseña…)
-- [ ] Ordenar, buscar y filtrar la tabla (por nombre, IP, solo nuevos, solo apagados) y exportarla a CSV
-- [ ] Ficha ampliada de cada aparato: todos sus puertos y servicios y las IP que ha tenido
+- [x] Avisar de servicios abiertos que conviene revisar (Telnet, FTP, paneles sin contraseña…)
+- [x] Ordenar, buscar y filtrar la tabla (por nombre, IP, solo nuevos, solo apagados) y exportarla a CSV
+- [x] Ficha ampliada de cada aparato: todos sus puertos y servicios y las IP que ha tenido
 
-**Placas y tráfico:**
+**Tráfico:**
+
+- [x] Grabar el tráfico de la red con pktmon (viene con Windows, sin instalar nada) en un archivo `.pcapng` para abrirlo en Wireshark, con un resumen de con qué servidores habla cada aparato. Límite: el PC solo ve su propio tráfico, salvo el de los aparatos conectados a la zona Wi-Fi que crea el propio PC
+
+**Detalles** (vistos al revisar el código):
+
+- [x] Volver a mirar las redes solo cuando cambie la conexión, no también cuando cambian las rayas de cobertura del Wi-Fi
+- [x] Desactivar «Hacer ping» en el menú ⋯ mientras ya se está haciendo ping a ese aparato
+- [x] Al bloquear un aparato con MAC privada (un móvil), avisar de que si cambia de MAC el bloqueo deja de valer
+- [x] Al enseñar el último escaneo guardado, dejar claro que los aparatos y tiempos son de ese día y ofrecer «Encender» sin
+  tener que volver a escanear
+
+**Falta probar** (como administrador o con otros aparatos):
+
+- [ ] Grabar el tráfico con pktmon de verdad (hace falta abrir Overhaul como administrador) y abrir el `.pcapng` en Wireshark
+- [ ] Los avisos de «deja entrar sin contraseña» con servidores reales de MQTT, Node-RED, VNC y Redis (el de FTP ya se ha visto)
+
+**IoT (pendiente):**
 
 - [x] Placas conectadas por USB (ESP32, Arduino…) y su monitor serie
 - [ ] Grabar en un ESP32 un firmware ya hecho (WLED, Tasmota, ESPHome…) con esptool, la herramienta oficial de Espressif, portable en `datos\descargas`
-- [ ] Grabar el tráfico de la red con pktmon (viene con Windows, sin instalar nada) en un archivo `.pcapng` para abrirlo en Wireshark, con un resumen de con qué servidores habla cada aparato. Límite: el PC solo ve su propio tráfico, salvo el de los aparatos conectados a la zona Wi-Fi que crea el propio PC
+- [ ] Probar el monitor serie con una placa USB real
+- [ ] Probar Wake-on-LAN despertando un PC de verdad
 
-**Detalles pendientes** (vistos al revisar el código; ninguno rompe nada):
-
-- [ ] Volver a mirar las redes solo cuando cambie la conexión, no también cuando cambian las rayas de cobertura del Wi-Fi
-- [ ] Desactivar «Hacer ping» en el menú ⋯ mientras ya se está haciendo ping a ese aparato (ahora el segundo clic no hace nada)
-- [ ] Al bloquear un aparato con MAC privada (un móvil), avisar de que si cambia de MAC el bloqueo deja de valer
-- [ ] Al enseñar el último escaneo guardado, dejar claro que los aparatos y tiempos son de ese día y ofrecer «Encender» sin
-  tener que volver a escanear
-
-> 💡 Para saber qué servicios tiene cada aparato, Overhaul prueba unos 25 puertos conocidos, como hace Advanced IP Scanner.
+> 💡 Para saber qué servicios tiene cada aparato, Overhaul prueba unos 55 puertos conocidos, como hace Advanced IP Scanner
+> (y, desde la ficha del aparato, todos los puertos del 1 al 1024 más los conocidos).
 > En la red de una empresa, algunos cortafuegos y antivirus lo pueden tomar por un escaneo de puertos: pregunta antes si no es tu red.
 
 > 🔒 Para echar a un aparato de la red se usa el router (bloquear su MAC o cambiar la contraseña del Wi-Fi). Overhaul no

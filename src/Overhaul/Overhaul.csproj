@@ -21,6 +21,8 @@
     <EmbeddedResource Include="Services\Usb\DeviceEject.cs" LogicalName="DeviceEject.cs" />
     <!-- Con ella se comprueba la firma de las versiones nuevas antes de instalarlas (ver SelfUpdater y Publicar.ps1). -->
     <EmbeddedResource Include="Services\SelfUpdate\clave-publica.pem" LogicalName="clave-publica.pem" />
+    <!-- Los fabricantes de cada MAC (registros del IEEE), para que el escáner de red los sepa sin internet (ver Vendors). -->
+    <EmbeddedResource Include="Services\Network\fabricantes.gz" LogicalName="fabricantes.gz" />
   </ItemGroup>
 
   <!-- Publicación para el USB: un único .exe que lleva dentro .NET y funciona en cualquier Windows 10/11 x64 o ARM64. -->

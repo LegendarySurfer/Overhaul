@@ -39,6 +39,9 @@ $env:OVERHAUL_SIN_ADMIN = '1'; $env:OVERHAUL_FABRICANTE_SIMULAR = 'Dell'; dotnet
 # Solo en Debug: usar HP Image Assistant también en un HP doméstico (dirá que no tiene el modelo)
 $env:OVERHAUL_FABRICANTE_FORZAR = '1'; dotnet run --project src\Overhaul
 
+# Renovar la lista de fabricantes de tarjetas de red que lleva Overhaul (los registros del IEEE), de vez en cuando
+.\Fabricantes.ps1          # rehace src\Overhaul\Services\Network\fabricantes.gz; luego compila y haz commit
+
 # Generar el exe portable (un único archivo de unos 60 MB que lleva .NET dentro)
 .\Publicar.ps1            # deja publish\Overhaul.exe
 .\Publicar.ps1 -Unidad E  # además lo copia a E:\Overhaul\Overhaul.exe
@@ -97,7 +100,7 @@ En `src\Overhaul`:
 | `Services\Usb` | Discos USB, Ventoy, descarga de ISOs y expulsión segura |
 | `Services\Maintenance` | Mantenimiento: las apps de serie de Windows que se pueden quitar, quitarlas sin que vuelvan y las apps sugeridas; liberar espacio con los limpiadores de Windows; reparar Windows con DISM y SFC; revisar los discos; los programas que se abren al iniciar |
 | `Services\Drivers` | Los drivers del equipo por pieza, los nuevos que hay para ellos y los del fabricante (HP Image Assistant, Dell Command \| Update y Lenovo System Update) |
-| `Services\Network` | Escáner de red: ping y ARP, nombres (NetBIOS, DNS y mDNS), fabricantes, servicios, aparatos recordados, Wake-on-LAN, panel del router y bloqueo por MAC |
+| `Services\Network` | Escáner de red: ping y ARP, nombres (NetBIOS, DNS, mDNS y UPnP), fabricantes (con la lista que lleva dentro), servicios y avisos, aparatos recordados con sus IP, vigilar la red, ficha del aparato, Wake-on-LAN, panel del router y bloqueo por MAC; prueba de conexión y grabación del tráfico con pktmon |
 | `Services\Serial` | Placas USB y monitor serie |
 | `Services\SelfUpdate` | Las actualizaciones de Overhaul: busca la última versión en GitHub, comprueba su firma y cambia el exe |
 | `Themes` | Estilos y logo |

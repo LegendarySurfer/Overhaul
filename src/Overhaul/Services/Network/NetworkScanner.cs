@@ -39,6 +39,11 @@ public sealed record LocalNetwork(
 
     /// <summary>La dirección de difusión de la red completa (192.168.1.255 en una /24).</summary>
     public IPAddress Broadcast => NetworkScanner.ToIp(NetworkScanner.ToUInt(Address) | ~Mask);
+
+    /// <summary>Si una dirección es de esta red (de la red completa, no solo de la parte que se escanea).</summary>
+    public bool Contains(IPAddress address) =>
+        address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
+        (NetworkScanner.ToUInt(address) & Mask) == (NetworkScanner.ToUInt(Address) & Mask);
 }
 
 /// <summary>Un aparato encontrado en la red.</summary>
@@ -52,8 +57,32 @@ public sealed record NetworkDevice(IPAddress Address, string Mac, long? PingMs, 
     /// <summary>MAC inventada por el aparato (móviles con MAC aleatoria, máquinas virtuales): no dice la marca.</summary>
     public bool IsPrivateMac { get; init; }
 
-    /// <summary>Lo que ofrece: su web, MQTT, escritorio remoto… (puertos abiertos y lo que anuncia por mDNS).</summary>
+    /// <summary>Lo que ofrece: su web, MQTT, escritorio remoto… (puertos abiertos y lo que anuncia por mDNS y UPnP).</summary>
     public IReadOnlyList<DeviceService> Services { get; init; } = [];
+
+    /// <summary>Lo que cuenta de sí mismo por UPnP (nombre, marca y modelo), si contesta.</summary>
+    public UpnpInfo? Upnp { get; init; }
+
+    /// <summary>
+    /// El nombre que da el propio aparato: el de NetBIOS, mDNS o DNS; si no tiene, el que anuncia por UPnP; y si tampoco,
+    /// el título de su página web (si dice algo: «Login» o «Index» no valen). Vacío si no da ninguno.
+    /// </summary>
+    public string DetectedName =>
+        Name?.Display is { Length: > 0 } name ? name
+        : Upnp?.FriendlyName is { Length: > 0 } upnp ? upnp
+        : WebTitleName;
+
+    /// <summary>El título de su web que sirve como nombre, o vacío.</summary>
+    public string WebTitleName => Services.Select(s => s.Title).FirstOrDefault(ServiceScanner.IsNameLike) ?? "";
+
+    /// <summary>De dónde sale DetectedName, para explicarlo.</summary>
+    public string DetectedNameSource =>
+        Name?.Display is { Length: > 0 } ? ""
+        : Upnp?.FriendlyName is { Length: > 0 } ? "UPnP"
+        : WebTitleName.Length > 0 ? "web" : "";
+
+    /// <summary>Los servicios que conviene revisar (sin contraseña, sin cifrar…).</summary>
+    public IEnumerable<DeviceService> RiskyServices => Services.Where(s => s.HasWarning);
 }
 
 /// <summary>El resultado de un escaneo: los aparatos y la MAC del router, que sirve para reconocer la red otro día.</summary>
@@ -245,26 +274,31 @@ internal static class NetworkScanner
         var others = found.Where(ip => ip != self).Select(ToIp).ToList();
 
         // 4. A la vez: el nombre de cada uno (este equipo ya se sabe cómo se llama), lo que cuenta de sí mismo por mDNS
-        //    (nombre .local y servicios) y qué puertos conocidos tiene abiertos.
+        //    (nombre .local y servicios) y por UPnP (nombre, marca y modelo), y qué puertos conocidos tiene abiertos.
         context.Report($"Buscando el nombre y los servicios de {found.Count} aparatos…", 80);
         var namesTask = NameResolver.ResolveAsync(others, network.DnsSuffix, token);
         var mdnsTask = Mdns.DiscoverAsync(network.Address, others, token);
+        var upnpTask = Upnp.DiscoverAsync(network.Address, others, token);
         var portsTask = ServiceScanner.ScanPortsAsync(addresses, token);
         var names = await namesTask;
         var mdns = await mdnsTask;
+        var upnp = await upnpTask;
         var ports = await portsTask;
 
-        // 5. Los servicios de cada uno y, de los que tienen web, su título.
+        // 5. Los servicios de cada uno; de los que tienen web, su título; y si alguno deja entrar sin contraseña.
         var services = addresses.ToDictionary(
             address => address,
-            address => ServiceScanner.Build(address, ports.GetValueOrDefault(address) ?? [], mdns.GetValueOrDefault(address)));
+            address => ServiceScanner.Build(address, ports.GetValueOrDefault(address) ?? [], mdns.GetValueOrDefault(address),
+                upnp.GetValueOrDefault(address)));
         if (services.Values.Any(list => list.Any(s => s.IsWeb)))
         {
-            context.Report("Leyendo las páginas web de los aparatos…", 92);
+            context.Report("Leyendo las páginas web de los aparatos…", 90);
             services = await ServiceScanner.AddTitlesAsync(services, token);
         }
+        context.Report("Comprobando si algún servicio deja entrar sin contraseña…", 94);
+        services = await ServiceScanner.AddWarningsAsync(services, ports, token);
 
-        // Sin lista y con la descarga en marcha, se espera un poco (con internet normal termina durante el escaneo); si
+        // Sin lista (solo si no se ha podido leer la que lleva Overhaul) y con la descarga en marcha, se espera un poco; si
         // tarda más, se sigue sin ella y estará para el próximo escaneo.
         try
         {
@@ -301,6 +335,7 @@ internal static class NetworkScanner
                 Vendor = vendor,
                 IsPrivateMac = isPrivate,
                 Services = services[address],
+                Upnp = ip == self ? null : upnp.GetValueOrDefault(address),
             });
         }
 
@@ -326,6 +361,21 @@ internal static class NetworkScanner
     /// <summary>Cómo se reconoce la red otro día: por la MAC de su router (la IP 192.168.1.1 la tienen casi todas); sin router, por su rango.</summary>
     public static string NetworkId(LocalNetwork network, string routerMac) =>
         routerMac.Length > 0 ? $"router {routerMac}" : $"red {network.NetworkText}";
+
+    /// <summary>Un ping: lo que tarda en responder, o null si no responde (o la dirección no se alcanza).</summary>
+    public static async Task<long?> PingOnceAsync(IPAddress ip, CancellationToken token)
+    {
+        using var ping = new Ping();
+        try
+        {
+            var reply = await ping.SendPingAsync(ip, PingTimeout, cancellationToken: token);
+            return reply.Status == IPStatus.Success ? reply.RoundtripTime : null;
+        }
+        catch (PingException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>Hace varios pings seguidos a una dirección (uno cada 0,6 s) y resume cuántos responden y cuánto tardan.</summary>
     public static async Task<PingSummary> PingManyAsync(IPAddress ip, int count)

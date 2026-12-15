@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -7,10 +8,11 @@ namespace Overhaul.Services.Network;
 
 /// <summary>
 /// El fabricante de un aparato por el principio de su MAC, según los registros oficiales del IEEE, que es quien reparte
-/// esos prefijos: MA-L (6 cifras), MA-M (7) y MA-S (9). Se descargan a datos\descargas\fabricantes (unos 5 MB) y se
-/// renuevan cada 90 días. La descarga va en segundo plano: el escaneo usa la copia que haya y no espera a la nueva más
-/// que un momento. Si falla (sin internet, o el servidor del IEEE no responde, que pasa), no se vuelve a probar hasta el
-/// día siguiente, para no hacer esperar cada escaneo.
+/// esos prefijos: MA-L (6 cifras), MA-M (7) y MA-S (9). Overhaul lleva dentro una copia (fabricantes.gz, unos 550 KB;
+/// se rehace con Fabricantes.ps1), así que funciona sin internet desde el primer escaneo. Además, los registros se
+/// descargan a datos\descargas\fabricantes (unos 5 MB) y se renuevan cada 90 días, para conocer también los prefijos
+/// nuevos. La descarga va en segundo plano: el escaneo usa lo que haya. Si falla (sin internet, o el servidor del IEEE no
+/// responde, que pasa), no se vuelve a probar hasta el día siguiente.
 /// </summary>
 internal static partial class Vendors
 {
@@ -37,15 +39,6 @@ internal static partial class Vendors
     private static string FailureMark => Path.Combine(Folder, "descarga-fallida.txt");
 
     public static bool IsLoaded => _prefixes is not null;
-
-    /// <summary>Se está descargando la lista (en segundo plano).</summary>
-    public static bool IsDownloading
-    {
-        get
-        {
-            lock (Sync) return !_download.IsCompleted;
-        }
-    }
 
     /// <summary>
     /// Carga la copia que haya y, si falta algún registro o tiene más de 90 días, empieza a descargarlo en segundo plano.
@@ -87,7 +80,8 @@ internal static partial class Vendors
 
         if (failed.Count > 0)
         {
-            var copy = registries.All(r => File.Exists(Path.Combine(folder, r.File))) ? " Se sigue usando la copia que ya había." : "";
+            var copy = registries.All(r => File.Exists(Path.Combine(folder, r.File))) ? " Se sigue usando la copia que ya había."
+                : " Mientras tanto se usa la lista que lleva Overhaul.";
             Log.Warning($"No se ha podido descargar la lista de fabricantes del IEEE ({failed[0]}). Se volverá a probar mañana.{copy}");
         }
         if (failed.Count < registries.Count && LoadAll(folder) is { } prefixes)
@@ -121,10 +115,11 @@ internal static partial class Vendors
         }
     }
 
-    /// <summary>Los registros que haya descargados, o null si no hay ninguno.</summary>
+    /// <summary>La copia que lleva Overhaul y, encima, los registros que haya descargados (más nuevos).</summary>
     private static Dictionary<string, string>? LoadAll(string folder)
     {
         var prefixes = new Dictionary<string, string>(StringComparer.Ordinal);
+        LoadBundled(prefixes);
         foreach (var (file, _) in Registries)
         {
             var path = Path.Combine(folder, file);
@@ -138,6 +133,26 @@ internal static partial class Vendors
             }
         }
         return prefixes.Count > 0 ? prefixes : null;
+    }
+
+    /// <summary>La copia de dentro del .exe: una línea por prefijo, «PREFIJO&lt;tab&gt;nombre oficial».</summary>
+    private static void LoadBundled(Dictionary<string, string> prefixes)
+    {
+        try
+        {
+            using var resource = typeof(Vendors).Assembly.GetManifestResourceStream("fabricantes.gz");
+            if (resource is null) return;
+            using var reader = new StreamReader(new GZipStream(resource, CompressionMode.Decompress), Encoding.UTF8);
+            while (reader.ReadLine() is { } line)
+            {
+                var tab = line.IndexOf('\t');
+                if (tab is 6 or 7 or 9) prefixes[line[..tab]] = Friendly(line[(tab + 1)..]);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException)
+        {
+            Log.Warning($"No se ha podido leer la lista de fabricantes que lleva Overhaul: {ex.Message}");
+        }
     }
 
     private static void Load(string path, Dictionary<string, string> prefixes)
@@ -178,7 +193,7 @@ internal static partial class Vendors
         ("Espressif", "Espressif (ESP32/ESP8266)"), ("Ai-Thinker", "Ai-Thinker (ESP)"), ("Raspberry Pi", "Raspberry Pi"),
         ("Tuya", "Tuya"), ("Allterco", "Shelly"), ("Sonoff", "Sonoff"), ("Signify", "Philips Hue"),
         ("TP-LINK", "TP-Link"), ("Ubiquiti", "Ubiquiti"), ("NETGEAR", "Netgear"), ("ASUSTek", "ASUS"), ("AVM GmbH", "AVM (FRITZ!)"),
-        ("Cisco", "Cisco"), ("Synology", "Synology"), ("QNAP", "QNAP"),
+        ("AVM Audiovisuelles", "AVM (FRITZ!)"), ("Cisco", "Cisco"), ("Synology", "Synology"), ("QNAP", "QNAP"),
         ("Apple", "Apple"), ("Samsung", "Samsung"), ("Xiaomi", "Xiaomi"), ("HUAWEI", "Huawei"), ("OPPO", "Oppo"),
         ("vivo Mobile", "Vivo"), ("Motorola", "Motorola"), ("OnePlus", "OnePlus"), ("Google", "Google"), ("Amazon", "Amazon"),
         ("Sonos", "Sonos"), ("Nintendo", "Nintendo"), ("Sony", "Sony"), ("LG Electronics", "LG"),
@@ -187,6 +202,9 @@ internal static partial class Vendors
         ("Brother", "Brother"), ("Seiko Epson", "Epson"), ("Canon Inc", "Canon"), ("Konica Minolta", "Konica Minolta"), ("Xerox", "Xerox"),
         ("Hikvision", "Hikvision"), ("Dahua", "Dahua"), ("Reolink", "Reolink"), ("Yealink", "Yealink"),
     ];
+
+    /// <summary>El nombre corto de una marca («Samsung Electronics Co., Ltd.» → «Samsung»), o vacío si no hay.</summary>
+    internal static string ShortName(string official) => official.Trim().Length == 0 ? "" : Friendly(official);
 
     private static string Friendly(string official)
     {

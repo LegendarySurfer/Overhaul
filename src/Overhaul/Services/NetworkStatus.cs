@@ -43,6 +43,12 @@ public sealed class NetworkStatus : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    /// <summary>
+    /// Ha cambiado la conexión de verdad (otra red, otro adaptador, se ha ido o ha vuelto internet). No salta porque cambie
+    /// la cobertura de la Wi-Fi, como sí hacen los avisos de las propiedades.
+    /// </summary>
+    public event EventHandler? ConnectionChanged;
+
     public ConnectionState State { get; private set; } = ConnectionState.Checking;
     public ConnectionKind Kind { get; private set; }
 
@@ -355,6 +361,7 @@ public sealed class NetworkStatus : INotifyPropertyChanged
 
         // Al registro solo van los cambios de verdad (no los de cobertura).
         if (!changed) return;
+        ConnectionChanged?.Invoke(this, EventArgs.Empty);
         if (before == ConnectionState.Checking) Log.Info($"Red: {Detail}");
         else if (State == ConnectionState.Online && before != ConnectionState.Online) Log.Success($"Vuelve a haber internet: {Detail}");
         else if (State != ConnectionState.Online) Log.Warning($"Red: {Detail}");

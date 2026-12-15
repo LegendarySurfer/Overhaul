@@ -22,6 +22,17 @@ public sealed class SavedDevice
     public string LastIp { get; set; } = "";
     public DateTime FirstSeen { get; set; }
     public DateTime LastSeen { get; set; }
+
+    /// <summary>Las IP que ha tenido (el router puede darle otra cada vez), la más reciente primero.</summary>
+    public List<SavedIp> Ips { get; set; } = [];
+}
+
+/// <summary>Una IP que ha tenido un aparato y cuándo se le vio con ella por primera y por última vez.</summary>
+public sealed class SavedIp
+{
+    public string Ip { get; set; } = "";
+    public DateTime FirstSeen { get; set; }
+    public DateTime LastSeen { get; set; }
 }
 
 /// <summary>Una red recordada: se reconoce por la MAC de su router.</summary>
@@ -57,6 +68,7 @@ public sealed class ScannedDevice
     public string Vendor { get; set; } = "";
     public bool IsPrivateMac { get; set; }
     public List<DeviceService> Services { get; set; } = [];
+    public UpnpInfo? Upnp { get; set; }
 
     public static ScannedDevice From(NetworkDevice device) => new()
     {
@@ -69,6 +81,7 @@ public sealed class ScannedDevice
         Vendor = device.Vendor,
         IsPrivateMac = device.IsPrivateMac,
         Services = device.Services.ToList(),
+        Upnp = device.Upnp,
     };
 
     public NetworkDevice ToDevice() =>
@@ -77,6 +90,7 @@ public sealed class ScannedDevice
             Vendor = Vendor,
             IsPrivateMac = IsPrivateMac,
             Services = Services,
+            Upnp = Upnp,
         };
 }
 
@@ -103,6 +117,9 @@ internal static class KnownDevices
 {
     /// <summary>Los aparatos sin nombre que no se ven en este tiempo se olvidan (los móviles cambian de MAC).</summary>
     private static readonly TimeSpan ForgetAfter = TimeSpan.FromDays(180);
+
+    /// <summary>Las IP que se recuerdan de cada aparato.</summary>
+    private const int MaxIps = 20;
 
     /// <summary>Con las tildes tal cual («Salón» y no «Sal\u00f3n»), por si alguien abre el archivo.</summary>
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Encoder = JavaScriptEncoder.Create(UnicodeRanges.All) };
@@ -141,9 +158,15 @@ internal static class KnownDevices
                     network.Devices.Add(entry);
                     if (!isFirstScan) newMacs.Add(device.Mac);
                 }
+                // Los guardados antes de que hubiera historial de IP: la última que se le conocía, con sus fechas.
+                if (entry.Ips.Count == 0 && entry.LastIp.Length > 0)
+                {
+                    entry.Ips.Add(new SavedIp { Ip = entry.LastIp, FirstSeen = entry.FirstSeen, LastSeen = entry.LastSeen });
+                }
                 entry.LastSeen = now;
                 entry.LastIp = device.Address.ToString();
-                if (device.Name?.Display is { Length: > 0 } name) entry.DetectedName = name;
+                RememberIp(entry, entry.LastIp, now);
+                if (device.DetectedName is { Length: > 0 } name) entry.DetectedName = name;
                 if (device.Vendor.Length > 0) entry.Vendor = device.Vendor;
             }
 
@@ -172,6 +195,19 @@ internal static class KnownDevices
             var newMacs = last.NewMacs.ToHashSet(StringComparer.OrdinalIgnoreCase);
             return new SavedScan(devices, MemoryOf(network, last.IsFirstScan, newMacs, online), network.LastScan, TimeSpan.FromSeconds(last.Seconds));
         }
+    }
+
+    private static void RememberIp(SavedDevice device, string ip, DateTime now)
+    {
+        var entry = device.Ips.FirstOrDefault(i => i.Ip == ip);
+        if (entry is null)
+        {
+            entry = new SavedIp { Ip = ip, FirstSeen = now };
+            device.Ips.Add(entry);
+        }
+        entry.LastSeen = now;
+        device.Ips.Sort((a, b) => b.LastSeen.CompareTo(a.LastSeen));
+        if (device.Ips.Count > MaxIps) device.Ips.RemoveRange(MaxIps, device.Ips.Count - MaxIps);
     }
 
     private static Dictionary<string, SavedDevice> ByMac(SavedNetwork network) => network.Devices

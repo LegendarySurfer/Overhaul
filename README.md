@@ -43,7 +43,7 @@ Todo lo que toca hacer después de formatear, en un solo programa portable y en 
 | 📦 | **Apps** | Marca las aplicaciones que quieres (Ninite, ArtCraft, winget…) y se instalan solas. Recuerda tu selección y propone las herramientas de drivers de tu hardware. |
 | 🔄 | **Actualizar** | Windows Update, todas tus aplicaciones con winget, la Microsoft Store y los drivers de cada pieza, también con la herramienta oficial de HP, Dell y Lenovo. |
 | 🧹 | **Mantenimiento** | Quita las apps de serie sin que vuelvan, libera espacio, elige qué se abre al iniciar y repara Windows (DISM y SFC) y los discos. |
-| 📡 | **Red e IoT** | Encuentra los aparatos de tu red con su nombre, fabricante y servicios. Wake-on-LAN, ping, panel del router y monitor serie para ESP32 y Arduino. |
+| 📡 | **Red e IoT** | Encuentra los aparatos de tu red con su nombre, fabricante, modelo y servicios, y avisa de los que se conectan y de los servicios sin contraseña. Ping continuo, prueba de internet, grabación del tráfico para Wireshark, Wake-on-LAN y monitor serie para ESP32 y Arduino. |
 | 📚 | **Ebook** | Los libros de tu Kindle, Kobo, PocketBook o Tolino con su portada. Convierte EPUB, Word, PDF y más sin Calibre, y actualiza el Kindle. |
 | 💾 | **Preparar USB** | Instala o actualiza [Ventoy](https://www.ventoy.net/) sin perder nada y descarga las ISO oficiales de Windows y Linux. |
 | ⚙️ | **Ajustes** | Tema claro u oscuro, ventana siempre visible y actualizaciones de Overhaul con un clic. |

@@ -94,6 +94,7 @@ public partial class App : Application
         if (_singleInstance is not null)
         {
             Services.Serial.SerialMonitor.Shutdown();
+            Services.Network.TrafficCapture.StopIfRunning();
             Log.Info("Sesión finalizada.");
             Log.Close();
             _singleInstance.ReleaseMutex();
