@@ -21,6 +21,28 @@ ordenador con Windows. Qué hace, cómo se usa y la hoja de ruta están en el [R
   rechazarían la versión. Para publicar desde otro equipo, copia esa misma clave por USB.
 - **calibre es GPL:** úsalo solo como referencia; no copies su código al conversor propio de Ebook.
 
+## Estado actual (15/12/2026)
+
+La referencia es `main` en GitHub: antes de empezar, haz `git pull` (se trabaja desde más de un
+equipo). Si esta sección no cuadra con `git log`, manda `git log`.
+
+- **Auditoría por módulos** (funcionamiento, interfaz, fallos y limpieza de código, un módulo cada
+  vez; al terminar cada uno se para y se da un resumen numerado con opciones, sin corregir nada
+  hasta que el usuario elija):
+  - Hechos: Inicio, Ajustes (con Preparar USB), Ebook, Red e IoT, Apps, Equipo y Actualizar
+    (puntos 1–10).
+  - **Falta: Mantenimiento.**
+- **Lo pendiente está en el README:** las casillas sin marcar de la hoja de ruta y las listas
+  «Detalles pendientes» de Red e IoT y de Actualizar.
+- **Falta probar** (como administrador o con el aparato real):
+  - Actualizar: HP Image Assistant en un HP profesional, Lenovo System Update en un ThinkPad y las
+    instalaciones reales de Windows Update, winget y la Store.
+  - Equipo: la tarjeta de Discos (datos SMART y velocidad de lectura) y lo que tarda el TPM.
+  - Apps: la instalación real de Hydra Launcher.
+  - Mantenimiento: «Programas al iniciar» como administrador.
+  - Red e IoT: una placa USB real y Wake-on-LAN despertando un PC.
+  - Ebook: un Kindle de 2024 o posterior (MTP).
+
 ## Datos personales
 
 El repositorio es público: no metas en él contraseñas, claves, ni datos del usuario o de su red.
