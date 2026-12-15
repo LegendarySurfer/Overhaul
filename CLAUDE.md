@@ -34,8 +34,8 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
   - Hechos: Inicio, Ajustes (con Preparar USB), Ebook, Red e IoT, Apps, Equipo y Actualizar.
   - **Mantenimiento, por pestañas:** hecha «Apps de Windows»; faltan «Liberar espacio», «Programas
     al iniciar», «Reparar Windows» y «Reparar discos».
-- **Lo pendiente está en [docs/HOJA-DE-RUTA.md](docs/HOJA-DE-RUTA.md):** las casillas sin marcar y
-  los «Detalles pendientes» de Red e IoT.
+- **Lo pendiente está en [docs/HOJA-DE-RUTA.md](docs/HOJA-DE-RUTA.md):** las casillas sin marcar.
+  Red está terminada; de IoT queda grabar firmware en un ESP32 con esptool.
 - **Falta probar** (como administrador o con el aparato real):
   - Actualizar: HP Image Assistant en un HP profesional, Lenovo System Update en un ThinkPad y las
     instalaciones reales de Windows Update, winget y la Store.
@@ -43,7 +43,8 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
   - Apps: la instalación real de Hydra Launcher.
   - Mantenimiento: «Programas al iniciar» como administrador, y quitar apps de Windows de verdad
     como administrador (para todos los usuarios, que no vuelvan, Game Bar, Outlook y Dev Home).
-  - Red e IoT: una placa USB real y Wake-on-LAN despertando un PC.
+  - Red e IoT: una placa USB real, Wake-on-LAN despertando un PC, grabar el tráfico con pktmon como
+    administrador, y los avisos «sin contraseña» con servidores reales de MQTT, Node-RED, VNC y Redis.
   - Ebook: un Kindle de 2024 o posterior (MTP).
 
 ## Datos personales
