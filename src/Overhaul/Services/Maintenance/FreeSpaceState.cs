@@ -139,7 +139,7 @@ public sealed class FreeSpaceItem(SpaceCleanup cleanup, IReadOnlyList<string> cl
 
 /// <summary>
 /// Estado de Mantenimiento › Liberar espacio: cuánto ocupa lo que se puede borrar de la unidad de Windows, qué borrar
-/// (se recuerda en datos\ajustes\liberar-espacio.json) y borrarlo con los limpiadores de Windows (ver WindowsCleaners).
+/// (se recuerda en datos\ajustes.json) y borrarlo con los limpiadores de Windows (ver WindowsCleaners).
 /// </summary>
 public sealed class FreeSpaceState : INotifyPropertyChanged
 {
@@ -208,8 +208,6 @@ public sealed class FreeSpaceState : INotifyPropertyChanged
     public string Result { get; private set; } = "";
     public bool HasResult => Result.Length > 0;
     public bool Succeeded { get; private set; }
-
-    private static string ChoicesFile => Path.Combine(AppPaths.Config, "liberar-espacio.json");
 
     /// <summary>Calcula cuánto ocupa cada cosa (la primera vez que se abre la pestaña, o siempre con force).</summary>
     public async Task ScanAsync(bool force = false)
@@ -362,7 +360,7 @@ public sealed class FreeSpaceState : INotifyPropertyChanged
         ? ByteSize.Capacity(bytes)
         : Math.Max(1, bytes / 1000).ToString(Spanish) + " KB";
 
-    // ---- Lo marcado y desmarcado, en datos\ajustes\liberar-espacio.json ----
+    // ---- Lo marcado y desmarcado, en datos\ajustes.json ----
 
     /// <summary>Las casillas que se han marcado para borrar y las que se han desmarcado (las demás, como venga en la lista).</summary>
     private sealed record SavedChoices(List<string> Clean, List<string> Keep);
@@ -372,8 +370,7 @@ public sealed class FreeSpaceState : INotifyPropertyChanged
         var choices = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            if (!File.Exists(ChoicesFile)) return choices;
-            var saved = JsonSerializer.Deserialize<SavedChoices>(File.ReadAllText(ChoicesFile), Json);
+            var saved = Settings.Read<SavedChoices>(Settings.FreeSpace, Json);
             foreach (var id in saved?.Clean ?? []) choices[id] = true;
             foreach (var id in saved?.Keep ?? []) choices[id] = false;
         }
@@ -389,11 +386,10 @@ public sealed class FreeSpaceState : INotifyPropertyChanged
         if (_choices is null) return;
         try
         {
-            AppPaths.Ensure(AppPaths.Config);
             var saved = new SavedChoices(
                 _choices.Where(c => c.Value).Select(c => c.Key).Order(StringComparer.Ordinal).ToList(),
                 _choices.Where(c => !c.Value).Select(c => c.Key).Order(StringComparer.Ordinal).ToList());
-            File.WriteAllText(ChoicesFile, JsonSerializer.Serialize(saved, Json), new UTF8Encoding(false));
+            Settings.Write(Settings.FreeSpace, saved, Json);
         }
         catch (Exception ex)
         {

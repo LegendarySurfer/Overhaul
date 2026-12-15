@@ -78,10 +78,17 @@ rellena y la carpeta con los dos archivos, para arrastrarlos y pulsar *Publish r
 Overhaul guarda todo junto a `Overhaul.exe`, en la carpeta oculta `datos` (en el Explorador, *Vista › Mostrar › Elementos
 ocultos*):
 
-- `ajustes`: las preferencias, la selección de apps y los nombres puestos a los aparatos de la red.
-- `equipos\<ID del equipo>`: lo de cada ordenador por el que pasa el USB: revisiones (`estado`), fichas, comprobaciones y
-  registros (`registros`).
-- `descargas`: lo que Overhaul descarga y puede volver a descargar (Ventoy, HP Image Assistant, logos de apps…).
+- `ajustes.json`: las preferencias y lo que recuerda cada módulo (la selección de apps, los nombres puestos a los aparatos
+  de la red…), una sección por módulo (`Services\Settings.cs`).
+- `equipos\<ID del equipo>`: lo de cada ordenador por el que pasa el USB, en dos archivos y la última ficha guardada:
+  - `equipo.json`: las comprobaciones de Inicio, los últimos 50 chequeos del estado, la última reparación de Windows y lo
+    último de cada disco (`Services\MachineData.cs`).
+  - `registro.log`: todas las sesiones seguidas, con lo que dejan los instaladores; al pasar de 1 MB se quitan las más
+    antiguas.
+
+  Los archivos sueltos de antes (`comprobaciones.json`, `estado\`, `registros\`…) se pasan solos a estos dos.
+- `descargas`: lo que Overhaul descarga y puede volver a descargar: los logos de las apps (`iconos`), el zip de Ventoy y
+  el instalador de HP Image Assistant, que se descomprimen en la carpeta temporal de Windows solo al usarlos.
 
 Las carpetas de versiones anteriores (`config`, `logs`, `informes` y `tools`) pasan solas a `datos` la primera vez que se abre.
 

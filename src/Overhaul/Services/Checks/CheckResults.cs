@@ -13,7 +13,7 @@ public sealed record CheckResult(CheckStatus Status, string Summary, DateTime Da
 
 /// <summary>
 /// El último resultado de cada comprobación (Windows Update, drivers, revisar discos…), guardado por equipo en
-/// datos\equipos\&lt;ID del equipo&gt;\comprobaciones.json: así Inicio sabe qué se ha comprobado en este equipo, aunque se cierre
+/// el equipo.json de cada equipo (ver MachineData): así Inicio sabe qué se ha comprobado en este equipo, aunque se cierre
 /// Overhaul, y en otro equipo no se mezcla. El Estado del equipo no pasa por aquí: tiene su propio historial.
 /// </summary>
 public static class CheckResults
@@ -41,10 +41,6 @@ public static class CheckResults
 
     /// <summary>Avisa (en cualquier hilo) de que ha cambiado el resultado de una comprobación.</summary>
     public static event Action<string>? Changed;
-
-    /// <summary>La carpeta de este equipo: datos\equipos\&lt;ID del equipo&gt;.</summary>
-    public static async Task<string> MachineFolderAsync() =>
-        AppPaths.Machine((await MachineInfo.GetMachineIdAsync()).Id);
 
     /// <summary>El último resultado de cada comprobación de este equipo.</summary>
     public static async Task<IReadOnlyDictionary<string, CheckResult>> LoadAsync()
@@ -80,18 +76,14 @@ public static class CheckResults
             await WriteGate.WaitAsync();
             try
             {
-                string file;
-                string json;
+                string machineId;
+                Dictionary<string, CheckResult> results;
                 lock (Gate)
                 {
-                    file = FilePath(_machineId!);
-                    json = JsonSerializer.Serialize(_results, Json);
+                    machineId = _machineId!;
+                    results = new Dictionary<string, CheckResult>(_results!);
                 }
-                await Task.Run(() =>
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-                    File.WriteAllText(file, json);
-                });
+                await Task.Run(() => MachineData.Write(machineId, MachineData.Checks, results, Json));
             }
             finally
             {
@@ -110,21 +102,15 @@ public static class CheckResults
         }
     }
 
-    private static string FilePath(string machineId) => Path.Combine(AppPaths.Machine(machineId), "comprobaciones.json");
-
     private static Dictionary<string, CheckResult> Read(string machineId)
     {
-        var file = FilePath(machineId);
         try
         {
-            if (File.Exists(file) && JsonSerializer.Deserialize<Dictionary<string, CheckResult>>(File.ReadAllText(file), Json) is { } saved)
-            {
-                return saved;
-            }
+            if (MachineData.Read<Dictionary<string, CheckResult>>(machineId, MachineData.Checks, Json) is { } saved) return saved;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            Log.Warning($"No se han podido leer los resultados guardados de {file}: {ex.Message}");
+            Log.Warning($"No se han podido leer los resultados guardados de las comprobaciones: {ex.Message}");
         }
         return [];
     }

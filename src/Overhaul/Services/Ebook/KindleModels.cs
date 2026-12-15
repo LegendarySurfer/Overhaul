@@ -105,22 +105,19 @@ public static partial class KindleModels
         return null;
     }
 
-    // ---- El modelo elegido a mano, recordado por Kindle (en datos\ajustes\kindles.json, sin el número de serie: solo una huella SHA-256 que no se puede deshacer) ----
-
-    private static string ChoicesPath => Path.Combine(AppPaths.Config, "kindles.json");
+    // ---- El modelo elegido a mano, recordado por Kindle (en datos\ajustes.json, sin el número de serie: solo una huella SHA-256 que no se puede deshacer) ----
 
     public static KindleModel? Remembered(string serial)
     {
         if (serial.Length == 0) return null;
         try
         {
-            if (!File.Exists(ChoicesPath)) return null;
-            var choices = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(ChoicesPath));
+            var choices = Settings.Read<Dictionary<string, string>>(Settings.Kindles);
             return ByKey(choices?.GetValueOrDefault(Fingerprint(serial)));
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
-            Log.Debug($"No se ha podido leer {ChoicesPath}: {ex.Message}");
+            Log.Debug($"No se ha podido leer el modelo recordado del Kindle: {ex.Message}");
             return null;
         }
     }
@@ -130,12 +127,9 @@ public static partial class KindleModels
         if (serial.Length == 0) return;
         try
         {
-            var choices = File.Exists(ChoicesPath)
-                ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(ChoicesPath)) ?? []
-                : [];
+            var choices = Settings.Read<Dictionary<string, string>>(Settings.Kindles) ?? [];
             choices[Fingerprint(serial)] = model.Key;
-            AppPaths.Ensure(AppPaths.Config);
-            File.WriteAllText(ChoicesPath, JsonSerializer.Serialize(choices, new JsonSerializerOptions { WriteIndented = true }));
+            Settings.Write(Settings.Kindles, choices);
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {

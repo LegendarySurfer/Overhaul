@@ -131,7 +131,7 @@
         </Border>
     </StackPanel>
 
-    <!-- ===== General: las preferencias, que se guardan en datos\ajustes\ajustes.json (ver Preferences) ===== -->
+    <!-- ===== General: las preferencias, que se guardan en datos\ajustes.json (ver Preferences) ===== -->
     <StackPanel Visibility="{Binding IsChecked, ElementName=GeneralTab, Converter={StaticResource BoolToVisibility}}">
         <Border Style="{StaticResource Card}" DataContext="{x:Static services:Preferences.Current}">
             <StackPanel>
@@ -141,7 +141,7 @@
                     <TextBlock Text="Preferencias" Style="{StaticResource SubtitleTextBlockStyle}" Margin="12,0,0,0" />
                 </StackPanel>
                 <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                           Text="Se guardan junto a Overhaul (en datos\ajustes\ajustes.json), así que viajan con el USB." />
+                           Text="Se guardan junto a Overhaul (en datos\ajustes.json), así que viajan con el USB." />
 
                 <DockPanel Style="{StaticResource SettingRow}">
                     <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Center" Margin="24,0,0,0"

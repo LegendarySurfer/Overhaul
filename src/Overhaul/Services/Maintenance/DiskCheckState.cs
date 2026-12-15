@@ -92,7 +92,7 @@ public sealed class DiskCheckItem(CheckableVolume volume) : INotifyPropertyChang
 
 /// <summary>
 /// Estado de Mantenimiento › Reparar discos: los discos, revisarlos (con el equipo en uso) y dejar marcados para reparar
-/// al reiniciar los que tengan errores (Equipo › Estado del equipo solo enseña cómo están). Lo último de cada disco se guarda en datos\ajustes\revisar-discos.json: así, después del
+/// al reiniciar los que tengan errores (Equipo › Estado del equipo solo enseña cómo están). Lo último de cada disco se guarda en el equipo.json de este equipo: así, después del
 /// reinicio, se sabe que ya se revisó al arrancar (y lo que apuntó Windows va al registro).
 /// </summary>
 public sealed class DiskCheckState : INotifyPropertyChanged
@@ -145,9 +145,8 @@ public sealed class DiskCheckState : INotifyPropertyChanged
     public bool HasResult => Result.Length > 0;
     public bool Succeeded { get; private set; }
 
-    /// <summary>Por equipo: datos\equipos\&lt;ID&gt;\revisar-discos.json.</summary>
-    private static string SavedFile =>
-        Path.Combine(AppPaths.Machine(MachineInfo.GetMachineIdAsync().GetAwaiter().GetResult().Id), "revisar-discos.json");
+    /// <summary>Se guarda por equipo, en su equipo.json.</summary>
+    private static string MachineId => MachineInfo.GetMachineIdAsync().GetAwaiter().GetResult().Id;
 
     /// <summary>Mira qué discos hay y cómo los ve Windows (rápido y sin permisos). La primera vez, o siempre con force.</summary>
     public async Task LoadAsync(bool force = false)
@@ -383,7 +382,7 @@ public sealed class DiskCheckState : INotifyPropertyChanged
         else Application.Current.Dispatcher.Invoke(Apply);
     }
 
-    // ---- Lo último de cada disco, en datos\ajustes\revisar-discos.json (por la ruta del volumen, que no cambia con la letra) ----
+    // ---- Lo último de cada disco, en el equipo.json de este equipo (por la ruta del volumen, que no cambia con la letra) ----
 
     private sealed record SavedVolume(char Letter, DiskCheckStatus Status, string Message, DateTime? CheckedAt, DateTime? ScheduledAt);
 
@@ -397,8 +396,7 @@ public sealed class DiskCheckState : INotifyPropertyChanged
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(SavedFile)!);
-            File.WriteAllText(SavedFile, JsonSerializer.Serialize(_saved, Json), new UTF8Encoding(false));
+            MachineData.Write(MachineId, MachineData.DiskCheck, _saved, Json);
         }
         catch (Exception ex)
         {
@@ -410,8 +408,7 @@ public sealed class DiskCheckState : INotifyPropertyChanged
     {
         try
         {
-            if (File.Exists(SavedFile) &&
-                JsonSerializer.Deserialize<Dictionary<string, SavedVolume>>(File.ReadAllText(SavedFile), Json) is { } saved)
+            if (MachineData.Read<Dictionary<string, SavedVolume>>(MachineId, MachineData.DiskCheck, Json) is { } saved)
             {
                 return new Dictionary<string, SavedVolume>(saved, StringComparer.OrdinalIgnoreCase);
             }

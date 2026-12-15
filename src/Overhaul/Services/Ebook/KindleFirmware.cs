@@ -62,21 +62,19 @@ public static partial class KindleFirmware
         return update;
     }
 
-    // ---- La última consulta a Amazon de cada modelo, para cuando no responde o no hay internet (datos\ajustes\kindle-versiones.json) ----
+    // ---- La última consulta a Amazon de cada modelo, para cuando no responde o no hay internet (en datos\ajustes.json) ----
 
     private sealed record Saved(string Version, string Url, long Size, DateTime Checked);
-
-    private static string SavedPath => Path.Combine(AppPaths.Config, "kindle-versiones.json");
 
     private static Dictionary<string, Saved> LoadSaved()
     {
         try
         {
-            return File.Exists(SavedPath) ? JsonSerializer.Deserialize<Dictionary<string, Saved>>(File.ReadAllText(SavedPath)) ?? [] : [];
+            return Settings.Read<Dictionary<string, Saved>>(Settings.KindleVersions) ?? [];
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
-            Log.Debug($"No se ha podido leer {SavedPath}: {ex.Message}");
+            Log.Debug($"No se han podido leer las versiones del Kindle guardadas: {ex.Message}");
             return [];
         }
     }
@@ -87,12 +85,11 @@ public static partial class KindleFirmware
         {
             var saved = LoadSaved();
             saved[update.Model.Key] = new Saved(update.Version, update.Url.AbsoluteUri, update.Size, update.Checked);
-            AppPaths.Ensure(AppPaths.Config);
-            File.WriteAllText(SavedPath, JsonSerializer.Serialize(saved, new JsonSerializerOptions { WriteIndented = true }));
+            Settings.Write(Settings.KindleVersions, saved);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.Debug($"No se ha podido guardar {SavedPath}: {ex.Message}");
+            Log.Debug($"No se ha podido guardar la versión del Kindle: {ex.Message}");
         }
     }
 

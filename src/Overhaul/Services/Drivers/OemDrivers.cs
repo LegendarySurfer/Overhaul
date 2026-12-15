@@ -308,19 +308,12 @@ internal static partial class OemDrivers
     /// <summary>El primero de esos archivos que exista.</summary>
     public static string? FirstExisting(params string[] files) => files.FirstOrDefault(File.Exists);
 
-    /// <summary>Guarda el registro de la herramienta junto a los de Overhaul, para poder revisar un fallo.</summary>
+    /// <summary>Copia el registro de la herramienta al de Overhaul, para poder revisar un fallo.</summary>
     public static void KeepLog(string file, string name)
     {
-        try
+        if (File.Exists(file) && Log.AddToolLog($"Registro de {name}", file))
         {
-            if (!File.Exists(file)) return;
-            var target = Path.Combine(AppPaths.Ensure(AppPaths.Logs), $"{name}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}{Path.GetExtension(file)}");
-            File.Copy(file, target, overwrite: true);
-            Log.Info($"Registro de la herramienta del fabricante guardado en {target}.");
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Log.Debug($"No se ha podido guardar el registro {file}: {ex.Message}");
+            Log.Info("El registro de la herramienta del fabricante está en el de Overhaul (Abrir el registro).");
         }
     }
 

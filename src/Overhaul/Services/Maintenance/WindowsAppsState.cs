@@ -57,7 +57,7 @@ public sealed record WindowsAppGroup(string Name, string Description, IReadOnlyL
 
 /// <summary>
 /// Estado de Mantenimiento › Apps de Windows: qué apps de serie hay en el equipo, cuáles quitar (lo que se marca o
-/// desmarca se recuerda en datos\ajustes\apps-de-windows.json para la próxima vez, también tras formatear) y quitarlas.
+/// desmarca se recuerda en datos\ajustes.json para la próxima vez, también tras formatear) y quitarlas.
 /// </summary>
 public sealed class WindowsAppsState : INotifyPropertyChanged
 {
@@ -138,8 +138,6 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
     public string Result { get; private set; } = "";
     public bool HasResult => Result.Length > 0;
     public bool Succeeded { get; private set; }
-
-    private static string ChoicesFile => Path.Combine(AppPaths.Config, "apps-de-windows.json");
 
     /// <summary>Mira qué apps de serie hay en el equipo (la primera vez que se abre la sección, o siempre con force).</summary>
     public async Task ScanAsync(bool force = false)
@@ -390,7 +388,7 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
         else Application.Current.Dispatcher.Invoke(Apply);
     }
 
-    // ---- Lo marcado y desmarcado, en datos\ajustes\apps-de-windows.json ----
+    // ---- Lo marcado y desmarcado, en datos\ajustes.json ----
 
     /// <summary>
     /// Las apps que se han marcado para quitar y las que se han desmarcado para dejar (las demás, como recomiende la
@@ -403,8 +401,7 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
         var choices = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            if (!File.Exists(ChoicesFile)) return choices;
-            var saved = JsonSerializer.Deserialize<SavedChoices>(File.ReadAllText(ChoicesFile), Json);
+            var saved = Settings.Read<SavedChoices>(Settings.WindowsApps, Json);
             foreach (var id in saved?.Remove ?? []) choices[id] = true;
             foreach (var id in saved?.Keep ?? []) choices[id] = false;
         }
@@ -429,8 +426,7 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
         {
             try
             {
-                AppPaths.Ensure(AppPaths.Config);
-                File.WriteAllText(ChoicesFile, JsonSerializer.Serialize(saved, Json), new UTF8Encoding(false));
+                Settings.Write(Settings.WindowsApps, saved, Json);
             }
             catch (Exception ex)
             {

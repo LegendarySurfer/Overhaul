@@ -188,7 +188,7 @@ public static class UsbPreparer
     // ---- Ventoy ----
 
     /// <summary>
-    /// La versión de Ventoy que se va a usar: la última publicada, descargándola si aún no está en datos\descargas\ventoy. Sin conexión,
+    /// La versión de Ventoy que se va a usar: la última publicada, descargándola si aún no está en datos\descargas. Sin conexión,
     /// la que ya esté descargada.
     /// </summary>
     private static async Task<LocalVentoy> EnsureVentoyAsync(VentoyRelease? latest, TaskContext context, double start, double share)
@@ -202,7 +202,7 @@ public static class UsbPreparer
     }
 
     /// <summary>
-    /// Ejecuta Ventoy2Disk.exe VTOYCLI /I (instalar, borra todo) o /U (actualizar) sobre el disco. Se ejecuta desde una copia en
+    /// Ejecuta Ventoy2Disk.exe VTOYCLI /I (instalar, borra todo) o /U (actualizar) sobre el disco. Se descomprime y se ejecuta en
     /// la carpeta temporal del equipo: así no depende de dónde esté Overhaul (otro USB, una carpeta de red…) y sus archivos de
     /// resultado (cli_percent.txt, cli_done.txt y cli_log.txt) quedan junto a él. Al terminar, la copia se borra (el registro
     /// de Ventoy se guarda antes con los de Overhaul). No se puede interrumpir.
@@ -216,7 +216,7 @@ public static class UsbPreparer
         var work = Path.Combine(Path.GetTempPath(), "Overhaul", "ventoy", ventoy.Version);
         try
         {
-            CopyFolder(ventoy.Folder, work);
+            VentoyDownloads.Extract(ventoy, work);
             foreach (var name in new[] { DoneFile, PercentFile, LogFile }) File.Delete(Path.Combine(work, name));
 
             var arguments = new List<string> { "VTOYCLI", install ? "/I" : "/U", $"/PhyDrive:{disk.Number}" };
@@ -268,7 +268,7 @@ public static class UsbPreparer
                     break;
                 default:
                     throw new InvalidOperationException($"Ventoy no ha podido {(install ? "instalarse" : "actualizarse")} en {disk.Name}" +
-                                                        (log is not null ? $"; el detalle está en {log}" : "") +
+                                                        (log ? "; el detalle está en el registro" : "") +
                                                         ". Cierra las ventanas que tengan abierto el USB y vuelve a intentarlo.");
             }
         }
@@ -326,22 +326,11 @@ public static class UsbPreparer
         .OrderByDescending(p => p.Size)
         .FirstOrDefault();
 
-    /// <summary>Guarda el registro de Ventoy junto a los de Overhaul y devuelve su ruta (null si no lo hay).</summary>
-    private static string? KeepVentoyLog(string work)
+    /// <summary>Copia el registro de Ventoy al de Overhaul. Devuelve si se ha podido.</summary>
+    private static bool KeepVentoyLog(string work)
     {
-        try
-        {
-            var source = Path.Combine(work, LogFile);
-            if (!File.Exists(source)) return null;
-            var target = Path.Combine(AppPaths.Ensure(AppPaths.Logs), $"ventoy_{DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture)}.log");
-            File.WriteAllText(target, ReadShared(source) ?? "");
-            return target;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Log.Debug($"No se ha podido guardar el registro de Ventoy: {ex.Message}");
-            return null;
-        }
+        var source = Path.Combine(work, LogFile);
+        return File.Exists(source) && Log.AddToolLog("Registro de Ventoy", source);
     }
 
     // ---- Copiar Overhaul ----
@@ -473,16 +462,6 @@ public static class UsbPreparer
     }
 
     // ---- Utilidades ----
-
-    private static void CopyFolder(string source, string target)
-    {
-        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
-        {
-            var destination = Path.Combine(target, Path.GetRelativePath(source, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            File.Copy(file, destination, overwrite: true);
-        }
-    }
 
     /// <summary>Lee un archivo pequeño aunque otro programa lo tenga abierto; null si no existe o no se puede leer.</summary>
     private static string? ReadShared(string path)

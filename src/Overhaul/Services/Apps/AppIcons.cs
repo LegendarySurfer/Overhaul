@@ -28,7 +28,11 @@ public static partial class AppIcons
             var name = $"{app.Source.ToString().ToLowerInvariant()}-{UnsafeChars().Replace(app.Key, "_")}";
             var file = Path.Combine(Folder, name + extension);
             var png = extension.Equals(".webp", StringComparison.OrdinalIgnoreCase) ? Path.Combine(Folder, name + ".png") : null;
-            if (png is not null && File.Exists(png) && Decode(png, DisplayWidth) is { } converted) return converted;
+            if (png is not null && File.Exists(png) && Decode(png, DisplayWidth) is { } converted)
+            {
+                TryDelete(file); // El WebP de versiones anteriores, que ya no hace falta.
+                return converted;
+            }
             if (!File.Exists(file))
             {
                 Directory.CreateDirectory(Folder);
@@ -48,7 +52,8 @@ public static partial class AppIcons
                 }
             }
             var image = Decode(file, png is null ? DisplayWidth : PngWidth);
-            if (image is not null && png is not null) SavePng(image, png);
+            // Con el PNG guardado, el WebP sobra: un archivo menos en la carpeta.
+            if (image is not null && png is not null && SavePng(image, png)) TryDelete(file);
             return image;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
@@ -107,7 +112,7 @@ public static partial class AppIcons
         }
     }
 
-    private static void SavePng(BitmapSource image, string file)
+    private static bool SavePng(BitmapSource image, string file)
     {
         var partial = file + ".part";
         try
@@ -116,11 +121,25 @@ public static partial class AppIcons
             encoder.Frames.Add(BitmapFrame.Create(image));
             using (var stream = File.Create(partial)) encoder.Save(stream);
             File.Move(partial, file, overwrite: true);
+            return true;
         }
         catch (Exception ex)
         {
             Log.Debug($"No se ha podido guardar el logo {Path.GetFileName(file)} en PNG: {ex.Message}");
-            try { File.Delete(partial); } catch (IOException) { }
+            TryDelete(partial);
+            return false;
+        }
+    }
+
+    private static void TryDelete(string file)
+    {
+        try
+        {
+            File.Delete(file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Se queda; se volverá a probar la próxima vez.
         }
     }
 

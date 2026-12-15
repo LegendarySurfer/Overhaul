@@ -11,7 +11,7 @@ public enum SelfUpdateStatus { NotChecked, Checking, UpToDate, Available, NoRele
 
 /// <summary>
 /// Las actualizaciones de Overhaul en Ajustes y en la barra de abajo. Al abrir se busca una versión nueva si hace más de
-/// unas horas de la última vez (se recuerda en datos\ajustes\actualizaciones.json); instalarla la descarga, la comprueba y
+/// unas horas de la última vez (se recuerda en datos\ajustes.json); instalarla la descarga, la comprueba y
 /// reinicia Overhaul con ella (ver SelfUpdater).
 /// </summary>
 public sealed partial class SelfUpdateState : INotifyPropertyChanged
@@ -218,18 +218,16 @@ public sealed partial class SelfUpdateState : INotifyPropertyChanged
             : $"el {at.ToString("d 'de' MMMM", MachineInfo.Spanish)}";
     }
 
-    // ---- Lo último que se supo (datos\ajustes\actualizaciones.json) ----
+    // ---- Lo último que se supo (datos\ajustes.json) ----
 
     private sealed record Saved(DateTime Checked, string? Version, string? Notes, DateTime? Published, string? Page, string? ExeUrl, long ExeSize,
         string? SignatureUrl);
-
-    private static string SavedPath => Path.Combine(AppPaths.Config, "actualizaciones.json");
 
     private void Load()
     {
         try
         {
-            if (!File.Exists(SavedPath) || JsonSerializer.Deserialize<Saved>(File.ReadAllText(SavedPath)) is not { } saved) return;
+            if (Settings.Read<Saved>(Settings.Updates) is not { } saved) return;
             _checked = saved.Checked;
             _latest = saved.Version is not null &&
                       Uri.TryCreate(saved.Page, UriKind.Absolute, out var page) &&
@@ -243,7 +241,7 @@ public sealed partial class SelfUpdateState : INotifyPropertyChanged
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
-            Log.Debug($"No se ha podido leer {SavedPath}: {ex.Message}");
+            Log.Debug($"No se ha podido leer la última búsqueda de actualizaciones: {ex.Message}");
         }
     }
 
@@ -253,12 +251,11 @@ public sealed partial class SelfUpdateState : INotifyPropertyChanged
         {
             var saved = new Saved(_checked ?? DateTime.Now, _latest?.Version, _latest?.Notes, _latest?.Published, _latest?.Page.AbsoluteUri,
                 _latest?.ExeUrl.AbsoluteUri, _latest?.ExeSize ?? 0, _latest?.SignatureUrl.AbsoluteUri);
-            AppPaths.Ensure(AppPaths.Config);
-            File.WriteAllText(SavedPath, JsonSerializer.Serialize(saved, new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
+            Settings.Write(Settings.Updates, saved);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.Debug($"No se ha podido guardar {SavedPath}: {ex.Message}");
+            Log.Debug($"No se ha podido guardar la última búsqueda de actualizaciones: {ex.Message}");
         }
     }
 

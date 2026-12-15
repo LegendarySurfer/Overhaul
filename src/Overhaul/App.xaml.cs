@@ -119,13 +119,13 @@ public partial class App : Application
 #pragma warning restore WPF0001
     }
 
-    /// <summary>Crea el log de la sesión (su nombre lleva el ID del equipo) y anota los datos del equipo.</summary>
+    /// <summary>Abre el registro de este equipo (en su carpeta, por su ID) y anota los datos del equipo.</summary>
     private static async Task StartSessionLogAsync()
     {
         try
         {
             var machine = await MachineInfo.GetMachineIdAsync();
-            Log.OpenFile(AppPaths.LogsOf(machine.Id), machine.Id);
+            Log.OpenFile(AppPaths.Machine(machine.Id));
             _ = HealthState.Current.LoadAsync(machine.Id);
 
             var origin = machine.FromBios ? "número de serie de la BIOS" : "nombre del equipo; la BIOS no trae un número de serie válido";

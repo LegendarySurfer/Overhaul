@@ -10,7 +10,7 @@ namespace Overhaul.Services;
 public enum AppTheme { System, Light, Dark }
 
 /// <summary>
-/// Preferencias de Overhaul, en datos\ajustes\ajustes.json junto al programa (viajan con el USB). Se guardan en cuanto cambian.
+/// Preferencias de Overhaul, en datos\ajustes.json junto al programa (viajan con el USB). Se guardan en cuanto cambian.
 /// </summary>
 public sealed class Preferences : INotifyPropertyChanged
 {
@@ -56,8 +56,6 @@ public sealed class Preferences : INotifyPropertyChanged
         set => Set(ref _checkForUpdates, value);
     }
 
-    private static string FilePath => Path.Combine(AppPaths.Config, "ajustes.json");
-
     private sealed record Saved(bool AlwaysOnTop = false, bool FadeWhenInactive = false, AppTheme Theme = AppTheme.System,
         bool CheckForUpdates = true);
 
@@ -66,7 +64,7 @@ public sealed class Preferences : INotifyPropertyChanged
         var preferences = new Preferences();
         try
         {
-            if (File.Exists(FilePath) && JsonSerializer.Deserialize<Saved>(File.ReadAllText(FilePath), Json) is { } saved)
+            if (Settings.Read<Saved>(Settings.General, Json) is { } saved)
             {
                 preferences._alwaysOnTop = saved.AlwaysOnTop;
                 preferences._fadeWhenInactive = saved.FadeWhenInactive;
@@ -76,7 +74,7 @@ public sealed class Preferences : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            // Un ajustes.json dañado no impide abrir Overhaul: se usan los valores por defecto.
+            // Unas preferencias dañadas no impiden abrir Overhaul: se usan los valores por defecto.
             Log.Warning($"No se han podido leer los ajustes guardados ({ex.Message}): se usan los de por defecto.");
         }
         return preferences;
@@ -86,9 +84,7 @@ public sealed class Preferences : INotifyPropertyChanged
     {
         try
         {
-            AppPaths.Ensure(AppPaths.Config);
-            var saved = new Saved(_alwaysOnTop, _fadeWhenInactive, _theme, _checkForUpdates);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(saved, Json), new UTF8Encoding(false));
+            Settings.Write(Settings.General, new Saved(_alwaysOnTop, _fadeWhenInactive, _theme, _checkForUpdates), Json);
         }
         catch (Exception ex)
         {

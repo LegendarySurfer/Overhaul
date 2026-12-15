@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Windows;
 
@@ -27,15 +28,15 @@ public sealed record HistoryItemView(HealthReport Report, string DateText, Healt
 
 /// <summary>
 /// Estado del equipo para la interfaz: el último chequeo y el historial de chequeos de este equipo,
-/// guardado en el USB (datos\equipos\&lt;ID del equipo&gt;\estado) para que sobreviva a los formateos.
+/// guardado en el USB (en datos\equipos\&lt;ID del equipo&gt;\equipo.json, ver MachineData) para que sobreviva a los formateos.
 /// Se puede ver cualquier chequeo del historial; cada uno se compara con el anterior a él.
 /// </summary>
 public sealed class HealthState : INotifyPropertyChanged
 {
     public static HealthState Current { get; } = new();
 
-    /// <summary>Chequeos que se cargan y se enseñan: los más recientes. Los archivos más antiguos se quedan en el USB.</summary>
-    private const int MaxHistory = 50;
+    /// <summary>Chequeos que se guardan y se enseñan: los más recientes.</summary>
+    private const int MaxHistory = MachineData.MaxHealthReports;
 
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -98,7 +99,7 @@ public sealed class HealthState : INotifyPropertyChanged
             // Si mientras tanto ha terminado un chequeo, ese va delante.
             SetHistory([.. History, .. history.Where(h => !History.Any(r => r.Date == h.Date))]);
         });
-        if (history.Count > 0) Log.Debug($"Historial de estado: {history.Count} chequeos en {Folder(machineId)}.");
+        if (history.Count > 0) Log.Debug($"Historial de estado: {history.Count} chequeos en {MachineData.FilePath(machineId)}.");
     }
 
     /// <summary>Lanza el chequeo como tarea en segundo plano y, si termina bien, lo guarda en el historial.</summary>
@@ -156,36 +157,41 @@ public sealed class HealthState : INotifyPropertyChanged
 
     // ---- Historial en disco ----
 
-    private static string Folder(string machineId) => Path.Combine(AppPaths.Machine(machineId), "estado");
-
     private static string Save(HealthReport report)
     {
-        var folder = AppPaths.Ensure(Folder(report.MachineId));
-        var path = Path.Combine(folder, $"estado_{report.Date:yyyy-MM-dd_HH-mm-ss}.json");
-        File.WriteAllText(path, JsonSerializer.Serialize(report, Json), new UTF8Encoding(false));
-        return path;
+        MachineData.Update(report.MachineId, MachineData.Health, saved =>
+        {
+            var history = saved as JsonArray ?? [];
+            history.Insert(0, JsonSerializer.SerializeToNode(report, Json));
+            while (history.Count > MaxHistory) history.RemoveAt(history.Count - 1);
+            return history;
+        });
+        return MachineData.FilePath(report.MachineId);
     }
 
     private static List<HealthReport> LoadHistory(string machineId)
     {
         var reports = new List<HealthReport>();
-        var folder = Folder(machineId);
-        if (!Directory.Exists(folder)) return reports;
-
-        // El nombre lleva la fecha (estado_2026-12-14_11-26-30.json): ordenarlo por nombre es ordenarlo por fecha.
-        var files = Directory.EnumerateFiles(folder, "estado_*.json")
-            .OrderByDescending(Path.GetFileName, StringComparer.Ordinal);
-        foreach (var file in files)
+        JsonArray? saved;
+        try
         {
-            if (reports.Count == MaxHistory) break;
+            saved = MachineData.Read<JsonArray>(machineId, MachineData.Health, Json);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            Log.Warning($"No se ha podido leer el historial de chequeos: {ex.Message}");
+            return reports;
+        }
+        foreach (var node in saved ?? [])
+        {
             try
             {
-                if (Validated(JsonSerializer.Deserialize<HealthReport>(File.ReadAllText(file), Json)) is { } report) reports.Add(report);
-                else Log.Warning($"El chequeo {Path.GetFileName(file)} está vacío o dañado: no se tiene en cuenta.");
+                if (Validated(node?.Deserialize<HealthReport>(Json)) is { } report) reports.Add(report);
+                else Log.Warning("Un chequeo del historial está vacío o dañado: no se tiene en cuenta.");
             }
-            catch (Exception ex)
+            catch (JsonException ex)
             {
-                Log.Warning($"No se ha podido leer el chequeo {Path.GetFileName(file)}: {ex.Message}");
+                Log.Warning($"No se ha podido leer un chequeo del historial: {ex.Message}");
             }
         }
         return reports.OrderByDescending(r => r.Date).ToList();

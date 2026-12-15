@@ -350,7 +350,7 @@
                         <TextBlock Text="Ficha del equipo" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" Margin="0,0,16,0" />
                     </DockPanel>
                     <TextBlock Style="{StaticResource SecondaryText}" Margin="0,8,0,0"
-                               Text="Todo el hardware de este equipo y su licencia de Windows. «Guardar informe» crea en el USB una página web con la ficha y el último chequeo del estado, para verla en cualquier navegador, imprimirla o guardarla como PDF." />
+                               Text="Todo el hardware de este equipo y su licencia de Windows. «Guardar informe» crea en el USB una página web con la ficha y el último chequeo del estado (sustituye a la anterior), para verla en cualquier navegador, imprimirla o guardarla como PDF." />
                     <DockPanel Margin="0,6,0,0">
                         <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE72E;" FontSize="12"
                                    VerticalAlignment="Top" Margin="0,2,8,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
