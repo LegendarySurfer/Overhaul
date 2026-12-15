@@ -76,7 +76,7 @@ public sealed class RepairStep(string title, string description) : INotifyProper
 
 /// <summary>
 /// Estado de Mantenimiento › Reparar Windows: los dos pasos (DISM y SFC), el resultado y si hay que reiniciar. La última
-/// reparación de cada equipo se guarda en datos\equipos\&lt;ID del equipo&gt;\reparar-windows.json para verla al volver a abrir Overhaul.
+/// reparación de cada equipo se guarda en su equipo.json para verla al volver a abrir Overhaul.
 /// </summary>
 public sealed class RepairState : INotifyPropertyChanged
 {
@@ -126,8 +126,8 @@ public sealed class RepairState : INotifyPropertyChanged
     public bool HasResult => Result.Length > 0;
     public bool Succeeded { get; private set; }
 
-    /// <summary>Por equipo (datos\equipos\&lt;ID&gt;\reparar-windows.json): la carpeta de Overhaul va en un USB que pasa por muchos equipos.</summary>
-    private static async Task<string> LastRunFileAsync() => Path.Combine(await Checks.CheckResults.MachineFolderAsync(), "reparar-windows.json");
+    /// <summary>Se guarda por equipo (en su equipo.json): la carpeta de Overhaul va en un USB que pasa por muchos equipos.</summary>
+    private static async Task<string> MachineIdAsync() => (await MachineInfo.GetMachineIdAsync()).Id;
 
     /// <summary>Al abrir la pestaña: si hay un reinicio pendiente y cómo fue la última reparación.</summary>
     public void Refresh()
@@ -226,7 +226,7 @@ public sealed class RepairState : INotifyPropertyChanged
         else Application.Current.Dispatcher.Invoke(Apply);
     }
 
-    // ---- La última reparación de este equipo, en datos\equipos\<ID>\reparar-windows.json ----
+    // ---- La última reparación de este equipo, en su equipo.json ----
 
     private sealed record SavedStep(RepairStepState State, string Detail);
 
@@ -236,9 +236,8 @@ public sealed class RepairState : INotifyPropertyChanged
     {
         try
         {
-            var file = await LastRunFileAsync();
-            if (!File.Exists(file)) return;
-            var saved = JsonSerializer.Deserialize<SavedRun>(await File.ReadAllTextAsync(file), Json);
+            var machineId = await MachineIdAsync();
+            var saved = await Task.Run(() => MachineData.Read<SavedRun>(machineId, MachineData.WindowsRepair, Json));
             if (saved is null) return;
             Dism.State = saved.Dism.State;
             Dism.Detail = saved.Dism.Detail;
@@ -258,10 +257,9 @@ public sealed class RepairState : INotifyPropertyChanged
         SetLastRun(now, result);
         try
         {
-            var file = await LastRunFileAsync();
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            var machineId = await MachineIdAsync();
             var saved = new SavedRun(now, result, good, new SavedStep(Dism.State, Dism.Detail), new SavedStep(Sfc.State, Sfc.Detail));
-            await File.WriteAllTextAsync(file, JsonSerializer.Serialize(saved, Json), new UTF8Encoding(false));
+            await Task.Run(() => MachineData.Write(machineId, MachineData.WindowsRepair, saved, Json));
         }
         catch (Exception ex)
         {

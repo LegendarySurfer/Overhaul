@@ -7,9 +7,9 @@ namespace Overhaul.Services;
 /// Carpetas de trabajo, siempre relativas a la carpeta del ejecutable (en el USB, X:\Overhaul), porque la letra del USB
 /// cambia en cada equipo. Junto a Overhaul.exe solo hay una carpeta, datos, oculta:
 /// <code>
-/// datos\ajustes            preferencias y selecciones (ajustes.json, apps.json, red.json…)
-/// datos\equipos\&lt;ID&gt;      todo lo de cada equipo: estado\, fichas HTML, comprobaciones, reparaciones y registros\
-/// datos\descargas          lo que se descarga y se puede volver a descargar (Ventoy, HPIA, logos, fabricantes)
+/// datos\ajustes.json       preferencias y lo que recuerda cada módulo (ver Settings)
+/// datos\equipos\&lt;ID&gt;      todo lo de cada equipo: equipo.json (ver MachineData), registro.log (ver Log) y las fichas HTML
+/// datos\descargas          lo que se descarga y se puede volver a descargar (Ventoy, HPIA, logos)
 /// </code>
 /// </summary>
 public static partial class AppPaths
@@ -18,7 +18,8 @@ public static partial class AppPaths
 
     /// <summary>La única carpeta junto al ejecutable, oculta para que en el USB solo se vea Overhaul.exe.</summary>
     public static string Data => Path.Combine(Root, DataName);
-    public static string Config => Path.Combine(Data, "ajustes");
+    /// <summary>La carpeta de ajustes de antes (un archivo por módulo): Settings la pasa a datos\ajustes.json.</summary>
+    public static string OldSettings => Path.Combine(Data, "ajustes");
     public static string Tools => Path.Combine(Data, "descargas");
     public static string Machines => Path.Combine(Data, "equipos");
     public static string Backups => Path.Combine(Data, "copias");
@@ -26,11 +27,11 @@ public static partial class AppPaths
     /// <summary>La carpeta de un equipo: datos\equipos\&lt;ID del equipo&gt;.</summary>
     public static string Machine(string machineId) => Path.Combine(Machines, machineId);
 
-    /// <summary>Los registros de un equipo: datos\equipos\&lt;ID del equipo&gt;\registros.</summary>
-    public static string LogsOf(string machineId) => Path.Combine(Machine(machineId), "registros");
-
-    /// <summary>Los registros de este equipo (el ID se detecta una vez al arrancar y queda guardado).</summary>
-    public static string Logs => LogsOf(MachineInfo.GetMachineIdAsync().GetAwaiter().GetResult().Id);
+    /// <summary>
+    /// La carpeta de registros sueltos de un equipo de las versiones anteriores (datos\equipos\&lt;ID&gt;\registros): al
+    /// abrir Overhaul en ese equipo, Log los pasa a su registro.log.
+    /// </summary>
+    private static string OldLogsOf(string machineId) => Path.Combine(Machine(machineId), "registros");
 
     /// <summary>El nombre de la carpeta datos.</summary>
     public const string DataName = "datos";
@@ -109,6 +110,9 @@ public static partial class AppPaths
             return;
         }
 
+        // La lista de fabricantes ya va dentro del exe: la que descargaban las versiones anteriores sobra.
+        DeleteFolder(Path.Combine(Tools, "fabricantes"));
+
         var config = Path.Combine(Root, "config");
         var tools = Path.Combine(Root, "tools");
         var reports = Path.Combine(Root, "informes");
@@ -121,7 +125,7 @@ public static partial class AppPaths
         // Ya no se usa: la última reparación se guarda por equipo.
         TryDelete(Path.Combine(config, "reparar-windows.json"), ref failed);
 
-        Merge(config, Config, ref failed);
+        Merge(config, OldSettings, ref failed);
         Merge(tools, Tools, ref failed);
         Merge(reports, Machines, ref failed);
         Merge(backups, Backups, ref failed);
@@ -131,7 +135,7 @@ public static partial class AppPaths
         string? thisMachine = null;
         string ThisMachine() => thisMachine ??= MachineInfo.GetMachineIdAsync().GetAwaiter().GetResult().Id;
         // La revisión de los discos estaba en config, pero es de un equipo (el último en el que se usó; casi seguro, este).
-        var diskCheck = Path.Combine(Config, "revisar-discos.json");
+        var diskCheck = Path.Combine(OldSettings, "revisar-discos.json");
         if (File.Exists(diskCheck)) MoveFile(diskCheck, Path.Combine(Machine(ThisMachine()), "revisar-discos.json"), ref failed);
         if (Directory.Exists(logs))
         {
@@ -140,7 +144,7 @@ public static partial class AppPaths
                 var owner = SessionLog().Match(entry.Name) is { Success: true } m && !ToolLogPrefix().IsMatch(entry.Name)
                     ? m.Groups["id"].Value
                     : ThisMachine();
-                var target = Path.Combine(LogsOf(owner), entry.Name);
+                var target = Path.Combine(OldLogsOf(owner), entry.Name);
                 if (entry is DirectoryInfo folder) Merge(folder.FullName, target, ref failed);
                 else MoveFile(entry.FullName, target, ref failed);
             }
@@ -201,6 +205,19 @@ public static partial class AppPaths
         {
             failed++;
             Log.Debug($"No se ha podido borrar {file}: {ex.Message}");
+        }
+    }
+
+    /// <summary>Borra una carpeta que ya no se usa, con lo que tenga dentro.</summary>
+    private static void DeleteFolder(string folder)
+    {
+        try
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Debug($"No se ha podido borrar {folder}: {ex.Message}");
         }
     }
 

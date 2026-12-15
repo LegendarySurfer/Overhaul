@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Unicode;
 
 namespace Overhaul.Services.Network;
@@ -109,7 +110,7 @@ public sealed record NetworkMemory(
     IReadOnlyList<SavedDevice> Offline);
 
 /// <summary>
-/// Los aparatos de cada red, en datos\ajustes\red.json: el nombre que les pone el usuario y cuándo se vio cada uno por primera
+/// Los aparatos de cada red, en datos\ajustes.json: el nombre que les pone el usuario y cuándo se vio cada uno por primera
 /// y por última vez, para avisar de los nuevos. Cada red se reconoce por la MAC de su router, así que el USB recuerda
 /// varias (la de casa, la del trabajo…) sin mezclarlas.
 /// </summary>
@@ -125,7 +126,6 @@ internal static class KnownDevices
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Encoder = JavaScriptEncoder.Create(UnicodeRanges.All) };
     private static readonly object Sync = new();
 
-    private static string FilePath => Path.Combine(AppPaths.Config, "red.json");
 
     /// <summary>Anota los aparatos de un escaneo (y el escaneo entero) y devuelve cuáles son nuevos y cuáles con nombre faltan.</summary>
     public static NetworkMemory Remember(string networkId, string description, IReadOnlyList<NetworkDevice> devices, TimeSpan duration)
@@ -253,25 +253,32 @@ internal static class KnownDevices
         public List<SavedNetwork> Networks { get; set; } = [];
     }
 
+    private const string DamagedSection = Settings.Network + "-dañado";
+
     private static SavedNetworks Load()
     {
         try
         {
-            if (!File.Exists(FilePath)) return new SavedNetworks();
-            return JsonSerializer.Deserialize<SavedNetworks>(File.ReadAllText(FilePath), Json) ?? new SavedNetworks();
+            return Settings.Read<SavedNetworks>(Settings.Network, Json) ?? new SavedNetworks();
         }
-        catch (Exception ex)
+        catch (JsonException ex)
         {
-            // Un archivo dañado no se pisa: se aparta para poder recuperarlo a mano.
-            Log.Warning($"No se ha podido leer la lista de aparatos de la red ({ex.Message}). Se aparta como red.json.dañado y se empieza de cero.");
+            // Lo dañado no se pisa: se aparta (en la sección red-dañado) para poder recuperar a mano los nombres puestos.
+            Log.Warning($"No se ha podido leer la lista de aparatos de la red ({ex.Message}). Se aparta como «{DamagedSection}» en " +
+                        $"{Settings.FilePath} y se empieza de cero.");
             try
             {
-                File.Move(FilePath, FilePath + ".dañado", overwrite: true);
+                if (Settings.Read<JsonNode>(Settings.Network) is { } damaged) Settings.Write(DamagedSection, damaged);
             }
-            catch (Exception)
+            catch (Exception moveEx) when (moveEx is IOException or UnauthorizedAccessException or JsonException)
             {
-                // Si tampoco se puede mover, se sobrescribirá.
+                Log.Debug($"No se ha podido apartar la lista dañada: {moveEx.Message}");
             }
+            return new SavedNetworks();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning($"No se ha podido leer la lista de aparatos de la red: {ex.Message}");
             return new SavedNetworks();
         }
     }
@@ -280,8 +287,7 @@ internal static class KnownDevices
     {
         try
         {
-            AppPaths.Ensure(AppPaths.Config);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(saved, Json), new UTF8Encoding(false));
+            Settings.Write(Settings.Network, saved, Json);
             return true;
         }
         catch (Exception ex)

@@ -48,7 +48,7 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 - [x] Lista de comprobaciones en Inicio: el estado del equipo (pieza por pieza), errores de los discos, archivos de Windows, espacio
   libre, Windows Update, aplicaciones, Microsoft Store, drivers (también los del fabricante), licencia de Windows, antivirus
   e internet, cada una con ✅ bien, ⚠️ avisos, ❌ problemas o ⚪ sin comprobar y la fecha de la última vez. Los resultados se
-  guardan por equipo en `datos\equipos\<ID del equipo>\comprobaciones.json`; licencia, antivirus, internet y espacio se miran al momento.
+  guardan por equipo en `datos\equipos\<ID del equipo>\equipo.json`; licencia, antivirus, internet y espacio se miran al momento.
   Un resultado bueno de hace más de un mes pasa a ⚠️ aviso: el equipo puede haber cambiado desde entonces
 - [x] Salud de los discos (también los errores del sistema de archivos que ya conoce Windows y la última revisión de
   *Mantenimiento › Reparar discos*, solo para verlos), la batería y los dispositivos sin driver (dentro de *Estado del equipo*)
@@ -191,24 +191,24 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
   que hay en el equipo, por grupos (retiradas por Microsoft, juegos y apps de otras empresas, apps de Microsoft, Xbox), cada una con
   para qué sirve y marcadas las que casi nadie usa; los juegos de prueba, uno a uno. Se quitan para todos los usuarios, dejan de prepararse para los usuarios nuevos y
   se apuntan como quitadas para que las actualizaciones grandes de Windows no las reinstalen. Lo marcado se recuerda en
-  `datos\ajustes\apps-de-windows.json`
+  `datos\ajustes.json`
 - [x] Impedir que Windows instale por su cuenta juegos y apps de publicidad (para tu usuario y los que se creen después)
 - [x] Liberar espacio en el disco de Windows con los limpiadores del propio Windows (los del Liberador de espacio): archivos
   temporales, la instalación anterior (`Windows.old`), la limpieza de Windows Update, la optimización de distribución, restos de
   instalar y actualizar Windows, informes de errores, miniaturas, la caché de DirectX, Microsoft Defender y otros restos; la
   papelera y los volcados de memoria, sin marcar. Dice cuánto ocupa cada cosa y cuánto espacio libre queda, avisa de lo que no se
-  puede deshacer y recuerda lo marcado en `datos\ajustes\liberar-espacio.json`. Nunca toca la carpeta Descargas, los archivos para
+  puede deshacer y recuerda lo marcado en `datos\ajustes.json`. Nunca toca la carpeta Descargas, los archivos para
   restablecer Windows ni los idiomas
 - [x] Reparar archivos dañados de Windows: primero DISM comprueba la imagen de Windows y, solo si está dañada, la repara
   descargando lo que falte de Windows Update (con la API de DISM: progreso y cancelación limpia); después SFC repara los
   archivos del sistema. Dice qué ha encontrado cada paso (el mensaje de SFC, en el idioma de Windows), apunta en el registro
   los archivos reparados y los que no, avisa si hay que reiniciar antes o después y recuerda la última reparación de cada
-  equipo en `datos\equipos\<ID del equipo>\reparar-windows.json`
+  equipo en `datos\equipos\<ID del equipo>\equipo.json`
 - [x] Reparar discos: buscar errores (los NTFS fijos con letra; ni USB ni tarjetas) con Windows en marcha, como
   `chkdsk /scan`, mediante la clase `MSFT_Volume` de Windows (sus resultados no dependen del idioma). Los errores se reparan
   al reiniciar, antes de arrancar, también en los discos que no son C:, para no desconectar un disco con archivos abiertos.
   Después del reinicio dice si Windows lo revisó (y lo que apuntó va al registro). Lo último de cada disco se guarda en
-  `datos\equipos\<ID del equipo>\revisar-discos.json`
+  `datos\equipos\<ID del equipo>\equipo.json`
 - [x] Elegir qué programas se abren al encender el ordenador: lo mismo que la pestaña «Aplicaciones de arranque» del
   Administrador de tareas (las claves `Run` del registro, las carpetas Inicio y las apps de la Store con tarea de inicio),
   con un interruptor para cada uno que se aplica al momento y se guarda igual que lo hace él, así que se ve igual en los dos
@@ -216,6 +216,18 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
   llevan una recomendación: «se puede desactivar» (Teams, Spotify, la precarga de Edge…) o «mejor dejarlo» (antivirus,
   audio, touchpad, lo que instalan los drivers), que pide confirmación antes de desactivarlo. Las entradas cuyo programa ya
   no existe se pueden quitar
+
+**Auditoría por pestañas:** hecha «Apps de Windows». Las que faltan, de más trabajo a menos:
+
+| # | Pestaña | Código | Por qué cuesta |
+|---|---|---|---|
+| 1 | **Programas al iniciar** | ~840 líneas | Junta varios orígenes (el registro del usuario y del equipo, las carpetas Inicio, lo desactivado) y un catálogo propio, y tiene que cuadrar con el Administrador de tareas. Probar activar y desactivar toca entradas reales; las del equipo piden administrador |
+| 2 | **Reparar Windows** | ~830 líneas | Sobre todo lanzar DISM y SFC y leer lo que dicen, pero probarlo de verdad pide administrador y 10–30 minutos por pasada, además del aviso de reinicio pendiente |
+| 3 | **Reparar discos** | ~770 líneas | Revisar cada volumen y programar la reparación al reiniciar. La revisión se puede probar; reparar pide administrador y a veces reiniciar |
+| 4 | **Liberar espacio** | ~770 líneas | La más fácil de probar: calcular cuánto ocupa cada cosa no pide administrador ni borra nada, y los limpiadores son los de Windows. Solo el borrado real pide cuidado |
+
+> 💡 Orden recomendado, de menos a más: Liberar espacio → Reparar discos → Reparar Windows → Programas al iniciar. Así las
+> fáciles se cierran pronto y las que conviene probar como administrador quedan para el final.
 
 ## 📚 Libros electrónicos · versión 0.7
 
@@ -240,8 +252,33 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 - [x] Siempre visible: Overhaul queda por encima de las demás ventanas (también con la chincheta de la barra inferior). Los programas que abre (instaladores, el Administrador de dispositivos, el navegador…) salen delante igualmente, y Overhaul vuelve a quedar encima al volver a él
 - [x] Experimental: con «Siempre visible», transparente (al 70 %) mientras usas otra ventana; se ve entero al volver a él o al pasar el ratón por encima
 - [x] Tema claro, oscuro o el de Windows, que cambia al momento
-- [x] Se guardan en el USB, en `datos\ajustes\ajustes.json`
+- [x] Se guardan en el USB, en `datos\ajustes.json`
 - [x] Actualizaciones de Overhaul, en su propia pestaña (General queda solo con las preferencias): al abrir mira en GitHub si hay una versión nueva (como mucho dos veces al día, se puede desactivar), avisa en la barra inferior y la instala con un clic tras comprobar su firma; Overhaul se reinicia solo con ella
+
+## 🗂️ Menos archivos en la carpeta `datos`
+
+Que junto a `Overhaul.exe` haya los menos archivos y carpetas posibles.
+
+**Hecho:**
+
+- [x] La lista de fabricantes va dentro del exe: ya no se descarga a `datos\descargas\fabricantes`
+- [x] Los logos WebP se borran al pasarlos a PNG
+- [x] Un único `registro.log` por equipo (con lo que dejan los instaladores dentro), en vez de un archivo por sesión
+- [x] Un único `equipo.json` por equipo: comprobaciones, historial de chequeos, reparar Windows y revisar discos
+- [x] Ventoy se guarda como su `.zip` (antes, unos 45 archivos en 7 subcarpetas) y HP Image Assistant como su `.exe`, sin
+  carpetas propias; se descomprimen en la carpeta temporal de Windows solo al usarlos
+- [x] Todos los ajustes en un único `datos\ajustes.json`, con una sección por módulo, en vez de la carpeta `ajustes` con un
+  archivo por módulo. Se escribe en un archivo aparte que luego sustituye al bueno, para que un corte no lo deje roto
+- [x] Fichas del equipo: solo la última (`Ficha del equipo.html`), que sustituye a la anterior
+
+Así, la carpeta `datos` queda en `ajustes.json`, `descargas` (los logos, el zip de Ventoy y HP Image Assistant) y
+`equipos\<ID>` con `equipo.json`, `registro.log` y la ficha.
+
+**Pendiente:**
+
+- [ ] Que en la versión de GitHub no haga falta el `.sig` aparte: poner la firma en el texto de la versión (el actualizador
+  ya lo lee) y seguir subiendo el `.sig` dos o tres versiones, hasta que nadie tenga una 0.3. Y que `Publicar.ps1` no deje
+  las notas (`notas-vX.md`) en `publish`
 
 ## 🪄 Modo automático y versión 1.0
 

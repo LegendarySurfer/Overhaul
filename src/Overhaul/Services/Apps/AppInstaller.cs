@@ -693,19 +693,12 @@ public static partial class AppInstaller
         return new InstallResult(app, InstallOutcome.Failed, reason);
     }
 
-    /// <summary>Guarda el registro de Windows Installer junto a los logs de Overhaul para poder revisar el fallo.</summary>
+    /// <summary>Copia al registro de Overhaul lo que dice el de Windows Installer del fallo («Return value 3»).</summary>
     private static void KeepMsiLog(CatalogApp app, string log)
     {
-        try
+        if (File.Exists(log) && Log.AddToolLog($"Registro de Windows Installer de {app.Name}", log, around: "Return value 3"))
         {
-            if (!File.Exists(log)) return;
-            var target = Path.Combine(AppPaths.Ensure(AppPaths.Logs), $"msi_{app.Key}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.log");
-            File.Copy(log, target, overwrite: true);
-            Log.Info($"Registro de Windows Installer guardado en {target}.");
-        }
-        catch (Exception ex)
-        {
-            Log.Debug($"No se ha podido guardar el registro de Windows Installer: {ex.Message}");
+            Log.Info("Lo que dice Windows Installer del fallo está en el registro (Abrir el registro).");
         }
     }
 

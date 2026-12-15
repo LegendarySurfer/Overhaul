@@ -9,19 +9,37 @@ namespace Overhaul.Services.Sheet;
 
 /// <summary>
 /// Guarda la ficha, junto con el último chequeo del estado, como una página web autónoma (sin archivos ni
-/// conexiones externas) que se abre en cualquier navegador y se puede imprimir o guardar como PDF.
+/// conexiones externas) que se abre en cualquier navegador y se puede imprimir o guardar como PDF. Se guarda solo la
+/// última (Ficha del equipo.html en la carpeta del equipo): cada una sustituye a la anterior, que ya no vale.
 /// </summary>
 internal static class SheetReport
 {
     /// <summary>Carpeta de este equipo en el USB: datos\equipos\&lt;ID del equipo&gt;.</summary>
     public static string Folder(string machineId) => AppPaths.Machine(machineId);
 
+    private const string FileName = "Ficha del equipo.html";
+
     public static string Save(MachineSheet sheet, HealthReport? health)
     {
         var now = DateTime.Now;
         var folder = AppPaths.Ensure(Folder(sheet.MachineId));
-        var path = Path.Combine(folder, $"Ficha del equipo {now:yyyy-MM-dd HH-mm}.html");
-        File.WriteAllText(path, Render(sheet, health, now), new UTF8Encoding(false));
+        var path = Path.Combine(folder, FileName);
+        var partial = path + ".part";
+        File.WriteAllText(partial, Render(sheet, health, now), new UTF8Encoding(false));
+        File.Move(partial, path, overwrite: true);
+
+        // Las de antes llevaban la fecha en el nombre y se iban acumulando.
+        foreach (var old in Directory.EnumerateFiles(folder, "Ficha del equipo *.html"))
+        {
+            try
+            {
+                File.Delete(old);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Debug($"No se ha podido borrar la ficha antigua {old}: {ex.Message}");
+            }
+        }
         return path;
     }
 

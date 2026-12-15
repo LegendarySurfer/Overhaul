@@ -109,8 +109,6 @@ internal static class NetworkScanner
 
     private static readonly TimeSpan PingTimeout = TimeSpan.FromMilliseconds(1200);
 
-    /// <summary>Lo que se espera al final a la lista de fabricantes, si aún se está descargando.</summary>
-    private static readonly TimeSpan VendorsWait = TimeSpan.FromSeconds(10);
 
     // ---- Redes de este equipo ----
 
@@ -210,9 +208,8 @@ internal static class NetworkScanner
         var self = ToUInt(network.Address);
         var gateway = network.Gateway is { } g ? ToUInt(g) : 0;
 
-        // La lista de fabricantes se carga mientras tanto; si falta, se descarga en segundo plano.
-        // (StartNew y no Task.Run, que juntaría la carga y la descarga en una sola tarea: aquí se esperan por separado.)
-        var vendors = Task.Factory.StartNew(Vendors.StartLoading, CancellationToken.None, TaskCreationOptions.DenyChildAttach, TaskScheduler.Default);
+        // La lista de fabricantes (la que lleva Overhaul) se lee mientras tanto.
+        var vendors = Task.Run(Vendors.Load, CancellationToken.None);
 
         // 1. Ping a todas a la vez (como mucho 128 a la vez).
         var replies = new ConcurrentDictionary<uint, long>();
@@ -298,19 +295,11 @@ internal static class NetworkScanner
         context.Report("Comprobando si algún servicio deja entrar sin contraseña…", 94);
         services = await ServiceScanner.AddWarningsAsync(services, ports, token);
 
-        // Sin lista (solo si no se ha podido leer la que lleva Overhaul) y con la descarga en marcha, se espera un poco; si
-        // tarda más, se sigue sin ella y estará para el próximo escaneo.
         try
         {
-            var download = await vendors;
-            if (!Vendors.IsLoaded && !download.IsCompleted)
-            {
-                context.Report("Descargando la lista de fabricantes…", 96);
-                await Task.WhenAny(download, Task.Delay(VendorsWait, token));
-                token.ThrowIfCancellationRequested();
-            }
+            await vendors;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex)
         {
             Log.Warning($"No se ha podido cargar la lista de fabricantes: {ex.Message}");
         }

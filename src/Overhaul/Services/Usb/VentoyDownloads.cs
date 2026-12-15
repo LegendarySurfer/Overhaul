@@ -9,14 +9,15 @@ namespace Overhaul.Services.Usb;
 /// <param name="Published">Cuándo se publicó; null si GitHub limitaba su API y se ha mirado la página.</param>
 public sealed record VentoyRelease(string Version, DateTime? Published, string ZipName, string ZipUrl, long Size, string Sha256);
 
-/// <summary>Una versión de Ventoy ya descargada en datos\descargas\ventoy\&lt;versión&gt;, con Ventoy2Disk.exe dentro.</summary>
-public sealed record LocalVentoy(string Version, string Folder);
+/// <summary>Una versión de Ventoy ya descargada: su zip oficial (ventoy-x.y.z-windows.zip), con Ventoy2Disk.exe dentro.</summary>
+public sealed record LocalVentoy(string Version, string Zip);
 
 /// <summary>
 /// Descarga de Ventoy desde su fuente oficial (las versiones publicadas en GitHub), comprobando la huella SHA-256.
-/// Se guarda en datos\descargas\ventoy del USB para no descargarlo cada vez; nunca se instala en el equipo.
+/// Se guarda el zip tal cual en datos\descargas del USB (un solo archivo) para no descargarlo cada vez, y se descomprime
+/// en la carpeta temporal del equipo solo al usarlo. Nunca se instala en el equipo.
 /// </summary>
-public static class VentoyDownloads
+public static partial class VentoyDownloads
 {
     private const string Repository = "ventoy/Ventoy";
     private const string ChecksumsAsset = "sha256.txt";
@@ -24,7 +25,10 @@ public static class VentoyDownloads
     /// <summary>El programa de Ventoy que prepara los USB.</summary>
     public const string ExeName = "Ventoy2Disk.exe";
 
-    public static string Folder => Path.Combine(AppPaths.Tools, "ventoy");
+    private static string Folder => AppPaths.Tools;
+
+    /// <summary>La carpeta de antes, con cada versión descomprimida.</summary>
+    private static string OldFolder => Path.Combine(AppPaths.Tools, "ventoy");
 
     /// <summary>La última versión publicada, con la URL del zip para Windows y su SHA-256.</summary>
     public static async Task<VentoyRelease> GetLatestAsync(CancellationToken token)
@@ -80,12 +84,14 @@ public static class VentoyDownloads
     {
         try
         {
+            MigrateOldFolder();
             if (!Directory.Exists(Folder)) return null;
-            return Directory.EnumerateDirectories(Folder)
-                .Select(dir => (Dir: dir, Version: Version.TryParse(Path.GetFileName(dir), out var v) ? v : null))
-                .Where(x => x.Version is not null && File.Exists(Path.Combine(x.Dir, ExeName)))
-                .OrderByDescending(x => x.Version)
-                .Select(x => new LocalVentoy(Path.GetFileName(x.Dir), x.Dir))
+            return Directory.EnumerateFiles(Folder, "ventoy-*-windows.zip")
+                .Select(file => (File: file, Match: ZipName().Match(Path.GetFileName(file))))
+                .Where(x => x.Match.Success && Version.TryParse(x.Match.Groups["version"].Value, out _))
+                .OrderByDescending(x => Version.Parse(x.Match.Groups["version"].Value))
+                .Where(x => HasProgram(x.File))
+                .Select(x => new LocalVentoy(x.Match.Groups["version"].Value, x.File))
                 .FirstOrDefault();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -99,55 +105,124 @@ public static class VentoyDownloads
     public static bool IsNewer(string a, string b) =>
         Version.TryParse(a, out var va) && Version.TryParse(b, out var vb) && va > vb;
 
-    /// <summary>Descarga, comprueba y descomprime una versión. Borra las versiones antiguas al terminar.</summary>
+    /// <summary>Descarga, comprueba y guarda el zip de una versión. Borra las versiones anteriores al terminar.</summary>
     public static async Task<LocalVentoy> DownloadAsync(VentoyRelease release, TaskContext context)
     {
-        var token = context.Token;
         var folder = AppPaths.Ensure(Folder);
-        var zipPath = Path.Combine(folder, release.ZipName + ".part");
-        var staging = Path.Combine(folder, release.Version + ".tmp");
-        var target = Path.Combine(folder, release.Version);
-
+        var zip = Path.Combine(folder, release.ZipName);
+        var partial = zip + ".part";
         try
         {
             Log.Info($"Descargando {release.ZipName} ({ByteSize.Amount(release.Size)}) desde GitHub…");
-            var hash = await DownloadFileAsync(release, zipPath, context);
+            var hash = await DownloadFileAsync(release, partial, context);
             if (hash != release.Sha256)
             {
                 throw new InvalidDataException(
                     $"La descarga no coincide con la huella SHA-256 publicada (se esperaba {release.Sha256[..12]}…, ha llegado {hash[..12]}…). Se ha descartado.");
             }
             Log.Info("Huella SHA-256 comprobada: es el archivo original.");
-
-            context.Report("Descomprimiendo Ventoy…", 92);
-            if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
-            ZipFile.ExtractToDirectory(zipPath, staging);
-            token.ThrowIfCancellationRequested();
-
-            // El zip trae todo dentro de una carpeta ventoy-x.y.z: esa carpeta pasa a ser datos\descargas\ventoy\x.y.z.
-            var exe = Directory.EnumerateFiles(staging, ExeName, SearchOption.AllDirectories).FirstOrDefault()
-                      ?? throw new InvalidDataException("El paquete de Ventoy no contiene Ventoy2Disk.exe.");
-            if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
-            Directory.Move(Path.GetDirectoryName(exe)!, target);
+            if (!HasProgram(partial)) throw new InvalidDataException($"El paquete de Ventoy no contiene {ExeName}.");
+            File.Move(partial, zip, overwrite: true);
         }
         finally
         {
-            TryDelete(() => File.Delete(zipPath));
-            TryDelete(() => { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); });
+            TryDelete(() => File.Delete(partial));
         }
 
-        foreach (var old in Directory.EnumerateDirectories(folder))
+        foreach (var old in Directory.EnumerateFiles(folder, "ventoy-*-windows.zip"))
         {
-            var name = Path.GetFileName(old);
-            if (name == release.Version || !Version.TryParse(name.Replace(".tmp", ""), out _)) continue;
-            TryDelete(() => Directory.Delete(old, recursive: true));
-            Log.Info($"Borrada la versión anterior de Ventoy ({name}).");
+            if (Path.GetFileName(old).Equals(release.ZipName, StringComparison.OrdinalIgnoreCase)) continue;
+            TryDelete(() => File.Delete(old));
+            Log.Info($"Borrada la versión anterior de Ventoy ({Path.GetFileName(old)}).");
         }
 
         context.Report("Ventoy listo", 100);
-        Log.Success($"Ventoy {release.Version} descargado en {target}.");
-        return new LocalVentoy(release.Version, target);
+        Log.Success($"Ventoy {release.Version} descargado en {zip}.");
+        return new LocalVentoy(release.Version, zip);
     }
+
+    /// <summary>
+    /// Descomprime Ventoy en <paramref name="target"/> (en la carpeta temporal del equipo, para usarlo): el zip trae todo
+    /// dentro de una carpeta ventoy-x.y.z, que pasa a ser target.
+    /// </summary>
+    public static void Extract(LocalVentoy ventoy, string target)
+    {
+        var staging = target + ".tmp";
+        try
+        {
+            if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+            if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+            ZipFile.ExtractToDirectory(ventoy.Zip, staging);
+            var exe = Directory.EnumerateFiles(staging, ExeName, SearchOption.AllDirectories).FirstOrDefault()
+                      ?? throw new InvalidDataException($"El paquete de Ventoy no contiene {ExeName}.");
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            Directory.Move(Path.GetDirectoryName(exe)!, target);
+        }
+        catch (InvalidDataException ex)
+        {
+            // Zip dañado: se borra para que la próxima vez se descargue entero.
+            TryDelete(() => File.Delete(ventoy.Zip));
+            throw new InvalidDataException($"El Ventoy descargado está dañado y se ha borrado ({ex.Message}). Vuelve a intentarlo con internet.", ex);
+        }
+        finally
+        {
+            TryDelete(() => { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); });
+        }
+    }
+
+    /// <summary>Si el zip se puede abrir y trae Ventoy2Disk.exe.</summary>
+    private static bool HasProgram(string zip)
+    {
+        try
+        {
+            using var archive = ZipFile.OpenRead(zip);
+            return archive.Entries.Any(e => e.Name.Equals(ExeName, StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            Log.Debug($"No se puede abrir {zip}: {ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Hasta ahora se guardaba descomprimido, en datos\descargas\ventoy\&lt;versión&gt; (unos 40 archivos): la versión más nueva
+    /// se vuelve a comprimir (para no tener que descargarla otra vez) y la carpeta se borra.
+    /// </summary>
+    private static void MigrateOldFolder()
+    {
+        if (!Directory.Exists(OldFolder)) return;
+        var newest = Directory.EnumerateDirectories(OldFolder)
+            .Select(dir => (Dir: dir, Version: Version.TryParse(Path.GetFileName(dir), out var v) ? v : null))
+            .Where(x => x.Version is not null && File.Exists(Path.Combine(x.Dir, ExeName)))
+            .OrderByDescending(x => x.Version)
+            .FirstOrDefault();
+        if (newest.Dir is not null)
+        {
+            var version = Path.GetFileName(newest.Dir);
+            var zip = Path.Combine(AppPaths.Ensure(Folder), $"ventoy-{version}-windows.zip");
+            var partial = zip + ".part";
+            try
+            {
+                if (!File.Exists(zip))
+                {
+                    ZipFile.CreateFromDirectory(newest.Dir, partial, CompressionLevel.Optimal, includeBaseDirectory: true);
+                    File.Move(partial, zip);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Debug($"No se ha podido comprimir el Ventoy {version} de antes: {ex.Message}");
+                TryDelete(() => File.Delete(partial));
+                return; // La carpeta se queda: se volverá a probar.
+            }
+        }
+        TryDelete(() => Directory.Delete(OldFolder, recursive: true));
+        Log.Debug($"El Ventoy guardado de antes (descomprimido en {OldFolder}) pasa a guardarse como zip en {Folder}.");
+    }
+
+    [GeneratedRegex(@"^ventoy-(?<version>\d+(?:\.\d+)+)-windows\.zip$", RegexOptions.IgnoreCase)]
+    private static partial Regex ZipName();
 
     /// <summary>Descarga el zip informando del progreso (0–90 %) y devuelve su SHA-256 en minúsculas.</summary>
     private static Task<string> DownloadFileAsync(VentoyRelease release, string path, TaskContext context) =>

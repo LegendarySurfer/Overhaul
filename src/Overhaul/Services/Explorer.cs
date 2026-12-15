@@ -58,20 +58,22 @@ public static class Explorer
         }
     }
 
-    /// <summary>Abre la carpeta de registros de este equipo con el log de esta sesión seleccionado.</summary>
+    /// <summary>Abre el registro de este equipo (con el Bloc de notas o lo que abra los .log).</summary>
     public static void ShowLogs()
     {
+        if (Log.FilePath is not { } file || !File.Exists(file))
+        {
+            Log.Warning("No hay registro guardado en esta sesión: Overhaul no ha podido crearlo (lo dice al principio del registro).");
+            return;
+        }
         try
         {
             WindowPin.LetOthersInFront();
-            var startInfo = Log.FilePath is { } file && File.Exists(file)
-                ? new ProcessStartInfo("explorer.exe", $"/select,\"{file}\"")
-                : new ProcessStartInfo(AppPaths.Ensure(AppPaths.Logs)) { UseShellExecute = true };
-            Process.Start(startInfo)?.Dispose();
+            Process.Start(new ProcessStartInfo(file) { UseShellExecute = true })?.Dispose();
         }
         catch (Exception ex)
         {
-            Log.Warning($"No se ha podido abrir la carpeta de registros: {ex.Message}");
+            Log.Warning($"No se ha podido abrir el registro {file}: {ex.Message}");
         }
     }
 }

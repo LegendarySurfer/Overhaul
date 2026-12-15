@@ -32,7 +32,11 @@ internal sealed partial class HpImageAssistant : IOemTool
     public bool InstallsByKind => false;
     public IReadOnlyList<OemUpdate> Choices => [];
 
-    private static string Folder => Path.Combine(AppPaths.Tools, "HPIA");
+    /// <summary>Donde se guarda la SoftPaq (hp-hpia-versión.exe, un solo archivo): datos\descargas.</summary>
+    private static string Folder => AppPaths.Tools;
+
+    /// <summary>La carpeta en la que se guardaba antes (datos\descargas\HPIA).</summary>
+    private static string OldFolder => Path.Combine(AppPaths.Tools, "HPIA");
 
     public async Task<IReadOnlyList<OemUpdate>> ScanAsync(TaskContext context)
     {
@@ -65,9 +69,9 @@ internal sealed partial class HpImageAssistant : IOemTool
             {
                 // HPIA dice que hay recomendaciones y no se entienden: se guarda el informe para poder ver por qué.
                 keep = true;
-                var copy = KeepReport(report);
+                var kept = KeepReport(report);
                 throw new InvalidOperationException("HP Image Assistant ha encontrado actualizaciones, pero su informe no se ha podido leer" +
-                                                    (copy.Length > 0 ? $" (se ha guardado en {copy})" : ""));
+                                                    (kept ? " (está en el registro)" : ""));
             }
             return updates;
         }
@@ -168,7 +172,7 @@ internal sealed partial class HpImageAssistant : IOemTool
         if (saved is { } found && !Authenticode.IsSignedBy(found.File, Signer, out var problem))
         {
             Log.Warning($"{found.File} no tiene una firma válida de HP ({problem}): se descarta y se descarga otra vez.");
-            OemDrivers.TryDeleteFolder(Folder);
+            DeleteSaved();
             saved = null;
         }
         if (saved is null || (latest is { } newer && Version.Parse(newer.Version) > saved.Value.Version))
@@ -190,11 +194,12 @@ internal sealed partial class HpImageAssistant : IOemTool
         return await ExtractAsync(saved.Value.File, context);
     }
 
-    /// <summary>La SoftPaq de HPIA guardada en datos\descargas\HPIA (hp-hpia-versión.exe) con la versión más alta, si hay.</summary>
+    /// <summary>La SoftPaq de HPIA guardada en datos\descargas (hp-hpia-versión.exe) con la versión más alta, si hay.</summary>
     private static (string File, Version Version)? Saved()
     {
         try
         {
+            MigrateOldFolder();
             if (!Directory.Exists(Folder)) return null;
             return Directory.EnumerateFiles(Folder, "hp-hpia-*.exe")
                 .Select(file => (File: file, Match: HpiaLink().Match(Path.GetFileName(file))))
@@ -224,7 +229,7 @@ internal sealed partial class HpImageAssistant : IOemTool
             File.Copy(softPaq, setup);
             if (!Authenticode.IsSignedBy(setup, Signer, out var problem))
             {
-                throw new InvalidOperationException($"HP Image Assistant no tiene una firma válida de HP ({problem}): borra la carpeta datos\\descargas\\HPIA para que se descargue otra vez");
+                throw new InvalidOperationException($"HP Image Assistant no tiene una firma válida de HP ({problem}): borra {Path.GetFileName(softPaq)} de datos\\descargas para que se descargue otra vez");
             }
 
             context.Report("Preparando HP Image Assistant…");
@@ -262,8 +267,8 @@ internal sealed partial class HpImageAssistant : IOemTool
     }
 
     /// <summary>
-    /// Descarga la SoftPaq de HPIA, comprueba su firma y la guarda en datos\descargas\HPIA en lugar de la que hubiera
-    /// (también se borra la copia descomprimida de las versiones anteriores). Devuelve dónde ha quedado.
+    /// Descarga la SoftPaq de HPIA, comprueba su firma y la guarda en datos\descargas en lugar de la que hubiera. Devuelve
+    /// dónde ha quedado.
     /// </summary>
     private static async Task<string> DownloadAsync(string version, Uri url, TaskContext context)
     {
@@ -282,11 +287,11 @@ internal sealed partial class HpImageAssistant : IOemTool
                 throw new InvalidOperationException($"la descarga de HP Image Assistant no tiene una firma válida de HP ({problem}) y se ha descartado");
             }
 
-            OemDrivers.TryDeleteFolder(Folder);
+            DeleteSaved();
             Directory.CreateDirectory(Folder);
             var saved = Path.Combine(Folder, Path.GetFileName(setup));
             File.Copy(setup, saved, overwrite: true);
-            Log.Success($"HP Image Assistant {version} guardado en {Folder}.");
+            Log.Success($"HP Image Assistant {version} guardado en {saved}.");
             return saved;
         }
         finally
@@ -295,30 +300,58 @@ internal sealed partial class HpImageAssistant : IOemTool
         }
     }
 
-    private static void CopyFolder(string source, string target)
+    /// <summary>Borra las SoftPaq de HPIA guardadas.</summary>
+    private static void DeleteSaved()
     {
-        Directory.CreateDirectory(target);
-        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        if (!Directory.Exists(Folder)) return;
+        foreach (var file in Directory.EnumerateFiles(Folder, "hp-hpia-*.exe"))
         {
-            var destination = Path.Combine(target, Path.GetRelativePath(source, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            File.Copy(file, destination, overwrite: true);
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Debug($"No se ha podido borrar {file}: {ex.Message}");
+            }
         }
     }
 
-    /// <summary>Copia el informe que no se ha podido leer a la carpeta de registros de este equipo. Devuelve dónde, o vacío.</summary>
-    private static string KeepReport(string report)
+    /// <summary>Antes se guardaba en datos\descargas\HPIA: la SoftPaq sale de ahí y la carpeta se borra.</summary>
+    private static void MigrateOldFolder()
     {
+        if (!Directory.Exists(OldFolder)) return;
         try
         {
-            var target = Path.Combine(AppPaths.Ensure(AppPaths.Logs), $"hpia-informe_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}");
-            CopyFolder(report, target);
-            return target;
+            foreach (var file in Directory.EnumerateFiles(OldFolder, "hp-hpia-*.exe"))
+            {
+                File.Move(file, Path.Combine(Folder, Path.GetFileName(file)), overwrite: true);
+            }
+            Directory.Delete(OldFolder, recursive: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.Debug($"No se ha podido guardar el informe de HP Image Assistant: {ex.Message}");
-            return "";
+            Log.Debug($"No se ha podido sacar HP Image Assistant de {OldFolder}: {ex.Message}");
+        }
+    }
+
+    /// <summary>Copia al registro el informe que no se ha podido leer (sus archivos de texto) y lo borra. Devuelve si se ha copiado algo.</summary>
+    private static bool KeepReport(string report)
+    {
+        try
+        {
+            var kept = false;
+            foreach (var file in Directory.EnumerateFiles(report, "*", SearchOption.AllDirectories)
+                         .Where(f => Path.GetExtension(f).ToLowerInvariant() is ".json" or ".xml" or ".txt" or ".log"))
+            {
+                kept |= Log.AddToolLog($"Informe de HP Image Assistant: {Path.GetRelativePath(report, file)}", file);
+            }
+            return kept;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Debug($"No se ha podido copiar el informe de HP Image Assistant al registro: {ex.Message}");
+            return false;
         }
         finally
         {

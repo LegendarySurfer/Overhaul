@@ -193,7 +193,7 @@ public sealed class AppGroup(string name, IReadOnlyList<AppItem> items) : INotif
 }
 
 /// <summary>
-/// Estado de la sección Apps: catálogo por categorías, selección (que se recuerda en datos\ajustes\apps.json,
+/// Estado de la sección Apps: catálogo por categorías, selección (que se recuerda en datos\ajustes.json,
 /// así que tras formatear basta con pulsar Instalar) e instalación.
 /// </summary>
 public sealed class AppsState : INotifyPropertyChanged
@@ -264,7 +264,6 @@ public sealed class AppsState : INotifyPropertyChanged
 
     public string NoResultsText => $"Ninguna app coincide con «{_search.Trim()}». Prueba con otra palabra o con el nombre de una categoría.";
 
-    private static string SelectionFile => Path.Combine(AppPaths.Config, "apps.json");
 
     /// <summary>
     /// Carga el catálogo la primera vez que se abre la sección (o siempre, con force). Las veces siguientes solo vuelve a
@@ -439,7 +438,7 @@ public sealed class AppsState : INotifyPropertyChanged
     private static bool Matches(string text, string search) =>
         MachineInfo.Spanish.CompareInfo.IndexOf(text, search, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
 
-    // ---- Selección guardada en datos\ajustes\apps.json ----
+    // ---- Selección guardada en datos\ajustes.json ----
 
     private sealed record SavedSelection(List<string>? Selected);
 
@@ -447,9 +446,7 @@ public sealed class AppsState : INotifyPropertyChanged
     {
         try
         {
-            if (!File.Exists(SelectionFile)) return [];
-            var saved = JsonSerializer.Deserialize<SavedSelection>(File.ReadAllText(SelectionFile), Json);
-            return saved?.Selected?.ToHashSet() ?? [];
+            return Settings.Read<SavedSelection>(Settings.Apps, Json)?.Selected?.ToHashSet() ?? [];
         }
         catch (Exception ex)
         {
@@ -460,7 +457,7 @@ public sealed class AppsState : INotifyPropertyChanged
 
     /// <summary>
     /// Guarda la selección en segundo plano (desde un USB lento, escribir con cada clic se notaría). Si se encadenan
-    /// varios clics, solo se escribe la última; se escribe a un archivo aparte y se cambia al final, para no dejarlo a medias.
+    /// varios clics, solo se escribe la última.
     /// </summary>
     private void SaveSelection()
     {
@@ -473,10 +470,7 @@ public sealed class AppsState : INotifyPropertyChanged
                 if (version != Volatile.Read(ref _saveVersion)) return;
                 try
                 {
-                    AppPaths.Ensure(AppPaths.Config);
-                    var partial = SelectionFile + ".part";
-                    File.WriteAllText(partial, JsonSerializer.Serialize(new SavedSelection(ids), Json), new UTF8Encoding(false));
-                    File.Move(partial, SelectionFile, overwrite: true);
+                    Settings.Write(Settings.Apps, new SavedSelection(ids), Json);
                 }
                 catch (Exception ex)
                 {
