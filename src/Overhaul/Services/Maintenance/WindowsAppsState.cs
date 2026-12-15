@@ -7,23 +7,38 @@ using System.Windows;
 
 namespace Overhaul.Services.Maintenance;
 
-/// <summary>Una app de serie que hay en el equipo, con su casilla («quitarla»).</summary>
-public sealed class WindowsAppItem(WindowsApp app, IReadOnlyList<FoundPackage> packages, bool isChecked, Action<WindowsAppItem> changed)
-    : INotifyPropertyChanged
+/// <summary>
+/// Una app de serie que hay en el equipo, con su casilla («quitarla»). Normalmente es una app de la lista; en las que van
+/// por el principio del nombre (los juegos de King…), cada juego que hay sale aparte, con su nombre y su propio Id
+/// («king/king.com.CandyCrushSaga»).
+/// </summary>
+public sealed class WindowsAppItem(string id, WindowsApp app, string name, string description, IReadOnlyList<FoundPackage> packages,
+    bool isChecked, Action<WindowsAppItem> changed) : INotifyPropertyChanged
 {
     private bool _isChecked = isChecked;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    public string Id { get; } = id;
     public WindowsApp App { get; } = app;
     public IReadOnlyList<FoundPackage> Packages { get; } = packages;
-    public string Name => App.Name;
-    public string Description => App.Description;
+    public string Name { get; } = name;
+    public string Description { get; } = description;
 
     /// <summary>Solo está preparada para los usuarios nuevos: nadie la tiene instalada todavía.</summary>
     public bool OnlyProvisioned => Packages.All(p => !p.Installed);
 
-    public string Tooltip => "Paquetes: " + string.Join(", ", Packages.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase));
+    private string PackageNames => string.Join(", ", Packages.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase));
+
+    public string Tooltip => "Paquetes: " + PackageNames;
+
+    /// <summary>Lo que el Narrador lee después del nombre: la descripción, el aviso y los paquetes.</summary>
+    public string SpokenHelp => string.Join(" ", new[]
+    {
+        Description,
+        OnlyProvisioned ? "Ya no la tiene nadie, pero Windows la sigue preparando para cada usuario nuevo." : "",
+        $"Paquetes: {PackageNames}.",
+    }.Where(part => part.Length > 0));
 
     public bool IsChecked
     {
@@ -53,6 +68,7 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
     private Dictionary<string, bool>? _choices;
     private bool _scanning;
     private bool _batch;
+    private Task _saving = Task.CompletedTask;
 
     private WindowsAppsState()
     {
@@ -76,7 +92,17 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
     public int SelectedCount => _items.Count(i => i.IsChecked);
     public bool CanRemove => SelectedCount > 0 && !IsScanning && TaskManager.Current.IsIdle;
     public bool CanChangeSelection => _items.Count > 0 && TaskManager.Current.IsIdle;
+    public bool CanRescan => !IsScanning && TaskManager.Current.IsIdle;
     public string RemoveText => SelectedCount > 0 ? $"Quitar {SelectedCount}" : "Quitar";
+
+    /// <summary>El botón Quitar, para el Narrador: «Quitar 4» solo no dice qué quita.</summary>
+    public string RemoveSpokenText => SelectedCount switch
+    {
+        0 => "Quitar las apps marcadas",
+        1 => "Quitar la app marcada",
+        _ => $"Quitar las {SelectedCount} apps marcadas",
+    };
+
     public IReadOnlyList<string> SelectedNames => _items.Where(i => i.IsChecked).Select(i => i.Name).ToList();
 
     public string SummaryText =>
@@ -87,13 +113,25 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
 
     // ---- Apps sugeridas ----
 
-    public bool SuggestionsBlocked { get; private set; }
+    private bool _suggestionsUser;
+    private bool _suggestionsMachine;
+
+    /// <summary>
+    /// Impedido del todo: en el usuario actual y, con permisos de administrador, también para el equipo y los usuarios
+    /// nuevos. Si se hizo sin permisos y ahora los hay, falta esa parte y el botón vuelve a salir.
+    /// </summary>
+    public bool SuggestionsBlocked => _suggestionsUser && (!IsAdministrator || _suggestionsMachine);
     public bool SuggestionsAllowed => !SuggestionsBlocked;
     public bool CanBlockSuggestions => SuggestionsAllowed && TaskManager.Current.IsIdle;
 
-    public string SuggestionsText => SuggestionsBlocked
-        ? "Windows no instalará por su cuenta juegos ni apps de publicidad."
-        : "Windows puede instalar por su cuenta juegos y apps de publicidad (Candy Crush, TikTok…). Al quitar apps también se le impide.";
+    public string SuggestionsText =>
+        SuggestionsBlocked
+            ? IsAdministrator
+                ? "Desactivado que Windows instale por su cuenta juegos y apps de publicidad, en tu usuario y en los usuarios nuevos."
+                : "Desactivado que Windows instale por su cuenta juegos y apps de publicidad en tu usuario."
+        : _suggestionsUser
+            ? "En tu usuario ya está desactivado que Windows instale juegos y apps de publicidad, pero falta en los usuarios nuevos."
+            : "Windows puede instalar por su cuenta juegos y apps de publicidad (Candy Crush, TikTok…). Al quitar apps también se le impide.";
 
     // ---- Resultado de lo último que se ha hecho ----
 
@@ -123,8 +161,7 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
             {
                 var items = category.Apps
                     .Where(app => found.ContainsKey(app.Id))
-                    .Select(app => new WindowsAppItem(app, found[app.Id], _choices.TryGetValue(app.Id, out var remove) ? remove : app.Recommended,
-                        ItemChanged))
+                    .SelectMany(app => NewItems(app, found[app.Id]))
                     .ToList();
                 if (items.Count > 0) groups.Add(new WindowsAppGroup(category.Name, category.Description, items));
             }
@@ -135,6 +172,10 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
+            // Sin la lista de ahora, no se deja quitar lo de la anterior.
+            Groups = [];
+            _items = [];
+            IsScanned = false;
             Error = $"No se ha podido mirar qué apps hay instaladas: {ex.Message.TrimEnd('.')}.";
             Log.Error(Error.TrimEnd('.'), ex);
         }
@@ -144,6 +185,43 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
             IsScanning = false;
             NotifyAll();
         }
+    }
+
+    /// <summary>
+    /// Las casillas de una app: una sola o, si va por el principio del nombre, una por cada juego que hay. Cada una sale
+    /// como se dejó la última vez; si no, como se dejó la app entera (las selecciones de antes) o como la recomienda la lista.
+    /// </summary>
+    private IEnumerable<WindowsAppItem> NewItems(WindowsApp app, List<FoundPackage> packages)
+    {
+        bool Checked(string id) =>
+            _choices!.TryGetValue(id, out var remove) ? remove
+            : _choices.TryGetValue(app.Id, out var removeApp) ? removeApp
+            : app.Recommended;
+
+        if (!app.ByPrefix)
+        {
+            yield return new WindowsAppItem(app.Id, app, app.Name, app.Description, packages, Checked(app.Id), ItemChanged);
+            yield break;
+        }
+        foreach (var game in packages.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).OrderBy(g => g.First().DisplayName, StringComparer.CurrentCultureIgnoreCase))
+        {
+            var id = $"{app.Id}/{game.Key}";
+            var name = game.First().DisplayName;
+            if (name.Equals(game.Key, StringComparison.OrdinalIgnoreCase)) name = Readable(app, game.Key);
+            yield return new WindowsAppItem(id, app, name, app.EachDescription ?? app.Description, game.ToList(), Checked(id), ItemChanged);
+        }
+    }
+
+    /// <summary>
+    /// Un nombre de paquete legible, para cuando Windows no da el de la app: sin el principio común («king.com.») y con
+    /// espacios («BubbleWitch3Saga» → «Bubble Witch 3 Saga»).
+    /// </summary>
+    private static string Readable(WindowsApp app, string packageName)
+    {
+        var prefix = app.Packages.Select(p => p[..^1]).FirstOrDefault(p => packageName.StartsWith(p, StringComparison.OrdinalIgnoreCase)) ?? "";
+        var text = packageName[prefix.Length..];
+        var words = System.Text.RegularExpressions.Regex.Replace(text, @"(?<=[a-z])(?=[A-Z0-9])|(?<=[0-9])(?=[A-Za-z])|[._-]+", " ").Trim();
+        return words.Length > 0 ? words : packageName;
     }
 
     /// <summary>Marca las recomendadas y desmarca las demás.</summary>
@@ -180,8 +258,10 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
         if (items.Count == 0) return;
         var administrator = IsAdministrator;
         var removed = new List<string>();
+        var onlyForYou = new List<string>();
+        var withWarnings = new List<string>();
         var failed = new List<string>();
-        var warnings = new List<string>();
+        var suggestionProblems = new List<string>();
         SetResult("", true);
 
         var outcome = await TaskManager.Current.RunAsync(items.Count == 1 ? $"Quitar {items[0].Name}" : $"Quitar {items.Count} apps de Windows",
@@ -192,43 +272,71 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
                     context.Token.ThrowIfCancellationRequested();
                     var item = items[i];
                     context.Report($"Quitando {item.Name} ({i + 1} de {items.Count})…", 100.0 * i / (items.Count + 1));
-                    var problems = await WindowsApps.RemoveAsync(item.App, item.Packages, administrator);
-                    if (problems.Count == 0)
+                    var result = await WindowsApps.RemoveAsync(item.App, item.Packages, administrator, context.Token);
+                    switch (result.Outcome)
                     {
-                        removed.Add(item.Name);
-                        Log.Info($"Quitada: {item.Name}.");
-                    }
-                    else
-                    {
-                        failed.Add(item.Name);
-                        Log.Warning($"No se ha podido quitar {item.Name}: {string.Join("; ", problems)}.");
+                        case RemovalOutcome.Failed:
+                            failed.Add(item.Name);
+                            Log.Warning($"No se ha podido quitar {item.Name}: {string.Join("; ", result.Errors)}.");
+                            break;
+                        case RemovalOutcome.OnlyForYou:
+                            onlyForYou.Add(item.Name);
+                            Log.Warning($"{item.Name}: {string.Join("; ", result.Warnings)}.");
+                            break;
+                        case RemovalOutcome.Removed when result.Warnings.Count > 0:
+                            withWarnings.Add(item.Name);
+                            Log.Warning($"{item.Name}: quitada, pero {string.Join("; ", result.Warnings)}.");
+                            break;
+                        default:
+                            removed.Add(item.Name);
+                            Log.Info($"Quitada: {item.Name}.");
+                            break;
                     }
                 }
 
                 context.Report("Impidiendo que Windows instale apps por su cuenta…", 100.0 * items.Count / (items.Count + 1));
-                warnings = WindowsApps.BlockSuggestions(administrator);
-                foreach (var warning in warnings) Log.Warning($"Apps sugeridas, {warning}.");
+                suggestionProblems = await WindowsApps.BlockSuggestionsAsync(administrator);
+                foreach (var problem in suggestionProblems) Log.Warning($"Apps sugeridas, {problem}.");
             });
 
         if (outcome == TaskOutcome.Rejected) return;
         await ScanAsync(force: true);
 
-        var text = outcome switch
+        var done = removed.Count + onlyForYou.Count + withWarnings.Count;
+        string text;
+        if (outcome == TaskOutcome.Cancelled)
         {
-            TaskOutcome.Cancelled => $"Cancelado: {MachineInfo.Plural(removed.Count, "app quitada", "apps quitadas")} de {items.Count}.",
-            TaskOutcome.Failed => $"Algo ha fallado después de quitar {MachineInfo.Plural(removed.Count, "app", "apps")} de {items.Count}; el motivo está en el registro.",
-            _ when failed.Count > 0 => $"{MachineInfo.Plural(removed.Count, "app quitada", "apps quitadas")} de {items.Count}. No se ha podido quitar: " +
-                                       $"{string.Join(", ", failed)} (el motivo está en el registro).",
-            _ => removed.Count == 1 ? "App quitada." : $"{removed.Count} apps quitadas.",
-        };
-        if (outcome == TaskOutcome.Completed && removed.Count > 0)
-        {
-            text += administrator
-                ? " No volverán con las actualizaciones de Windows ni en los usuarios nuevos."
-                : " Sin permisos de administrador solo se han quitado para tu usuario: podrían volver.";
+            text = $"Cancelado: {MachineInfo.Plural(done, "app quitada", "apps quitadas")} de {items.Count}.";
         }
-        SetResult(text, outcome == TaskOutcome.Completed && failed.Count == 0 && warnings.Count == 0);
-        if (outcome == TaskOutcome.Completed && failed.Count == 0) Log.Success($"Apps de Windows: {text}");
+        else if (outcome == TaskOutcome.Failed)
+        {
+            text = $"Algo ha fallado después de quitar {MachineInfo.Plural(done, "app", "apps")} de {items.Count}; el motivo está en el registro.";
+        }
+        else
+        {
+            text = failed.Count == 0 && done == 1 ? "App quitada."
+                : failed.Count == 0 ? $"{done} apps quitadas."
+                : $"{MachineInfo.Plural(done, "app quitada", "apps quitadas")} de {items.Count}.";
+            if (done > 0 && !administrator)
+            {
+                text += " Sin permisos de administrador solo se han quitado para tu usuario: podrían volver.";
+            }
+            else if (done > 0 && onlyForYou.Count == 0 && withWarnings.Count == 0)
+            {
+                text += " No volverán con las actualizaciones de Windows ni en los usuarios nuevos.";
+            }
+            if (onlyForYou.Count > 0) text += $" Solo para tu usuario (los demás la siguen teniendo): {string.Join(", ", onlyForYou)}.";
+            if (withWarnings.Count > 0) text += $" Podrían volver: {string.Join(", ", withWarnings)} (el motivo está en el registro).";
+            if (failed.Count > 0) text += $" No se ha podido quitar: {string.Join(", ", failed)} (el motivo está en el registro).";
+            if (suggestionProblems.Count > 0)
+            {
+                text += " No se ha podido impedir del todo que Windows instale apps por su cuenta (el motivo está en el registro).";
+            }
+        }
+        var clean = outcome == TaskOutcome.Completed && failed.Count == 0 && onlyForYou.Count == 0 && withWarnings.Count == 0 &&
+                    suggestionProblems.Count == 0;
+        SetResult(text, clean);
+        Log.Info($"Apps de Windows: {text}");
     }
 
     /// <summary>Solo impide que Windows instale apps sugeridas (sin quitar ninguna).</summary>
@@ -236,23 +344,25 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
     {
         var administrator = IsAdministrator;
         var problems = new List<string>();
-        var outcome = await TaskManager.Current.RunAsync("Impedir que Windows instale apps por su cuenta", context =>
+        var outcome = await TaskManager.Current.RunAsync("Impedir que Windows instale apps por su cuenta", async context =>
         {
             context.Report("Cambiando la configuración de Windows…");
-            problems = WindowsApps.BlockSuggestions(administrator);
+            problems = await WindowsApps.BlockSuggestionsAsync(administrator);
             foreach (var problem in problems) Log.Warning($"Apps sugeridas, {problem}.");
-            return Task.CompletedTask;
         }, cancellable: false);
         RefreshSuggestions();
         if (outcome == TaskOutcome.Rejected) return;
-        SetResult(problems.Count == 0 && SuggestionsBlocked
-            ? "Listo: Windows ya no instalará juegos ni apps de publicidad por su cuenta."
-            : "No se ha podido cambiar del todo; el motivo está en el registro.", problems.Count == 0 && SuggestionsBlocked);
+        var good = problems.Count == 0 && SuggestionsBlocked;
+        SetResult(good
+            ? administrator
+                ? "Listo: Windows ya no instalará juegos ni apps de publicidad por su cuenta, en tu usuario ni en los usuarios nuevos."
+                : "Listo: Windows ya no instalará juegos ni apps de publicidad por su cuenta en tu usuario."
+            : "No se ha podido cambiar del todo; el motivo está en el registro.", good);
     }
 
     private void RefreshSuggestions()
     {
-        SuggestionsBlocked = WindowsApps.SuggestionsBlocked();
+        (_suggestionsUser, _suggestionsMachine) = WindowsApps.SuggestionsBlocked();
         foreach (var name in new[] { nameof(SuggestionsBlocked), nameof(SuggestionsAllowed), nameof(CanBlockSuggestions), nameof(SuggestionsText) })
         {
             Notify(name);
@@ -262,7 +372,7 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
     private void ItemChanged(WindowsAppItem item)
     {
         if (_choices is null) return;
-        _choices[item.App.Id] = item.IsChecked;
+        _choices[item.Id] = item.IsChecked;
         if (_batch) return;
         SaveChoices();
         NotifySelection();
@@ -282,7 +392,10 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
 
     // ---- Lo marcado y desmarcado, en datos\ajustes\apps-de-windows.json ----
 
-    /// <summary>Las apps que se han marcado para quitar y las que se han desmarcado para dejar (las demás, como recomiende la lista).</summary>
+    /// <summary>
+    /// Las apps que se han marcado para quitar y las que se han desmarcado para dejar (las demás, como recomiende la
+    /// lista). Los juegos que salen aparte van con su propio Id («king/king.com.CandyCrushSaga»).
+    /// </summary>
     private sealed record SavedChoices(List<string> Remove, List<string> Keep);
 
     private static Dictionary<string, bool> LoadChoices()
@@ -302,27 +415,34 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
         return choices;
     }
 
+    /// <summary>
+    /// Guarda lo marcado sin hacer esperar a la ventana (el USB puede ser lento): se copia ahora y se escribe después, en
+    /// orden, para que un guardado antiguo no pise uno nuevo.
+    /// </summary>
     private void SaveChoices()
     {
         if (_choices is null) return;
-        try
+        var saved = new SavedChoices(
+            _choices.Where(c => c.Value).Select(c => c.Key).Order(StringComparer.Ordinal).ToList(),
+            _choices.Where(c => !c.Value).Select(c => c.Key).Order(StringComparer.Ordinal).ToList());
+        _saving = _saving.ContinueWith(_ =>
         {
-            AppPaths.Ensure(AppPaths.Config);
-            var saved = new SavedChoices(
-                _choices.Where(c => c.Value).Select(c => c.Key).Order(StringComparer.Ordinal).ToList(),
-                _choices.Where(c => !c.Value).Select(c => c.Key).Order(StringComparer.Ordinal).ToList());
-            File.WriteAllText(ChoicesFile, JsonSerializer.Serialize(saved, Json), new UTF8Encoding(false));
-        }
-        catch (Exception ex)
-        {
-            Log.Debug($"No se ha podido guardar qué apps de Windows quitar: {ex.Message}");
-        }
+            try
+            {
+                AppPaths.Ensure(AppPaths.Config);
+                File.WriteAllText(ChoicesFile, JsonSerializer.Serialize(saved, Json), new UTF8Encoding(false));
+            }
+            catch (Exception ex)
+            {
+                Log.Debug($"No se ha podido guardar qué apps de Windows quitar: {ex.Message}");
+            }
+        }, TaskScheduler.Default);
     }
 
     private void NotifySelection()
     {
-        foreach (var name in new[] { nameof(SelectedCount), nameof(CanRemove), nameof(CanChangeSelection), nameof(RemoveText),
-                     nameof(SummaryText), nameof(CanBlockSuggestions) })
+        foreach (var name in new[] { nameof(SelectedCount), nameof(CanRemove), nameof(CanChangeSelection), nameof(CanRescan), nameof(RemoveText),
+                     nameof(RemoveSpokenText), nameof(SummaryText), nameof(CanBlockSuggestions) })
         {
             Notify(name);
         }
