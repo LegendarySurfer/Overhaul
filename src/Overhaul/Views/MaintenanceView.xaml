@@ -632,23 +632,5 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
     </StackPanel>
-
-    <!-- Lo que falta de la sección -->
-    <Border Style="{StaticResource Card}">
-        <StackPanel>
-            <TextBlock Text="Próximamente en Mantenimiento" Style="{StaticResource BodyStrongTextBlockStyle}" />
-            <ItemsControl ItemsSource="{Binding Features}" Focusable="False" Margin="0,8,0,0">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <StackPanel Orientation="Horizontal" Margin="0,4">
-                            <TextBlock Style="{StaticResource IconText}" Text="&#xE73E;" FontSize="12"
-                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                            <TextBlock Text="{Binding}" Margin="12,0,0,0" />
-                        </StackPanel>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </StackPanel>
-    </Border>
     </StackPanel>
 </UserControl>
