@@ -177,7 +177,7 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 
 - [x] Quitar las apps que trae Windows de serie y no usas (Candy Crush, Xbox, Clipchamp…), sin que vuelvan a aparecer: solo salen las
   que hay en el equipo, por grupos (retiradas por Microsoft, juegos y apps de otras empresas, apps de Microsoft, Xbox), cada una con
-  para qué sirve y marcadas las que casi nadie usa. Se quitan para todos los usuarios, dejan de prepararse para los usuarios nuevos y
+  para qué sirve y marcadas las que casi nadie usa; los juegos de prueba, uno a uno. Se quitan para todos los usuarios, dejan de prepararse para los usuarios nuevos y
   se apuntan como quitadas para que las actualizaciones grandes de Windows no las reinstalen. Lo marcado se recuerda en
   `datos\ajustes\apps-de-windows.json`
 - [x] Impedir que Windows instale por su cuenta juegos y apps de publicidad (para tu usuario y los que se creen después)

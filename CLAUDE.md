@@ -32,7 +32,8 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
   vez; al terminar cada uno se para y se da un resumen numerado con opciones, sin corregir nada
   hasta que el usuario elija):
   - Hechos: Inicio, Ajustes (con Preparar USB), Ebook, Red e IoT, Apps, Equipo y Actualizar.
-  - **Falta: Mantenimiento.**
+  - **Mantenimiento, por pestañas:** hecha «Apps de Windows»; faltan «Liberar espacio», «Programas
+    al iniciar», «Reparar Windows» y «Reparar discos».
 - **Lo pendiente está en [docs/HOJA-DE-RUTA.md](docs/HOJA-DE-RUTA.md):** las casillas sin marcar y
   los «Detalles pendientes» de Red e IoT.
 - **Falta probar** (como administrador o con el aparato real):
@@ -40,7 +41,8 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
     instalaciones reales de Windows Update, winget y la Store.
   - Equipo: la tarjeta de Discos (datos SMART y velocidad de lectura) y lo que tarda el TPM.
   - Apps: la instalación real de Hydra Launcher.
-  - Mantenimiento: «Programas al iniciar» como administrador.
+  - Mantenimiento: «Programas al iniciar» como administrador, y quitar apps de Windows de verdad
+    como administrador (para todos los usuarios, que no vuelvan, Game Bar, Outlook y Dev Home).
   - Red e IoT: una placa USB real y Wake-on-LAN despertando un PC.
   - Ebook: un Kindle de 2024 o posterior (MTP).
 

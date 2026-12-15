@@ -501,7 +501,8 @@
             <StackPanel>
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="{Binding RemoveText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110"
-                            VerticalAlignment="Top" Click="Remove_Click" IsEnabled="{Binding CanRemove}" />
+                            VerticalAlignment="Top" Click="Remove_Click" IsEnabled="{Binding CanRemove}"
+                            AutomationProperties.Name="{Binding RemoveSpokenText}" />
                     <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
                         <Border Style="{StaticResource IconBackdrop}" />
                         <TextBlock Style="{StaticResource IconText}" Text="&#xE74D;" HorizontalAlignment="Center"
@@ -511,15 +512,22 @@
                         <TextBlock Text="Apps que trae Windows" Style="{StaticResource SubtitleTextBlockStyle}" />
                         <TextBlock Text="{Binding SummaryText}" Margin="0,4,0,0" TextWrapping="Wrap" />
                         <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                                   Text="Vienen marcadas las que casi nadie usa: desmarca las que quieras conservar. Se quitan para todos los usuarios del equipo y no vuelven con las actualizaciones de Windows; si luego echas alguna de menos, se vuelve a instalar desde la Microsoft Store. Lo que marques se recuerda para la próxima vez." />
+                                   Text="Vienen marcadas las que casi nadie usa: desmarca las que quieras conservar. Se quitan para todos los usuarios y no vuelven con las actualizaciones de Windows. Lo que marques se recuerda para la próxima vez." />
                         <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
                                    Visibility="{Binding IsNotAdministrator, Converter={StaticResource BoolToVisibility}}"
                                    Text="Sin permisos de administrador solo se quitan para tu usuario y podrían volver." />
-                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                            <Button Content="Marcar las recomendadas" Margin="0,0,8,0" Click="SelectRecommended_Click"
+                        <WrapPanel Margin="0,12,0,-8">
+                            <Button Content="Marcar las recomendadas" Margin="0,0,8,8" Click="SelectRecommended_Click"
                                     IsEnabled="{Binding CanChangeSelection}" />
-                            <Button Content="Desmarcar todas" Click="SelectNone_Click" IsEnabled="{Binding CanChangeSelection}" />
-                        </StackPanel>
+                            <Button Content="Desmarcar todas" Margin="0,0,8,8" Click="SelectNone_Click" IsEnabled="{Binding CanChangeSelection}" />
+                            <Button Margin="0,0,8,8" Click="Rescan_Click" IsEnabled="{Binding CanRescan}"
+                                    AutomationProperties.Name="Volver a mirar qué apps hay">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource IconText}" Text="&#xE72C;" FontSize="14" />
+                                    <TextBlock Text="Volver a mirar" Margin="8,0,0,0" />
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
                     </StackPanel>
                 </DockPanel>
 
@@ -527,6 +535,7 @@
                 <Border Margin="44,16,0,0" Padding="12,10" CornerRadius="6" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="Impedirlo" Margin="12,0,0,0" VerticalAlignment="Center"
+                                AutomationProperties.Name="Impedir que Windows instale apps por su cuenta"
                                 Click="BlockSuggestions_Click" IsEnabled="{Binding CanBlockSuggestions}"
                                 Visibility="{Binding SuggestionsAllowed, Converter={StaticResource BoolToVisibility}}" />
                         <TextBlock DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,1,10,0">
@@ -548,6 +557,7 @@
                 </Border>
 
                 <TextBlock Text="{Binding Result}" Margin="44,12,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
+                           AutomationProperties.LiveSetting="Polite"
                            Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
@@ -595,20 +605,24 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <CheckBox Margin="0,0,16,12" VerticalContentAlignment="Top" VerticalAlignment="Top"
-                                                  IsChecked="{Binding IsChecked}" ToolTip="{Binding Tooltip}"
-                                                  AutomationProperties.Name="{Binding Name}"
-                                                  IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                        <!-- La casilla solo lleva el nombre: la plantilla Fluent la centra en vertical con su contenido, y
+                                             con la descripción dentro quedaría a media altura. La descripción va debajo, alineada con el
+                                             nombre, y pulsarla también marca o desmarca. -->
+                                        <StackPanel Margin="0,0,16,12" VerticalAlignment="Top" ToolTip="{Binding Tooltip}">
+                                            <CheckBox IsChecked="{Binding IsChecked}"
+                                                      AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding SpokenHelp}"
+                                                      IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
+                                                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                            </CheckBox>
+                                            <StackPanel Margin="29,-7,0,0" Background="Transparent" MouseLeftButtonUp="AppDescription_Click">
+                                                <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap"
                                                            Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                                                 <TextBlock FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
                                                            Foreground="{DynamicResource SystemFillColorCautionBrush}"
                                                            Visibility="{Binding OnlyProvisioned, Converter={StaticResource BoolToVisibility}}"
                                                            Text="Ya no la tiene nadie, pero Windows la sigue preparando para cada usuario nuevo." />
                                             </StackPanel>
-                                        </CheckBox>
+                                        </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

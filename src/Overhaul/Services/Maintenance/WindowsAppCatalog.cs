@@ -18,11 +18,14 @@ public enum WindowsAppCleanup
 /// <summary>
 /// Una app que trae Windows (o que Windows instala por su cuenta para anunciarla) y que se puede quitar: su nombre, para
 /// qué sirve, si se recomienda quitarla y los paquetes que la forman, por su nombre («Microsoft.BingNews») o por el
-/// principio del nombre («king.com.*», todos los juegos de King).
+/// principio del nombre («king.com.*», todos los juegos de King). Con el principio del nombre, cada juego que haya en el
+/// equipo sale aparte, con su nombre y EachDescription, para poder dejar alguno (uno comprado, por ejemplo).
 /// </summary>
 public sealed record WindowsApp(string Id, string Name, string Description, bool Recommended, string[] Packages,
-    WindowsAppCleanup Cleanup = WindowsAppCleanup.None)
+    WindowsAppCleanup Cleanup = WindowsAppCleanup.None, string? EachDescription = null)
 {
+    public bool ByPrefix => Packages.Any(pattern => pattern.EndsWith(".*", StringComparison.Ordinal));
+
     public bool Matches(string packageName) => Packages.Any(pattern => pattern.EndsWith(".*", StringComparison.Ordinal)
         ? packageName.StartsWith(pattern[..^1], StringComparison.OrdinalIgnoreCase)
         : packageName.Equals(pattern, StringComparison.OrdinalIgnoreCase));
@@ -63,9 +66,11 @@ public static class WindowsAppCatalog
         new("Juegos y apps de otras empresas",
             "Windows las instala por su cuenta para anunciarlas. Si alguna la instalaste tú y la usas, desmárcala.",
             [
-                new("king", "Candy Crush y otros juegos de King", "Candy Crush Saga, Candy Crush Soda Saga, Bubble Witch…", true, ["king.com.*"]),
+                new("king", "Candy Crush y otros juegos de King", "Candy Crush Saga, Candy Crush Soda Saga, Bubble Witch…", true, ["king.com.*"],
+                    EachDescription: "Juego de King que Windows instala para anunciarlo."),
                 new("juegos", "Otros juegos de prueba", "Asphalt, March of Empires, Disney Magic Kingdoms, Hidden City, FarmVille…", true,
-                    ["A278AB0D.*", "GAMELOFTSA.*", "828B5831.*", "flaregamesGmbH.*", "Playtika.*", "ZyngaInc.*"]),
+                    ["A278AB0D.*", "GAMELOFTSA.*", "828B5831.*", "flaregamesGmbH.*", "Playtika.*", "ZyngaInc.*"],
+                    EachDescription: "Juego que Windows instala para anunciarlo."),
                 new("streaming", "Netflix, Prime Video y Disney+", "Si tienes cuenta, se ven igual en el navegador.", true,
                     ["4DF9E0F8.Netflix", "AmazonVideo.PrimeVideo", "Disney.37853FC22B2CE"]),
                 new("redes", "Instagram, Facebook, Messenger y TikTok", "Se usan igual en el navegador o en el móvil.", true,
@@ -118,11 +123,12 @@ public static class WindowsAppCatalog
         new("Xbox y juegos",
             "Quítalas si no juegas en este ordenador.",
             [
-                new("xbox", "Xbox", "La app de Xbox y lo que usan los juegos para iniciar sesión. Si juegas con Game Pass, Minecraft o juegos de Xbox, déjala.", true,
-                    ["Microsoft.GamingApp", "Microsoft.XboxApp", "Microsoft.Xbox.TCUI", "Microsoft.XboxIdentityProvider",
-                     "Microsoft.XboxSpeechToTextOverlay", "Microsoft.XboxGameOverlay"]),
+                new("xbox", "Xbox", "La app de Xbox, para Game Pass y la tienda de juegos de Xbox. Si juegas con Game Pass, déjala.", true,
+                    ["Microsoft.GamingApp", "Microsoft.XboxApp"]),
+                new("xbox-cuenta", "Inicio de sesión de Xbox", "Lo que usan los juegos, la Game Bar y el Solitario para entrar con tu cuenta de Microsoft. Quítalo solo si no juegas en este ordenador.", false,
+                    ["Microsoft.Xbox.TCUI", "Microsoft.XboxIdentityProvider"]),
                 new("game-assist", "Game Assist", "Un navegador de Edge para usar dentro de los juegos.", true, ["Microsoft.Edge.GameAssist"]),
-                new("game-bar", "Xbox Game Bar", "Graba la pantalla (Win+Alt+R) y muestra los FPS en los juegos.", false, ["Microsoft.XboxGamingOverlay"],
+                new("game-bar", "Xbox Game Bar", "Graba la pantalla (Win+Alt+R) y muestra los FPS en los juegos.", false, ["Microsoft.XboxGamingOverlay", "Microsoft.XboxGameOverlay", "Microsoft.XboxSpeechToTextOverlay"],
                     WindowsAppCleanup.GameBar),
                 new("solitario", "Microsoft Solitaire Collection", "Solitario, Spider, FreeCell… con anuncios.", false, ["Microsoft.MicrosoftSolitaireCollection"]),
             ]),
