@@ -13,6 +13,16 @@ public static partial class AppIcons
 {
     private static string Folder => Path.Combine(AppPaths.Tools, "iconos");
 
+    /// <summary>Borra los WebP que ya tienen su copia en PNG (las versiones anteriores guardaban los dos).</summary>
+    public static void DeleteConvertedWebp()
+    {
+        if (!Directory.Exists(Folder)) return;
+        foreach (var webp in Directory.EnumerateFiles(Folder, "*.webp"))
+        {
+            if (File.Exists(Path.ChangeExtension(webp, ".png"))) TryDelete(webp);
+        }
+    }
+
     /// <summary>
     /// El logo ya preparado para mostrarse (en cualquier hilo), o null si no hay o no se puede abrir.
     /// Los WebP (los de ArtCraft) se guardan además en PNG la primera vez que se abren bien: Windows solo abre WebP con su

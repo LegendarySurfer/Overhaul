@@ -127,6 +127,7 @@ public partial class App : Application
             var machine = await MachineInfo.GetMachineIdAsync();
             Log.OpenFile(AppPaths.Machine(machine.Id));
             _ = HealthState.Current.LoadAsync(machine.Id);
+            _ = Task.Run(OldDataCleanup.Run);
 
             var origin = machine.FromBios ? "número de serie de la BIOS" : "nombre del equipo; la BIOS no trae un número de serie válido";
             Log.Info($"Equipo: {Environment.MachineName} · ID: {machine.Id} ({origin}).");

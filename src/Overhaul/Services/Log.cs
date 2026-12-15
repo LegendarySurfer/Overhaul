@@ -179,6 +179,9 @@ public static partial class Log
     /// Hasta ahora cada sesión tenía su archivo, en la carpeta registros (con los de los instaladores): se pasan al
     /// registro (como mucho el último mega, que es lo que se guarda) y se borra la carpeta.
     /// </summary>
+    /// <summary>Lo mismo para la carpeta de otro equipo (los que hay en el USB), sin abrir su registro.</summary>
+    public static void MigrateOldLogs(string machineFolder) => MigrateOldLogs(machineFolder, Path.Combine(machineFolder, FileName));
+
     private static void MigrateOldLogs(string machineFolder, string path)
     {
         var folder = new DirectoryInfo(Path.Combine(machineFolder, "registros"));

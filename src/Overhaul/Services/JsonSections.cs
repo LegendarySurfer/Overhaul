@@ -61,15 +61,21 @@ public sealed class JsonSections(string path, Func<JsonObject, IReadOnlyList<str
         }
     }
 
+    /// <summary>Lee el archivo (y pasa los archivos sueltos de antes) si aún no se ha leído.</summary>
+    public void Load()
+    {
+        lock (_sync) Root();
+    }
+
     private JsonObject Root()
     {
         if (_root is not null) return _root;
-        _root = Load();
+        _root = ReadFile();
         MigrateOldFiles(_root);
         return _root;
     }
 
-    private JsonObject Load()
+    private JsonObject ReadFile()
     {
         if (!File.Exists(path)) return [];
         try
