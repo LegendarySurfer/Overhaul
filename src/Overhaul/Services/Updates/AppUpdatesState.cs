@@ -52,7 +52,7 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
             if (_items.Count == 0) return WingetAvailable ? "Todas las aplicaciones están al día." : "winget no está disponible todavía.";
             var pending = _items.Count(i => i.CanSelect);
             if (pending == 0) return "Todas las aplicaciones encontradas están actualizadas.";
-            return $"{Plural(pending, "aplicación con versión nueva", "aplicaciones con versión nueva")} · {Plural(SelectedCount, "marcada", "marcadas")}.";
+            return $"{MachineInfo.Plural(pending, "aplicación con versión nueva", "aplicaciones con versión nueva")} · {MachineInfo.Plural(SelectedCount, "marcada", "marcadas")}.";
         }
     }
 
@@ -86,7 +86,7 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
             _items = found.Updates.Select(NewItem).ToList();
             Groups = new[]
                 {
-                    new UpdateGroup("Aplicaciones", "Las instaladas que tienen una versión más nueva. Si alguna está abierta, ciérrala antes de actualizar.",
+                    new UpdateGroup("Con versión nueva", "Las instaladas que tienen una versión más nueva. Si alguna está abierta, ciérrala antes de actualizar.",
                         _items.Where(i => ((AppUpdateInfo)i.Source).Kind != AppUpdateKind.WingetExplicit).ToList()),
                     new UpdateGroup("Solo a propósito", "Su autor pide actualizarlas solo cuando lo decidas tú, porque pueden cambiar cosas importantes.",
                         _items.Where(i => ((AppUpdateInfo)i.Source).Kind == AppUpdateKind.WingetExplicit).ToList()),
@@ -125,7 +125,7 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
         var pending = _items.Count(i => i.CanSelect);
         Checks.CheckResults.Record(Checks.CheckResults.Apps,
             pending > 0 || !WingetAvailable ? Checks.CheckStatus.Warning : Checks.CheckStatus.Good,
-            pending > 0 ? $"{Plural(pending, "aplicación con versión nueva", "aplicaciones con versión nueva")}."
+            pending > 0 ? $"{MachineInfo.Plural(pending, "aplicación con versión nueva", "aplicaciones con versión nueva")}."
             : !WingetAvailable ? "Sin winget no se han podido revisar todas las aplicaciones."
             : "Todas las aplicaciones están al día.");
     }
@@ -157,7 +157,7 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
 
         if (succeeded + failed > 0)
         {
-            var summary = $"Aplicaciones: {Plural(succeeded, "actualizada", "actualizadas")}" + (failed > 0 ? $", {failed} con error" : "");
+            var summary = $"Aplicaciones: {MachineInfo.Plural(succeeded, "actualizada", "actualizadas")}" + (failed > 0 ? $", {failed} con error" : "");
             if (failed > 0) Log.Warning(summary + ".");
             else Log.Success(summary + ".");
             RecordCheck();
@@ -179,8 +179,6 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
             Notify(name);
         }
     }
-
-    private static string Plural(int count, string singular, string plural) => $"{count} {(count == 1 ? singular : plural)}";
 
     private void NotifyAll() => Notify("");
 

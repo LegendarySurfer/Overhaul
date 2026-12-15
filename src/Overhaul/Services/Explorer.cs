@@ -27,6 +27,23 @@ public static class Explorer
         }
     }
 
+    /// <summary>
+    /// Abre algo que Windows sabe abrir por sí mismo: una página de Configuración (ms-settings:…), de la Microsoft Store
+    /// (ms-windows-store:…) o una consola (devmgmt.msc). what es lo que se abre, para el aviso si falla.
+    /// </summary>
+    public static void OpenShell(string target, string what)
+    {
+        try
+        {
+            WindowPin.LetOthersInFront();
+            Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Log.Warning($"No se ha podido abrir {what}: {ex.Message}");
+        }
+    }
+
     /// <summary>Abre una carpeta en el Explorador.</summary>
     public static void OpenFolder(string folder)
     {

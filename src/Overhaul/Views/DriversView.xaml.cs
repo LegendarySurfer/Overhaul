@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using Overhaul.Services;
@@ -27,16 +26,6 @@ public partial class DriversView : UserControl
 
     private async void OemInstall_Click(object sender, RoutedEventArgs e) => await OemDriversState.Current.InstallAsync();
 
-    private void OpenDeviceManager_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            WindowPin.LetOthersInFront();
-            Process.Start(new ProcessStartInfo("devmgmt.msc") { UseShellExecute = true })?.Dispose();
-        }
-        catch (Exception ex)
-        {
-            Log.Warning($"No se ha podido abrir el Administrador de dispositivos: {ex.Message}");
-        }
-    }
+    private void OpenDeviceManager_Click(object sender, RoutedEventArgs e) =>
+        Explorer.OpenShell("devmgmt.msc", "el Administrador de dispositivos");
 }

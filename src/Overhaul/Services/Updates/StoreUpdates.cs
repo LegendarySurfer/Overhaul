@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -170,18 +169,7 @@ internal static partial class StoreUpdates
         return CamelCaseBoundary().Replace(raw.Replace('.', ' '), " ");
     }
 
-    public static void OpenDownloadsPage()
-    {
-        try
-        {
-            WindowPin.LetOthersInFront();
-            Process.Start(new ProcessStartInfo(DownloadsPage) { UseShellExecute = true })?.Dispose();
-        }
-        catch (Exception ex)
-        {
-            Log.Warning($"No se ha podido abrir la Microsoft Store: {ex.Message}");
-        }
-    }
+    public static void OpenDownloadsPage() => Explorer.OpenShell(DownloadsPage, "la Microsoft Store");
 
     [GeneratedRegex(@"(?<=[a-z])(?=[A-Z])")]
     private static partial Regex CamelCaseBoundary();
@@ -213,7 +201,6 @@ public sealed class StoreUpdatesState : INotifyPropertyChanged
     public async Task RequestAsync()
     {
         var dispatcher = Application.Current.Dispatcher;
-        var manager = new AppInstallManager();
         var error = "";
         var warning = "";
         if (!TaskManager.Current.IsIdle) return;
@@ -225,6 +212,8 @@ public sealed class StoreUpdatesState : INotifyPropertyChanged
         {
             try
             {
+                // Dentro de la tarea: si la Store no responde, el fallo sale en la tarjeta y no en una ventana de error.
+                var manager = new AppInstallManager();
                 context.Report("Buscando actualizaciones en la Microsoft Store…");
                 var items = await StoreUpdates.SearchAndStartAsync(manager, context.Token);
                 await dispatcher.InvokeAsync(() =>
@@ -235,14 +224,14 @@ public sealed class StoreUpdatesState : INotifyPropertyChanged
                 if (items.Count == 0) return;
 
                 Log.Info($"Microsoft Store: {items.Count} apps por actualizar ({string.Join(", ", items.Select(i => i.Name))}).");
-                SetResult($"La Store está actualizando {Plural(items.Count, "app", "apps")}…", true);
+                SetResult($"La Store está actualizando {MachineInfo.Plural(items.Count, "app", "apps")}…", true);
                 warning = await StoreUpdates.FollowAsync(manager, items, context,
                     (item, state, percent, reason) => dispatcher.Invoke(() => item.Update(state, percent, reason)),
                     item => dispatcher.Invoke(() =>
                     {
                         Items.Add(item);
                         Notify(nameof(HasItems));
-                        SetResult($"La Store está actualizando {Plural(Items.Count, "app", "apps")}…", true);
+                        SetResult($"La Store está actualizando {MachineInfo.Plural(Items.Count, "app", "apps")}…", true);
                     }));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -263,7 +252,7 @@ public sealed class StoreUpdatesState : INotifyPropertyChanged
                 Checks.CheckResults.Record(Checks.CheckResults.Store, Checks.CheckStatus.Good, "Todas las apps de la Store están al día.");
                 break;
             case TaskOutcome.Completed:
-                var summary = $"{Plural(updated, "app actualizada", "apps actualizadas")}" + (failed > 0 ? $", {failed} con error" : "") + ".";
+                var summary = $"{MachineInfo.Plural(updated, "app actualizada", "apps actualizadas")}" + (failed > 0 ? $", {failed} con error" : "") + ".";
                 SetResult(warning.Length > 0 ? $"{summary} {warning}" : summary, failed == 0 && warning.Length == 0);
                 Checks.CheckResults.Record(Checks.CheckResults.Store,
                     failed == 0 && warning.Length == 0 ? Checks.CheckStatus.Good : Checks.CheckStatus.Warning,
@@ -291,8 +280,6 @@ public sealed class StoreUpdatesState : INotifyPropertyChanged
         if (Application.Current.Dispatcher.CheckAccess()) Apply();
         else Application.Current.Dispatcher.Invoke(Apply);
     }
-
-    private static string Plural(int count, string singular, string plural) => $"{count} {(count == 1 ? singular : plural)}";
 
     private void Notify([CallerMemberName] string name = "") => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }

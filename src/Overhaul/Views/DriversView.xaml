@@ -5,10 +5,34 @@
              DataContext="{x:Static drivers:DriversState.Current}">
 
     <UserControl.Resources>
+        <!-- «Más datos» de un driver: un botón de texto que despliega lo que antes solo salía al pasar el ratón -->
+        <Style x:Key="MoreInfoToggle" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                            <TextBlock Text="Más datos" />
+                            <TextBlock x:Name="Chevron" Style="{StaticResource IconText}" Text="&#xE70D;" FontSize="10"
+                                       Margin="6,1,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chevron" Property="Text" Value="&#xE70E;" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Una versión nueva de un driver, con su casilla y, tras instalar, su resultado -->
         <DataTemplate x:Key="DriverUpdateTemplate">
             <CheckBox Margin="0,6,0,0" IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanSelect}" VerticalContentAlignment="Top"
-                      AutomationProperties.Name="{Binding Title}">
+                      AutomationProperties.Name="{Binding SpokenName}">
                 <StackPanel>
                     <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
                     <WrapPanel Margin="0,2,0,0">
@@ -34,10 +58,10 @@
 
         <!-- Un driver: la pieza, su versión y, a la derecha, cómo está -->
         <DataTemplate x:Key="DriverRowTemplate">
-            <StackPanel Margin="0,0,0,12" Background="Transparent" ToolTip="{Binding Tooltip}" ToolTipService.ShowDuration="30000">
+            <StackPanel Margin="0,0,0,12">
                 <DockPanel>
                     <TextBlock x:Name="Status" DockPanel.Dock="Right" Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold"
-                               Margin="16,2,0,0" TextAlignment="Right"
+                               Margin="16,2,0,0" TextAlignment="Right" MaxWidth="220" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                Visibility="{Binding HasStatus, Converter={StaticResource BoolToVisibility}}" />
                     <StackPanel>
@@ -46,6 +70,12 @@
                                    Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                     </StackPanel>
                 </DockPanel>
+                <ToggleButton x:Name="MoreInfo" Style="{StaticResource MoreInfoToggle}" Margin="0,3,0,0"
+                              AutomationProperties.Name="{Binding Title, StringFormat=Más datos de {0}}"
+                              Visibility="{Binding HasMoreInfo, Converter={StaticResource BoolToVisibility}}" />
+                <TextBox Style="{StaticResource SelectableText}" Text="{Binding MoreInfo, Mode=OneWay}" FontSize="12" Margin="-2,4,0,0"
+                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                         Visibility="{Binding IsChecked, ElementName=MoreInfo, Converter={StaticResource BoolToVisibility}}" />
                 <ItemsControl ItemsSource="{Binding Updates}" ItemTemplate="{StaticResource DriverUpdateTemplate}" Focusable="False"
                               Margin="0,2,0,0" Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
             </StackPanel>
@@ -87,7 +117,7 @@
                         <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Style="{StaticResource SecondaryText}" />
                         <TextBlock Text="{Binding Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     </DockPanel>
-                    <TextBlock Text="{Binding Description}" Style="{StaticResource SecondaryText}" Margin="0,2,0,12" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Description}" Style="{StaticResource SecondaryText}" Margin="0,2,0,12" />
                     <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource DriverRowTemplate}" Focusable="False" />
                 </StackPanel>
             </Border>
@@ -119,7 +149,7 @@
                 </Grid>
                 <StackPanel Margin="12,0,16,0">
                     <TextBlock Text="Drivers" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock Text="{Binding MachineText}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding MachineText}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" />
                     <TextBlock Text="{Binding SummaryText}" Margin="0,8,0,0" TextWrapping="Wrap">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
@@ -165,7 +195,7 @@
                     </Grid>
                     <StackPanel Margin="12,0,16,0">
                         <TextBlock Text="{Binding Title}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <TextBlock Text="{Binding ToolText}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" TextWrapping="Wrap"
+                        <TextBlock Text="{Binding ToolText}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0"
                                    Visibility="{Binding HasToolText, Converter={StaticResource BoolToVisibility}}" />
                         <TextBlock Text="{Binding SummaryText}" Margin="0,8,0,0" TextWrapping="Wrap">
                             <TextBlock.Style>

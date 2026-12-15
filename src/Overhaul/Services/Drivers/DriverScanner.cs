@@ -92,7 +92,7 @@ internal static partial class DriverScanner
         }
 
         Log.Debug($"Drivers: {devices.Count} dispositivos físicos, {devices.Count(d => d.Category == DriverCategory.Missing)} sin driver.");
-        return new DriverInventory(ReadMachine(), devices);
+        return new DriverInventory(Machine.Value, devices);
     }
 
     /// <summary>
@@ -121,6 +121,9 @@ internal static partial class DriverScanner
     }
 
     private static IEnumerable<string> Strings(object? value) => value is string[] items ? items.Where(i => i.Length > 0) : [];
+
+    /// <summary>El equipo (marca, modelo, BIOS) no cambia mientras Overhaul está abierto: se lee una vez.</summary>
+    private static readonly Lazy<DriverMachine> Machine = new(ReadMachine);
 
     private static DriverMachine ReadMachine()
     {
@@ -167,7 +170,7 @@ internal static partial class DriverScanner
     /// Nombre corto de un fabricante: «Intel(R) Corporation» → Intel, «Realtek Semiconductor Corp.» → Realtek,
     /// «Advanced Micro Devices, Inc.» → AMD, «DELL INC» → Dell.
     /// </summary>
-    internal static string ShortVendor(string vendor)
+    private static string ShortVendor(string vendor)
     {
         var text = MachineInfo.CleanDeviceName(vendor);
         foreach (var (key, name) in KnownVendors)

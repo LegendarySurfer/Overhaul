@@ -83,7 +83,7 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
         HasError && !IsScanning ? "No se ha podido mirar qué apps hay en este equipo."
         : !IsScanned ? "Mirando qué apps de serie hay en este equipo…"
         : _items.Count == 0 ? "No queda ninguna de las apps de serie que Overhaul sabe quitar."
-        : $"{Plural(_items.Count, "app de serie", "apps de serie")} en este equipo; {Plural(SelectedCount, "marcada", "marcadas")} para quitar.";
+        : $"{MachineInfo.Plural(_items.Count, "app de serie", "apps de serie")} en este equipo; {MachineInfo.Plural(SelectedCount, "marcada", "marcadas")} para quitar.";
 
     // ---- Apps sugeridas ----
 
@@ -215,9 +215,9 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
 
         var text = outcome switch
         {
-            TaskOutcome.Cancelled => $"Cancelado: {Plural(removed.Count, "app quitada", "apps quitadas")} de {items.Count}.",
-            TaskOutcome.Failed => $"Algo ha fallado después de quitar {Plural(removed.Count, "app", "apps")} de {items.Count}; el motivo está en el registro.",
-            _ when failed.Count > 0 => $"{Plural(removed.Count, "app quitada", "apps quitadas")} de {items.Count}. No se ha podido quitar: " +
+            TaskOutcome.Cancelled => $"Cancelado: {MachineInfo.Plural(removed.Count, "app quitada", "apps quitadas")} de {items.Count}.",
+            TaskOutcome.Failed => $"Algo ha fallado después de quitar {MachineInfo.Plural(removed.Count, "app", "apps")} de {items.Count}; el motivo está en el registro.",
+            _ when failed.Count > 0 => $"{MachineInfo.Plural(removed.Count, "app quitada", "apps quitadas")} de {items.Count}. No se ha podido quitar: " +
                                        $"{string.Join(", ", failed)} (el motivo está en el registro).",
             _ => removed.Count == 1 ? "App quitada." : $"{removed.Count} apps quitadas.",
         };
@@ -318,8 +318,6 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
             Log.Debug($"No se ha podido guardar qué apps de Windows quitar: {ex.Message}");
         }
     }
-
-    private static string Plural(int count, string singular, string plural) => $"{count} {(count == 1 ? singular : plural)}";
 
     private void NotifySelection()
     {

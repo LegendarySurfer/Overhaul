@@ -275,6 +275,9 @@ public sealed partial record MachineInfo(
         return mbps >= 1000 ? $"{(mbps / 1000).ToString("0.#", Spanish)} Gb/s" : $"{mbps.ToString("0", Spanish)} Mb/s";
     }
 
+    /// <summary>Un número con la palabra en singular o plural: «1 driver», «3 drivers».</summary>
+    internal static string Plural(int count, string singular, string plural) => $"{count} {(count == 1 ? singular : plural)}";
+
     /// <summary>La primera letra en mayúscula: «lunes, 3 de…» → «Lunes, 3 de…».</summary>
     internal static string Capitalize(string text) =>
         text.Length == 0 ? text : char.ToUpper(text[0], Spanish) + text[1..];

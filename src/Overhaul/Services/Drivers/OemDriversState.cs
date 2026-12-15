@@ -17,8 +17,6 @@ public sealed class OemDriversState : INotifyPropertyChanged
 {
     public static OemDriversState Current { get; } = new();
 
-    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
-
     private OemMachine? _machine;
     private bool _loading;
     private bool _searching;
@@ -91,7 +89,7 @@ public sealed class OemDriversState : INotifyPropertyChanged
             if (_items.Count == 0) return $"{Brand} no tiene nada nuevo para este equipo.";
             var pending = _items.Count(i => i.CanSelect);
             if (pending == 0) return _rebootNeeded ? "Instalado: falta reiniciar el equipo para terminar." : "Todo lo de " + Brand + " está instalado.";
-            return $"{Plural(pending, "actualización", "actualizaciones")} de {Brand} · {Plural(SelectedCount, "marcada", "marcadas")}." +
+            return $"{MachineInfo.Plural(pending, "actualización", "actualizaciones")} de {Brand} · {MachineInfo.Plural(SelectedCount, "marcada", "marcadas")}." +
                    (_rebootNeeded ? " Falta reiniciar el equipo para terminar lo instalado." : "");
         }
     }
@@ -159,7 +157,7 @@ public sealed class OemDriversState : INotifyPropertyChanged
             Build(found);
             Log.Info(found.Count == 0
                 ? $"{tool.Name}: {Brand} no tiene nada nuevo para este equipo."
-                : $"{tool.Name} ha encontrado {Plural(found.Count, "actualización", "actualizaciones")}: {string.Join(", ", found.Select(f => f.Name))}.");
+                : $"{tool.Name} ha encontrado {MachineInfo.Plural(found.Count, "actualización", "actualizaciones")}: {string.Join(", ", found.Select(f => f.Name))}.");
         }
         else if (outcome == TaskOutcome.Failed)
         {
@@ -179,8 +177,8 @@ public sealed class OemDriversState : INotifyPropertyChanged
         if (Tool is not { } tool) return;
         var pending = tool.ListsUpdates ? _items.Count(i => i.CanSelect) : 0;
         var problems = new List<string>();
-        if (pending > 0) problems.Add($"{Plural(pending, "actualización", "actualizaciones")} de {Brand} sin instalar");
-        if (failed > 0) problems.Add($"{Plural(failed, "instalación", "instalaciones")} con error");
+        if (pending > 0) problems.Add($"{MachineInfo.Plural(pending, "actualización", "actualizaciones")} de {Brand} sin instalar");
+        if (failed > 0) problems.Add($"{MachineInfo.Plural(failed, "instalación", "instalaciones")} con error");
         if (_rebootNeeded) problems.Add("falta reiniciar para terminar");
         var text = string.Join(", ", problems);
         Checks.CheckResults.Record(Checks.CheckResults.OemDrivers,
@@ -204,7 +202,7 @@ public sealed class OemDriversState : INotifyPropertyChanged
 
         var updates = selected.Select(i => (OemUpdate)i.Source).ToList();
         var name = tool.ListsUpdates
-            ? $"Instalar {Plural(updates.Count, "actualización", "actualizaciones")} de {Brand}"
+            ? $"Instalar {MachineInfo.Plural(updates.Count, "actualización", "actualizaciones")} de {Brand}"
             : $"Instalar con {tool.Name}";
         // Como con Windows Update, no se corta a medias: un driver o una BIOS a medio instalar es peor que esperar.
         var outcome = await TaskManager.Current.RunOnlineAsync(name, async context =>
@@ -281,10 +279,10 @@ public sealed class OemDriversState : INotifyPropertyChanged
         var version = update.Version.Length == 0 ? ""
             : update.Installed.Length > 0 && update.Installed != update.Version ? $"versión {update.Installed} → {update.Version}"
             : $"versión {update.Version}";
-        var detail = Join(
+        var detail = MachineInfo.JoinParts(
             version,
-            update.Date is { } date ? $"del {date.ToString("dd/MM/yyyy", Spanish)}" : "",
-            update.Size is { } size ? (size / 1e6).ToString("0.0", Spanish) + " MB" : "",
+            update.Date is { } date ? $"del {date.ToString("dd/MM/yyyy", MachineInfo.Spanish)}" : "",
+            update.Size is { } size ? (size / 1e6).ToString("0.0", MachineInfo.Spanish) + " MB" : "",
             Importance(update.Importance),
             update.Note,
             Tool is { ListsUpdates: true } && update.Kind == OemKind.Bios ? "BIOS: con el cargador puesto y sin apagar el equipo mientras se instala"
@@ -340,10 +338,6 @@ public sealed class OemDriversState : INotifyPropertyChanged
         "routine" or "optional" => "opcional",
         var other => other,
     };
-
-    private static string Join(params string[] parts) => string.Join(" · ", parts.Where(p => p.Length > 0));
-
-    private static string Plural(int count, string singular, string plural) => $"{count} {(count == 1 ? singular : plural)}";
 
     private void NotifyAll() => Notify("");
 
