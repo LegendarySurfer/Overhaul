@@ -28,7 +28,35 @@ internal static class SheetReport
         File.WriteAllText(partial, Render(sheet, health, now), new UTF8Encoding(false));
         File.Move(partial, path, overwrite: true);
 
-        // Las de antes llevaban la fecha en el nombre y se iban acumulando.
+        DeleteOldReports(folder);
+        return path;
+    }
+
+    /// <summary>
+    /// Las fichas de antes llevaban la fecha en el nombre y se iban acumulando: la más reciente pasa a ser la ficha (si no
+    /// hay una nueva) y las demás se borran.
+    /// </summary>
+    public static void MigrateOldReports(string folder)
+    {
+        if (!Directory.Exists(folder)) return;
+        var path = Path.Combine(folder, FileName);
+        // El nombre lleva la fecha (Ficha del equipo 2026-12-03 10-08.html): ordenarlo por nombre es ordenarlo por fecha.
+        var newest = Directory.EnumerateFiles(folder, "Ficha del equipo *.html").Max(StringComparer.Ordinal);
+        if (newest is null) return;
+        try
+        {
+            if (!File.Exists(path)) File.Move(newest, path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Debug($"No se ha podido renombrar la ficha {newest}: {ex.Message}");
+            return;
+        }
+        DeleteOldReports(folder);
+    }
+
+    private static void DeleteOldReports(string folder)
+    {
         foreach (var old in Directory.EnumerateFiles(folder, "Ficha del equipo *.html"))
         {
             try
@@ -40,7 +68,6 @@ internal static class SheetReport
                 Log.Debug($"No se ha podido borrar la ficha antigua {old}: {ex.Message}");
             }
         }
-        return path;
     }
 
     private static string Render(MachineSheet sheet, HealthReport? health, DateTime date)

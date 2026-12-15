@@ -35,6 +35,9 @@ public static class MachineData
     /// <summary>Cambia una sección a partir de lo que tenga y guarda el archivo. Lanza si no se puede guardar.</summary>
     public static void Update(string machineId, string section, Func<JsonNode?, JsonNode?> change) => Of(machineId).Update(section, change);
 
+    /// <summary>Pasa al equipo.json de un equipo los archivos sueltos de antes, si los hay.</summary>
+    public static void Migrate(string machineId) => Of(machineId).Load();
+
     private static JsonSections Of(string machineId)
     {
         lock (Files)

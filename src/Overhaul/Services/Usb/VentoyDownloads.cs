@@ -189,7 +189,14 @@ public static partial class VentoyDownloads
     /// Hasta ahora se guardaba descomprimido, en datos\descargas\ventoy\&lt;versión&gt; (unos 40 archivos): la versión más nueva
     /// se vuelve a comprimir (para no tener que descargarla otra vez) y la carpeta se borra.
     /// </summary>
-    private static void MigrateOldFolder()
+    internal static void MigrateOldFolder()
+    {
+        lock (MigrationLock) MigrateOldFolderCore();
+    }
+
+    private static readonly object MigrationLock = new();
+
+    private static void MigrateOldFolderCore()
     {
         if (!Directory.Exists(OldFolder)) return;
         var newest = Directory.EnumerateDirectories(OldFolder)

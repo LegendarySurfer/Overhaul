@@ -318,7 +318,7 @@ internal sealed partial class HpImageAssistant : IOemTool
     }
 
     /// <summary>Antes se guardaba en datos\descargas\HPIA: la SoftPaq sale de ahí y la carpeta se borra.</summary>
-    private static void MigrateOldFolder()
+    internal static void MigrateOldFolder()
     {
         if (!Directory.Exists(OldFolder)) return;
         try
