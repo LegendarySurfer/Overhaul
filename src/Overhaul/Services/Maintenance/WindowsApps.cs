@@ -99,7 +99,8 @@ internal static class WindowsApps
             : manager.FindPackagesForUserWithPackageTypes("", PackageTypes.Main);
         foreach (var package in installed) Add(package, provisioned: false);
 
-        if (administrator)
+        // Las aprovisionadas solo se pueden leer desde Windows 10 2004 (19041); en los anteriores se ven solo las instaladas.
+        if (administrator && CanReadProvisioned)
         {
             try
             {
@@ -178,6 +179,10 @@ internal static class WindowsApps
         return new RemovalResult(onlyForYou ? RemovalOutcome.OnlyForYou : RemovalOutcome.Removed, errors, warnings);
     }
 
+    /// <summary>Si este Windows deja leer las apps aprovisionadas (desde Windows 10 2004).</summary>
+    [System.Runtime.Versioning.SupportedOSPlatformGuard("windows10.0.19041")]
+    private static bool CanReadProvisioned => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041);
+
     /// <summary>Los paquetes de una familia que hay ahora mismo: los instalados (nombre completo) y si está aprovisionada.</summary>
     private static (List<string> Installed, bool Provisioned) Current(PackageManager manager, string family, bool administrator,
         IReadOnlyList<FoundPackage> scanned)
@@ -186,7 +191,7 @@ internal static class WindowsApps
         {
             var installed = (administrator ? manager.FindPackages(family) : manager.FindPackagesForUser("", family))
                 .Select(p => p.Id.FullName).ToList();
-            var provisioned = administrator &&
+            var provisioned = administrator && CanReadProvisioned &&
                               manager.FindProvisionedPackages().Any(p => p.Id.FamilyName.Equals(family, StringComparison.OrdinalIgnoreCase));
             return (installed, provisioned);
         }
