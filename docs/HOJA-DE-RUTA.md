@@ -1,0 +1,238 @@
+# 🗺️ Hoja de ruta de Overhaul
+
+← [Volver al README](../README.md)
+
+Así va el proyecto. Cada parte se termina y se prueba antes de empezar la siguiente.
+
+**Leyenda:** ✅ terminado · 🧪 hecho, falta probarlo a fondo · 🔨 en marcha · ⏳ pendiente
+
+| | Parte | Qué aportará | Versión | Estado |
+|:-:|---|---|:-:|:-:|
+| 🧱 | Base del programa | Se abre como administrador, barra de progreso, registro, tareas sin que se congele la ventana | 0.1 | ✅ |
+| 🩺 | Estado del equipo | Revisión completa con semáforo e historial entre formateos | 0.1 | ✅ |
+| 📦 | Apps | Instalar tus aplicaciones favoritas marcando casillas | 0.3 | ✅ |
+| 🔌 | Electrónica e IoT | Apps para programar placas y encontrar y vigilar los aparatos de tu red | 0.3 | ✅ |
+| 💾 | Preparar USB | Dejar el USB listo para instalar Windows o Linux | 0.2 | ✅ |
+| 🖥️ | Ficha del equipo | Informe completo del ordenador, listo para guardar o imprimir | 0.3 | ✅ |
+| 🔄 | Actualizar | Poner al día Windows y todas las aplicaciones | 0.4 | ✅ |
+| 📡 | Red e IoT | Encontrar los aparatos de tu red (sensores, cámaras, placas ESP32…) y hablar con tus placas por USB, sin instalar nada | 0.4 | ✅ |
+| 🗄️ | Copia de seguridad | Guardar tus cosas antes de formatear y recuperarlas después | 0.5 | ⏳ |
+| 🧹 | Mantenimiento | Limpiar, reparar y acelerar Windows | 0.6 | 🔨 |
+| 📚 | Libros electrónicos | Ver los libros de tu Kindle, Kobo o PocketBook y añadir nuevos, convertidos para que se lean bien y con su portada | 0.7 | ✅ |
+| ⚙️ | Ajustes | Preferencias de Overhaul: siempre visible, transparencia y tema | 1.0 | ✅ |
+| 🪄 | Modo automático | Un solo botón que deja el equipo listo después de formatear | 1.0 | ⏳ |
+
+## 💾 Preparar USB · versión 0.2
+
+- [x] Está en *Ajustes*, en la pestaña *Preparar USB*
+- [x] Ver los USB conectados, su capacidad y su espacio libre (los discos internos nunca aparecen)
+- [x] Saber si un USB ya tiene Ventoy y qué versión
+- [x] Descargar la última versión oficial de Ventoy y comprobar que es la original
+- [x] Instalar o actualizar Ventoy en otro USB (con aviso claro antes de borrar nada: hay que escribir BORRAR)
+- [x] Actualizar Ventoy con un solo botón sin borrar nada: las ISOs y el resto de archivos se quedan como están (también en el USB desde el que se ejecuta Overhaul, si es MBR)
+- [x] Preparar el mismo USB desde el que se ejecuta Overhaul, sin perder Overhaul ni sus datos: se abre desde una copia temporal en el equipo, prepara el USB, vuelve a él y borra la copia
+- [x] Instalar Ventoy de cero sin perder lo que tenía el USB: se guarda en el equipo (si cabe), vuelve comprobado y, si algo no vuelve, se queda guardado y se avisa. En cualquier USB, también en el de Overhaul
+- [x] Crear las carpetas `ISOs\Windows` e `ISOs\Linux` para ordenar los instaladores
+- [x] Copiar Overhaul a un USB nuevo con todos sus datos (el programa y su carpeta `datos`: ajustes, equipos y descargas; nada más de la carpeta donde esté)
+- [x] Poner nombre al USB
+- [x] Descargar la última ISO de Windows 10/11 (en el idioma que elijas, de Microsoft) y de Ubuntu, Linux Mint, Fedora o Debian, comprobada con su huella SHA-256 oficial
+- [x] Descargar ISOs sin formatear el USB, también en el USB desde el que se ejecuta Overhaul
+- [x] Si una descarga se corta, se reintenta sola; si se cancela, la próxima vez continúa donde se quedó
+- [x] Que el USB con Ventoy se vea como una sola unidad: Overhaul oculta la partición de arranque `VTOYEFI` en cada equipo donde se abre (con Ventoy en GPT no sale en ninguno)
+- [x] Expulsar un USB con seguridad desde su tarjeta, como «Quitar hardware de forma segura» de Windows: si algo lo está usando, el registro dice qué
+- [x] Cerrar Overhaul y expulsar el USB desde el que se ejecuta, con un botón en la barra inferior (y en su tarjeta): en cuanto Overhaul se cierra, se expulsa y aparece un aviso para retirarlo
+
+## 🖥️ Ficha del equipo · versión 0.3
+
+- [x] Resumen del hardware en la pantalla de Inicio
+- [x] Lista de comprobaciones en Inicio: el estado del equipo (pieza por pieza), errores de los discos, archivos de Windows, espacio
+  libre, Windows Update, aplicaciones, Microsoft Store, drivers (también los del fabricante), licencia de Windows, antivirus
+  e internet, cada una con ✅ bien, ⚠️ avisos, ❌ problemas o ⚪ sin comprobar y la fecha de la última vez. Los resultados se
+  guardan por equipo en `datos\equipos\<ID del equipo>\comprobaciones.json`; licencia, antivirus, internet y espacio se miran al momento.
+  Un resultado bueno de hace más de un mes pasa a ⚠️ aviso: el equipo puede haber cambiado desde entonces
+- [x] Salud de los discos (también los errores del sistema de archivos que ya conoce Windows y la última revisión de
+  *Mantenimiento › Reparar discos*, solo para verlos), la batería y los dispositivos sin driver (dentro de *Estado del equipo*)
+- [x] Ficha completa: placa, BIOS, arranque UEFI, Secure Boot y TPM, memoria ranura por ranura, pantallas, discos, red, sonido y batería
+- [x] Licencia de Windows: si está activado, qué tipo de licencia es, qué clave trae la placa y qué edición instalar al formatear
+- [x] Informe en una página web para guardar, imprimir o enviar, con la ficha y el último chequeo del estado
+- [x] El informe no lleva datos personales (claves, números de serie, MAC, IP ni nombre del equipo), para poder enseñarlo al vender el equipo
+- [x] Historial de chequeos: se puede abrir cualquiera de los 50 últimos y verlo comparado con el anterior a él; las pequeñas
+  variaciones normales de una medida a otra cuentan como «igual», y un archivo del historial dañado se salta sin romper nada
+- [x] Los apagados que no llegaron a terminar (sin corriente mientras el equipo se apagaba o estaba en reposo) se anotan
+  aparte y no cuentan como fallo; solo avisan los apagados inesperados con Windows en marcha
+- [x] La tarjeta de la prueba completa de memoria dice cuándo se hizo la última y cómo salió
+
+## 📦 Apps · versión 0.3
+
+- [x] Una selección de las apps más útiles de Ninite y todas las de ArtCraft, por categorías y con su logo
+- [x] Estado de cada app de ArtCraft (alfa, en desarrollo…), que desaparece cuando la app está terminada
+- [x] Las apps ya instaladas aparecen marcadas y no se pueden reinstalar
+- [x] Tu selección se recuerda para el próximo formateo, también la de las apps que en este equipo no salen (la de otra
+  gráfica, por ejemplo), para cuando uses el USB en otro
+- [x] Buscador por nombre, para qué sirve o categoría, sin importar las tildes
+- [x] Cómo ha ido cada instalación, en la tarjeta de cada app, y el botón Instalar siempre a mano al bajar por la lista
+- [x] **Hydra Launcher**, el lanzador de videojuegos, con su instalador oficial de GitHub
+- [x] **Drivers y hardware**: solo salen las que sirven para tu equipo. La de la gráfica y el procesador (NVIDIA App,
+  AMD Software o Intel Driver & Support Assistant), la de la marca del equipo (Dell, HP, Lenovo o ASUS) y utilidades
+  para ver el hardware (GPU-Z, CPU-Z, HWiNFO, CrystalDiskInfo y Display Driver Uninstaller)
+
+## 🔌 Electrónica e IoT · versión 0.3
+
+Una categoría nueva dentro de *Apps* para trabajar con placas y aparatos conectados:
+
+- [x] **Arduino IDE 2**: programar placas Arduino y ESP32
+- [x] **Advanced IP Scanner**: encontrar la dirección IP de un sensor, una cámara o una placa recién conectada a tu red (los ESP32 aparecen con su fabricante, *Espressif*)
+- [x] **Wireshark**: ver qué datos envía exactamente un aparato por la red
+
+> 💡 Para capturar tráfico, Wireshark necesita **Npcap**. Su versión gratuita no se puede instalar de forma
+> automática, así que, si falta, Overhaul te avisa al terminar: descárgalo de [npcap.com](https://npcap.com/#download)
+> e instálalo con las opciones que trae marcadas.
+
+## 🔄 Actualizar · versión 0.4
+
+- [x] Buscar e instalar las actualizaciones de Windows, con los drivers y el antivirus, y avisar cuando hay que reiniciar
+- [x] Avisar si el equipo tiene Windows 10, que ya no recibe actualizaciones
+- [x] Actualizar las aplicaciones instaladas: con winget casi todas, las de ArtCraft y Hydra Launcher con su instalador oficial y, si winget aún no está disponible, las del catálogo con Ninite
+- [x] Actualizar las aplicaciones de la Microsoft Store con la propia Store, viendo el progreso de cada app
+- [x] Drivers: los de cada pieza del equipo (gráfica, chipset, red, sonido, discos, BIOS…), las piezas sin driver y los drivers nuevos de Windows Update, también los opcionales
+- [ ] Drivers de la gráfica: el último de NVIDIA, AMD o Intel
+- [x] Drivers, BIOS y firmware de los equipos de marca con la herramienta oficial del fabricante, sin ventanas: HP Image Assistant en los HP profesionales (portable, en `datos\descargas`), Dell Command | Update en los Dell profesionales y Lenovo System Update en los ThinkPad, ThinkCentre y ThinkStation. La BIOS y el firmware salen sin marcar. En los domésticos de esas marcas dice qué app del fabricante instalar desde Apps *(falta probarlo en un equipo profesional de cada marca)*
+- [ ] Drivers del chipset en los equipos montados por piezas
+
+> 💡 La BIOS nunca se marca sola: si se va la luz mientras se actualiza, la placa puede quedar inservible. En los portátiles
+> se prefiere el driver de gráfica del fabricante del equipo, y en los sobremesa, el último de NVIDIA, AMD o Intel.
+
+**Falta probar** (como administrador):
+
+- [ ] La descarga real de HP Image Assistant en un HP profesional, Lenovo System Update en un
+  ThinkPad y las instalaciones reales de Windows Update, winget y la Store
+
+## 📡 Red e IoT · versión 0.4
+
+Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y sin instalar nada.
+
+**Ver quién está en tu red:**
+
+- [x] Encontrar todos los aparatos en unos segundos, también los que no responden al ping (con su IP y su MAC)
+- [x] El nombre de cada aparato (el de los PC con Windows y los NAS, el que conoce el router y los nombres `.local`)
+- [x] El fabricante de cada aparato (Espressif, Raspberry Pi, TP-Link…) y avisar de las MAC privadas de los móviles
+- [x] Sus servicios (web, MQTT, escritorio remoto, cámaras…) con un botón para abrir su web
+- [x] Ponerles nombre, avisar de los aparatos nuevos y marcar cuál es este equipo y cuál el router
+- [x] Al abrir, enseñar el último escaneo guardado con su fecha, sin esperar a reescanear
+
+**Gestionar la red:**
+
+- [x] Encender un PC a distancia (Wake-on-LAN)
+- [x] Hacer ping a un aparato para ver si responde ahora y cuánto tarda
+- [x] Abrir el panel del router para cambiar la contraseña del Wi-Fi, bloquear aparatos o ver quién se conecta
+- [x] Bloquear un aparato en el router: Overhaul copia su MAC y abre el router con los pasos del filtrado MAC
+- [ ] Ping continuo de un aparato, con su latencia, sus saltos (jitter) y el porcentaje de paquetes perdidos
+- [ ] Prueba de internet: ping al router y a un DNS público, para distinguir si falla tu Wi-Fi o falla internet
+- [ ] Reescaneo automático cada pocos minutos, con aviso cuando un aparato se conecta o se desconecta
+
+**Reconocer más aparatos** (los que ahora salen como «Sin nombre»):
+
+- [ ] Preguntar por UPnP/SSDP: muchos aparatos dan ahí su nombre, marca y modelo (teles, consolas, impresoras, el router…)
+- [ ] Usar el título de su página web como nombre cuando no dé ninguno
+- [ ] Llevar la lista de fabricantes dentro del propio Overhaul, para reconocerlos también sin internet
+- [ ] Reconocer más servicios (Home Assistant, Node-RED, Plex, NAS, paneles de domótica…)
+
+**Seguridad y orden:**
+
+- [ ] Avisar de servicios abiertos que conviene revisar (Telnet, FTP, paneles sin contraseña…)
+- [ ] Ordenar, buscar y filtrar la tabla (por nombre, IP, solo nuevos, solo apagados) y exportarla a CSV
+- [ ] Ficha ampliada de cada aparato: todos sus puertos y servicios y las IP que ha tenido
+
+**Placas y tráfico:**
+
+- [x] Placas conectadas por USB (ESP32, Arduino…) y su monitor serie
+- [ ] Grabar en un ESP32 un firmware ya hecho (WLED, Tasmota, ESPHome…) con esptool, la herramienta oficial de Espressif, portable en `datos\descargas`
+- [ ] Grabar el tráfico de la red con pktmon (viene con Windows, sin instalar nada) en un archivo `.pcapng` para abrirlo en Wireshark, con un resumen de con qué servidores habla cada aparato. Límite: el PC solo ve su propio tráfico, salvo el de los aparatos conectados a la zona Wi-Fi que crea el propio PC
+
+**Detalles pendientes** (vistos al revisar el código; ninguno rompe nada):
+
+- [ ] Volver a mirar las redes solo cuando cambie la conexión, no también cuando cambian las rayas de cobertura del Wi-Fi
+- [ ] Desactivar «Hacer ping» en el menú ⋯ mientras ya se está haciendo ping a ese aparato (ahora el segundo clic no hace nada)
+- [ ] Al bloquear un aparato con MAC privada (un móvil), avisar de que si cambia de MAC el bloqueo deja de valer
+- [ ] Al enseñar el último escaneo guardado, dejar claro que los aparatos y tiempos son de ese día y ofrecer «Encender» sin
+  tener que volver a escanear
+
+> 💡 Para saber qué servicios tiene cada aparato, Overhaul prueba unos 25 puertos conocidos, como hace Advanced IP Scanner.
+> En la red de una empresa, algunos cortafuegos y antivirus lo pueden tomar por un escaneo de puertos: pregunta antes si no es tu red.
+
+> 🔒 Para echar a un aparato de la red se usa el router (bloquear su MAC o cambiar la contraseña del Wi-Fi). Overhaul no
+> «expulsa» aparatos por la fuerza: las técnicas que lo harían desde fuera (ARP, deautenticación) son poco fiables y pueden
+> tumbar toda la red, así que se queda fuera a propósito.
+
+## 🗄️ Copia de seguridad · versión 0.5
+
+- [ ] Copiar tus carpetas personales (Documentos, Escritorio, Imágenes…) al disco que elijas
+- [ ] Guardar la lista de aplicaciones instaladas
+- [ ] Guardar las redes Wi-Fi y sus contraseñas
+- [ ] Guardar la clave de Windows que trae la placa
+- [ ] Guardar los marcadores de los navegadores
+- [ ] Restaurarlo todo después de formatear
+
+## 🧹 Mantenimiento · versión 0.6
+
+- [x] Quitar las apps que trae Windows de serie y no usas (Candy Crush, Xbox, Clipchamp…), sin que vuelvan a aparecer: solo salen las
+  que hay en el equipo, por grupos (retiradas por Microsoft, juegos y apps de otras empresas, apps de Microsoft, Xbox), cada una con
+  para qué sirve y marcadas las que casi nadie usa. Se quitan para todos los usuarios, dejan de prepararse para los usuarios nuevos y
+  se apuntan como quitadas para que las actualizaciones grandes de Windows no las reinstalen. Lo marcado se recuerda en
+  `datos\ajustes\apps-de-windows.json`
+- [x] Impedir que Windows instale por su cuenta juegos y apps de publicidad (para tu usuario y los que se creen después)
+- [x] Liberar espacio en el disco de Windows con los limpiadores del propio Windows (los del Liberador de espacio): archivos
+  temporales, la instalación anterior (`Windows.old`), la limpieza de Windows Update, la optimización de distribución, restos de
+  instalar y actualizar Windows, informes de errores, miniaturas, la caché de DirectX, Microsoft Defender y otros restos; la
+  papelera y los volcados de memoria, sin marcar. Dice cuánto ocupa cada cosa y cuánto espacio libre queda, avisa de lo que no se
+  puede deshacer y recuerda lo marcado en `datos\ajustes\liberar-espacio.json`. Nunca toca la carpeta Descargas, los archivos para
+  restablecer Windows ni los idiomas
+- [x] Reparar archivos dañados de Windows: primero DISM comprueba la imagen de Windows y, solo si está dañada, la repara
+  descargando lo que falte de Windows Update (con la API de DISM: progreso y cancelación limpia); después SFC repara los
+  archivos del sistema. Dice qué ha encontrado cada paso (el mensaje de SFC, en el idioma de Windows), apunta en el registro
+  los archivos reparados y los que no, avisa si hay que reiniciar antes o después y recuerda la última reparación de cada
+  equipo en `datos\equipos\<ID del equipo>\reparar-windows.json`
+- [x] Reparar discos: buscar errores (los NTFS fijos con letra; ni USB ni tarjetas) con Windows en marcha, como
+  `chkdsk /scan`, mediante la clase `MSFT_Volume` de Windows (sus resultados no dependen del idioma). Los errores se reparan
+  al reiniciar, antes de arrancar, también en los discos que no son C:, para no desconectar un disco con archivos abiertos.
+  Después del reinicio dice si Windows lo revisó (y lo que apuntó va al registro). Lo último de cada disco se guarda en
+  `datos\equipos\<ID del equipo>\revisar-discos.json`
+- [x] Elegir qué programas se abren al encender el ordenador: lo mismo que la pestaña «Aplicaciones de arranque» del
+  Administrador de tareas (las claves `Run` del registro, las carpetas Inicio y las apps de la Store con tarea de inicio),
+  con un interruptor para cada uno que se aplica al momento y se guarda igual que lo hace él, así que se ve igual en los dos
+  sitios. Desactivar no borra ni desinstala nada. Cada programa dice qué es, quién lo hace y si está firmado, y los conocidos
+  llevan una recomendación: «se puede desactivar» (Teams, Spotify, la precarga de Edge…) o «mejor dejarlo» (antivirus,
+  audio, touchpad, lo que instalan los drivers), que pide confirmación antes de desactivarlo. Las entradas cuyo programa ya
+  no existe se pueden quitar
+
+## 📚 Libros electrónicos · versión 0.7
+
+- [x] Detectar el lector conectado: Kindle (los antiguos, como unidad USB, y los de 2024 en adelante, por MTP), Kobo, PocketBook, Tolino y otros
+- [x] Ver sus libros con portada, buscarlos, ordenarlos (título, autor, recientes, tamaño) y borrarlos junto con sus notas y subrayados
+- [x] Añadir libros arrastrándolos o eligiéndolos: EPUB, Word (DOCX), PDF, AZW3, MOBI, FB2, cómics CBZ, TXT, Markdown y HTML
+- [x] Conversor propio, sin Calibre: AZW3 para Kindle, KEPUB para Kobo y EPUB para los demás, con índice, notas, imágenes y portada (si el libro no trae, se le crea una con el título y el autor)
+- [x] Elegir el formato con un consejo de cuál va mejor en cada lector, y cambiar el título y el autor antes de copiarlo
+- [x] Arreglar las portadas que el Kindle enseña en gris en la biblioteca
+- [x] Sin lector conectado, guardar los libros convertidos en una carpeta del equipo
+- [x] Expulsar el lector con seguridad
+- [x] Una barra con el espacio que le queda al lector (libros, sistema y libre)
+- [x] Ver qué ocupa más (libros con sus notas, diccionarios, audiolibros, notas de libros que ya no están, capturas, actualizaciones ya instaladas) y borrarlo para hacer sitio
+- [x] Actualizar el Kindle: reconoce el modelo por su número de serie (los más nuevos se eligen una vez de una lista), pregunta a Amazon por su última versión, la descarga y la copia al Kindle; luego se instala desde el propio Kindle con los pasos que da Overhaul
+
+> 💡 Los Kindle de 2024 en adelante (Paperwhite de 12.ª generación, Colorsoft, Kindle 2024, Scribe actualizado) se conectan por MTP,
+> como un móvil, y por ahí no se le puede poner la portada a la biblioteca: para ellos se recomienda el AZW3 como «documento personal»,
+> que el Kindle enseña con la portada del propio libro. Los libros con DRM no se pueden convertir: solo se copian tal cual, si el lector los abre.
+
+## ⚙️ Ajustes · versión 1.0
+
+- [x] Siempre visible: Overhaul queda por encima de las demás ventanas (también con la chincheta de la barra inferior). Los programas que abre (instaladores, el Administrador de dispositivos, el navegador…) salen delante igualmente, y Overhaul vuelve a quedar encima al volver a él
+- [x] Experimental: con «Siempre visible», transparente (al 70 %) mientras usas otra ventana; se ve entero al volver a él o al pasar el ratón por encima
+- [x] Tema claro, oscuro o el de Windows, que cambia al momento
+- [x] Se guardan en el USB, en `datos\ajustes\ajustes.json`
+- [x] Actualizaciones de Overhaul, en su propia pestaña (General queda solo con las preferencias): al abrir mira en GitHub si hay una versión nueva (como mucho dos veces al día, se puede desactivar), avisa en la barra inferior y la instala con un clic tras comprobar su firma; Overhaul se reinicia solo con ella
+
+## 🪄 Modo automático y versión 1.0
+
+- [ ] Un asistente que, tras formatear, actualiza Windows, instala tus apps y restaura tu copia de seguridad, en orden y sin vigilarlo
+- [x] Versiones listas para descargar desde GitHub, sin tener que generarlas
+- [ ] Repaso final de diseño, textos y ayuda

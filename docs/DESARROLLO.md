@@ -1,0 +1,105 @@
+# 👩‍💻 Desarrollo de Overhaul
+
+← [Volver al README](../README.md)
+
+Overhaul está hecho en **C# con WPF sobre .NET 10** y el tema Fluent de Windows (claro, oscuro o el del sistema, según
+*Ajustes*).
+
+## Requisitos
+
+SDK de .NET 10 (`winget install Microsoft.DotNet.SDK.10`) y, opcionalmente, Visual Studio 2026 o
+VS Code con C# Dev Kit.
+
+## Compilar y probar
+
+```powershell
+# Compilar y ejecutar (pide permisos de administrador en cada arranque)
+dotnet run --project src\Overhaul
+
+# Solo en Debug: abrir sin elevar, para trabajar en la interfaz sin el aviso de UAC
+$env:OVERHAUL_SIN_ADMIN = '1'; dotnet run --project src\Overhaul
+
+# Solo en Debug: ver cómo queda sin conexión sin desconectar el equipo (sin-red, sin-internet o portal)
+$env:OVERHAUL_SIMULAR_RED = 'sin-red'; dotnet run --project src\Overhaul
+
+# Solo en Debug y sin elevar: hacer como si los USB con Ventoy tuvieran esta versión (para ver el botón de actualizar)
+$env:OVERHAUL_SIN_ADMIN = '1'; $env:OVERHAUL_SIMULAR_VENTOY = '1.0.99'; dotnet run --project src\Overhaul
+
+# Solo en Debug: hacer como si Overhaul se ejecutara desde el USB cuyo nombre contiene este texto (para probar
+# «Preparar este USB» en el USB de Overhaul, que pasa por la copia temporal C:\Overhaul-temporal)
+$env:OVERHAUL_SIMULAR_USB_PROPIO = 'Kingston'; dotnet run --project src\Overhaul
+
+# Solo en Debug: «Expulsar» y «Cerrar y expulsar» buscan el USB pero no lo expulsan (para probarlos sin volver a enchufarlo)
+$env:OVERHAUL_EXPULSAR_EN_SECO = '1'; dotnet run --project src\Overhaul
+
+# Solo en Debug: ver la tarjeta «Drivers de…» de Drivers con una herramienta del fabricante de mentira (HP, Dell o
+# Lenovo), que devuelve una lista de ejemplo y no instala nada
+$env:OVERHAUL_SIN_ADMIN = '1'; $env:OVERHAUL_FABRICANTE_SIMULAR = 'Dell'; dotnet run --project src\Overhaul
+
+# Solo en Debug: usar HP Image Assistant también en un HP doméstico (dirá que no tiene el modelo)
+$env:OVERHAUL_FABRICANTE_FORZAR = '1'; dotnet run --project src\Overhaul
+
+# Generar el exe portable (un único archivo de unos 60 MB que lleva .NET dentro)
+.\Publicar.ps1            # deja publish\Overhaul.exe
+.\Publicar.ps1 -Unidad E  # además lo copia a E:\Overhaul\Overhaul.exe
+
+# Solo en Debug: probar el actualizador sin publicar nada, con un release.json como el de la API de GitHub servido en
+# local y versiones firmadas con una clave de pruebas (solo se actualiza el exe de un único archivo, no el de dotnet run)
+$env:OVERHAUL_ACTUALIZACION_ORIGEN = 'http://127.0.0.1:8765/release.json'
+$env:OVERHAUL_ACTUALIZACION_CLAVE = 'C:\pruebas\clave-publica-de-pruebas.pem'
+```
+
+## Publicar una versión
+
+ Overhaul se actualiza solo desde las versiones («releases») de GitHub, y solo instala las que
+están firmadas con la clave de las actualizaciones (ECDSA P-256; la pública va dentro del exe, en
+`Services\SelfUpdate\clave-publica.pem`). La privada **no está en el repositorio**: vive en
+`%USERPROFILE%\.overhaul\clave-actualizaciones.pem` y hay que guardar una copia en lugar seguro; sin ella no se pueden
+publicar versiones que los Overhaul instalados acepten. Para publicar desde otro equipo, copia allí esa misma clave (por un
+USB, nunca por correo ni a GitHub) en vez de generar otra: con una clave nueva, los Overhaul instalados rechazan la versión. Firmar necesita PowerShell 7 (`winget install Microsoft.PowerShell`).
+
+```powershell
+.\Publicar.ps1 -GenerarClave   # solo la primera vez: crea las dos claves (nunca sobrescribe una que ya exista)
+
+# 1. Sube <Version> en src\Overhaul\Overhaul.csproj, haz commit y git push
+# 2. Genera, firma y publica la versión v<Version> con Overhaul.exe y Overhaul.exe.sig
+.\Publicar.ps1 -GitHub                                  # notas: los commits desde la versión anterior
+.\Publicar.ps1 -GitHub -Notas "- Arreglado el arranque"  # o las que escribas (Markdown)
+```
+
+Con [GitHub CLI](https://cli.github.com/) (`gh`) la versión se crea sola; si no, se abre la página de versión nueva ya
+rellena y la carpeta con los dos archivos, para arrastrarlos y pulsar *Publish release*.
+
+## Carpeta de datos
+
+Overhaul guarda todo junto a `Overhaul.exe`, en la carpeta oculta `datos` (en el Explorador, *Vista › Mostrar › Elementos
+ocultos*):
+
+- `ajustes`: las preferencias, la selección de apps y los nombres puestos a los aparatos de la red.
+- `equipos\<ID del equipo>`: lo de cada ordenador por el que pasa el USB: revisiones (`estado`), fichas, comprobaciones y
+  registros (`registros`).
+- `descargas`: lo que Overhaul descarga y puede volver a descargar (Ventoy, HP Image Assistant, logos de apps…).
+
+Las carpetas de versiones anteriores (`config`, `logs`, `informes` y `tools`) pasan solas a `datos` la primera vez que se abre.
+
+## Estructura del código
+
+En `src\Overhaul`:
+
+| Carpeta | Contenido |
+|---|---|
+| `Views` | Pantallas de cada sección |
+| `Services` | Registro, tareas en segundo plano, rutas, permisos, descargas y acceso a disco |
+| `Services\Health` | Las comprobaciones de *Estado del equipo* |
+| `Services\Checks` | La lista de comprobaciones de Inicio y el último resultado de cada una, guardado por equipo |
+| `Services\Sheet` | La ficha del equipo, la licencia de Windows y el informe en HTML |
+| `Services\Apps` | Catálogo, logos e instalación de apps |
+| `Services\Usb` | Discos USB, Ventoy, descarga de ISOs y expulsión segura |
+| `Services\Maintenance` | Mantenimiento: las apps de serie de Windows que se pueden quitar, quitarlas sin que vuelvan y las apps sugeridas; liberar espacio con los limpiadores de Windows; reparar Windows con DISM y SFC; revisar los discos; los programas que se abren al iniciar |
+| `Services\Drivers` | Los drivers del equipo por pieza, los nuevos que hay para ellos y los del fabricante (HP Image Assistant, Dell Command \| Update y Lenovo System Update) |
+| `Services\Network` | Escáner de red: ping y ARP, nombres (NetBIOS, DNS y mDNS), fabricantes, servicios, aparatos recordados, Wake-on-LAN, panel del router y bloqueo por MAC |
+| `Services\Serial` | Placas USB y monitor serie |
+| `Services\SelfUpdate` | Las actualizaciones de Overhaul: busca la última versión en GitHub, comprueba su firma y cambia el exe |
+| `Themes` | Estilos y logo |
+
+Los iconos de la interfaz son caracteres de la fuente Segoe Fluent Icons (por ejemplo, E80F es «Inicio»).
