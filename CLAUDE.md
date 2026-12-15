@@ -1,7 +1,9 @@
 # Overhaul — guía para Claude
 
 Caja de herramientas portable (un solo `Overhaul.exe` en un USB) para dejar a punto cualquier
-ordenador con Windows. Qué hace, cómo se usa y la hoja de ruta están en el [README](README.md).
+ordenador con Windows. Qué hace y cómo se usa está en el [README](README.md), que es corto a
+propósito: el detalle de cada módulo va en la [hoja de ruta](docs/HOJA-DE-RUTA.md). Las capturas
+del README (`docs/capturas`) llevan datos de ejemplo, nunca los del equipo o la red del usuario.
 
 ## Cómo trabajar en este repo
 
@@ -15,7 +17,7 @@ ordenador con Windows. Qué hace, cómo se usa y la hoja de ruta están en el [R
 ## Técnico
 
 - **C# + WPF sobre .NET 10**, compilado como un único `.exe` portable (win-x64).
-- Cómo compilar, probar y publicar: sección **«Para desarrolladores»** del [README](README.md).
+- Cómo compilar, probar y publicar: [docs/DESARROLLO.md](docs/DESARROLLO.md).
 - **Clave de firma de las actualizaciones:** vive **fuera del repo** (`%USERPROFILE%\.overhaul`).
   **Nunca generes una clave nueva** (`Publicar.ps1 -GenerarClave`): los Overhaul ya instalados
   rechazarían la versión. Para publicar desde otro equipo, copia esa misma clave por USB.
@@ -31,8 +33,8 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
   hasta que el usuario elija):
   - Hechos: Inicio, Ajustes (con Preparar USB), Ebook, Red e IoT, Apps, Equipo y Actualizar.
   - **Falta: Mantenimiento.**
-- **Lo pendiente está en el README:** las casillas sin marcar de la hoja de ruta y las listas
-  «Detalles pendientes» de Red e IoT.
+- **Lo pendiente está en [docs/HOJA-DE-RUTA.md](docs/HOJA-DE-RUTA.md):** las casillas sin marcar y
+  los «Detalles pendientes» de Red e IoT.
 - **Falta probar** (como administrador o con el aparato real):
   - Actualizar: HP Image Assistant en un HP profesional, Lenovo System Update en un ThinkPad y las
     instalaciones reales de Windows Update, winget y la Store.
