@@ -137,8 +137,8 @@ Al abrirlo mira si hay una versión nueva en GitHub y te avisa en la barra infer
 ## 🗺️ Hoja de ruta
 
 Ya está: Inicio, Equipo, Apps, Actualizar, Red e IoT, Ebook, Preparar USB y Ajustes. En marcha: **Mantenimiento**.
-Próximamente: **Copia de seguridad** (0.5) y el **Modo automático** (1.0), un solo botón que deja el equipo listo después
-de formatear.
+Próximamente: **Copia de seguridad** (0.5), que además clonará un disco en otro exactamente igual (eliges el de origen y
+el de destino), y el **Modo automático** (1.0), un solo botón que deja el equipo listo después de formatear.
 
 El detalle de cada parte está en la [hoja de ruta](docs/HOJA-DE-RUTA.md).
 
