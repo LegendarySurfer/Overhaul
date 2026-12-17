@@ -288,3 +288,7 @@ Así, la carpeta `datos` queda en `ajustes.json`, `descargas` (los logos, el zip
 - [ ] Un asistente que, tras formatear, actualiza Windows, instala tus apps y restaura tu copia de seguridad, en orden y sin vigilarlo
 - [x] Versiones listas para descargar desde GitHub, sin tener que generarlas
 - [ ] Repaso final de diseño, textos y ayuda
+
+
+
+** que se pueda formatear una raspberry desde el menu de IOT.
