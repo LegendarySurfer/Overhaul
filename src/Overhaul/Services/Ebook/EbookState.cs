@@ -71,7 +71,13 @@ public sealed class EbookState : INotifyPropertyChanged
     public bool IsSearching => IsScanning || _refreshPending;
 
     public string SearchingText => IsScanning || !_refreshPending ? "Buscando lectores…" : "Se buscarán los lectores al acabar la tarea en curso…";
-    public bool ShowConnectHelp => !IsSearching && Reader is null;
+
+    /// <summary>Ya se han buscado los lectores alguna vez (al abrir la sección no se busca: se pulsa «Buscar lectores»).</summary>
+    public bool HasSearched { get; private set; }
+
+    public bool NeedsSearch => !HasSearched && !IsSearching;
+    public string RefreshText => HasSearched ? "Actualizar" : "Buscar lectores";
+    public bool ShowConnectHelp => HasSearched && !IsSearching && Reader is null;
 
     public string ReaderTitle => Reader switch
     {
@@ -102,18 +108,15 @@ public sealed class EbookState : INotifyPropertyChanged
 
     public bool CanEject => Reader is DriveReader { Disk: { HostsOverhaul: false } };
 
-    /// <summary>Al abrir la sección: busca los lectores (si sigue el mismo, no se vuelve a leer su biblioteca).</summary>
-    public async Task OpenAsync()
+    /// <summary>Al abrir la sección. No busca los lectores: eso se hace al pulsar «Buscar lectores» o al enchufar uno.</summary>
+    public void Open()
     {
-        if (!_opened)
-        {
-            _opened = true;
+        if (_opened) return;
+        _opened = true;
 #if DEBUG
-            // Para probar la lista de libros por añadir sin arrastrar nada: rutas separadas por «|».
-            if (Environment.GetEnvironmentVariable("OVERHAUL_EBOOK_ARCHIVOS") is { Length: > 0 } files) AddFiles(files.Split('|'));
+        // Para probar la lista de libros por añadir sin arrastrar nada: rutas separadas por «|».
+        if (Environment.GetEnvironmentVariable("OVERHAUL_EBOOK_ARCHIVOS") is { Length: > 0 } files) AddFiles(files.Split('|'));
 #endif
-        }
-        await RefreshReadersAsync();
     }
 
     /// <summary>
@@ -131,6 +134,7 @@ public sealed class EbookState : INotifyPropertyChanged
         }
         reloadLibrary |= _reloadPending;
         _refreshPending = _reloadPending = false;
+        HasSearched = true;
         var scan = ++_scan;
         IsScanning = true;
         NotifySearching();
@@ -173,7 +177,8 @@ public sealed class EbookState : INotifyPropertyChanged
         }
     }
 
-    private void NotifySearching() => Notify(nameof(IsScanning), nameof(IsSearching), nameof(SearchingText), nameof(ShowConnectHelp));
+    private void NotifySearching() => Notify(nameof(IsScanning), nameof(IsSearching), nameof(SearchingText), nameof(ShowConnectHelp),
+        nameof(HasSearched), nameof(NeedsSearch), nameof(RefreshText));
 
     private void LogChanges(List<EbookReader> readers)
     {

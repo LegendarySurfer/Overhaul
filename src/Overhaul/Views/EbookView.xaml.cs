@@ -23,11 +23,11 @@ public partial class EbookView : UserControl
         Unloaded += OnUnloaded;
     }
 
-    private async void OnLoaded(object sender, RoutedEventArgs e)
+    private void OnLoaded(object sender, RoutedEventArgs e)
     {
         MainWindow.DevicesChanged -= DevicesChanged;
         MainWindow.DevicesChanged += DevicesChanged;
-        await State.OpenAsync();
+        State.Open();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)

@@ -53,13 +53,17 @@ public sealed class BoardsState : INotifyPropertyChanged
     public bool IsEmpty => _loaded && Boards.Count == 0;
 
     /// <summary>Lo que dice el selector de puerto cuando no tiene ninguno elegido.</summary>
-    public string PortPlaceholder => !_loaded ? "Buscando puertos…" : Ports.Count == 0 ? "No hay ningún puerto" : "Elige el puerto…";
+    public string PortPlaceholder => !_loaded ? (IsLoading ? "Buscando puertos…" : "Pulsa «Buscar placas»") : Ports.Count == 0 ? "No hay ningún puerto" : "Elige el puerto…";
+
+    /// <summary>Al abrir la pestaña no se busca nada: se pulsa «Buscar placas» (o se enchufa una con la pestaña a la vista).</summary>
+    public string SearchText => _loaded ? "Buscar otra vez" : "Buscar placas";
 
     public string SummaryText
     {
         get
         {
-            if (!_loaded) return "Buscando placas…";
+            if (!_loaded)
+                return IsLoading ? "Buscando placas…" : "Pulsa «Buscar placas» para ver las que hay conectadas. Si enchufas una con esta pestaña abierta, aparece sola.";
             var ready = Boards.Count(b => b.State == BoardState.Ready);
             var problems = Boards.Count(b => b.HasProblem);
             if (Boards.Count == 0) return "Ninguna placa conectada.";
@@ -81,7 +85,7 @@ public sealed class BoardsState : INotifyPropertyChanged
         }
         _refreshing = true;
         IsLoading = true;
-        Notify(nameof(IsLoading), nameof(IsIdle));
+        Notify(nameof(IsLoading), nameof(IsIdle), nameof(SummaryText), nameof(PortPlaceholder));
         try
         {
             do
@@ -94,7 +98,7 @@ public sealed class BoardsState : INotifyPropertyChanged
                 _loaded = true;
                 if (previous is not null) LogChanges(previous, boards);
                 else foreach (var board in boards.Where(b => b.HasProblem)) LogProblem(board);
-                Notify(nameof(Boards), nameof(Ports), nameof(HasBoards), nameof(IsEmpty), nameof(SummaryText), nameof(PortPlaceholder));
+                Notify(nameof(Boards), nameof(Ports), nameof(HasBoards), nameof(IsEmpty), nameof(SummaryText), nameof(PortPlaceholder), nameof(SearchText));
                 await SerialMonitor.Current.OnPortsChangedAsync(ports);
             } while (_refreshAgain);
         }

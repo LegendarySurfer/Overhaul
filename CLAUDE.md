@@ -22,6 +22,10 @@ del README (`docs/capturas`) llevan datos de ejemplo, nunca los del equipo o la 
   **Nunca generes una clave nueva** (`Publicar.ps1 -GenerarClave`): los Overhaul ya instalados
   rechazarían la versión. Para publicar desde otro equipo, copia esa misma clave por USB.
 - **calibre es GPL:** úsalo solo como referencia; no copies su código al conversor propio de Ebook.
+- **Abrir una sección o una pestaña no hace nada** (ni busca, ni calcula, ni consulta internet): todo
+  empieza al pulsar su botón, y hasta entonces se dice qué botón pulsar. Las excepciones son Inicio
+  (su información básica y sus comprobaciones), enseñar lo ya guardado (el último escaneo de Red, la
+  última reparación) y actualizar una lista al enchufar un aparato con su sección abierta.
 
 ## Estado actual (15/12/2026)
 

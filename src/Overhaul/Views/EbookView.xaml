@@ -58,11 +58,11 @@
                         <ComboBox Width="200" Margin="0,0,8,0" ItemsSource="{Binding Readers}" SelectedItem="{Binding Reader}"
                                   DisplayMemberPath="DisplayName" AutomationProperties.Name="Lector" ToolTip="Hay varios lectores conectados: elige con cuál trabajar"
                                   Visibility="{Binding HasSeveralReaders, Converter={StaticResource BoolToVisibility}}" />
-                        <Button Click="Refresh_Click" Margin="0,0,8,0" AutomationProperties.Name="Actualizar" ToolTip="Vuelve a buscar los lectores y a leer su biblioteca"
+                        <Button Click="Refresh_Click" Margin="0,0,8,0" AutomationProperties.Name="{Binding RefreshText}" ToolTip="Busca los lectores conectados y lee su biblioteca"
                                 IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource IconText}" Text="&#xE72C;" FontSize="14" />
-                                <TextBlock Text="Actualizar" Margin="8,0,0,0" />
+                                <TextBlock Text="{Binding RefreshText}" Margin="8,0,0,0" />
                             </StackPanel>
                         </Button>
                         <Button Click="Eject_Click" AutomationProperties.Name="Expulsar" ToolTip="Expulsa el lector con seguridad, como «Quitar hardware de forma segura» de Windows"
@@ -114,6 +114,13 @@
                         </StackPanel.Style>
                         <TextBlock Text="{Binding SearchingText}" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
                         <ProgressBar IsIndeterminate="True" Width="160" HorizontalAlignment="Left" Margin="0,10,0,0" />
+                    </StackPanel>
+
+                    <!-- Sin buscar todavía (al abrir la sección no se busca) -->
+                    <StackPanel Margin="14,0,16,0" Visibility="{Binding NeedsSearch, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Lector de libros electrónicos" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                   Text="Pulsa «Buscar lectores» para ver el que tengas conectado y sus libros. Si lo enchufas con esta sección abierta, aparece solo." />
                     </StackPanel>
 
                     <!-- Ninguno: cómo conectarlo -->

@@ -57,12 +57,8 @@ public partial class EquipmentView : UserControl
 
     // ---- Ficha y licencia ----
 
-    private async void SheetTab_Checked(object sender, RoutedEventArgs e)
-    {
-        if (_sheet is null) await LoadSheetAsync(reload: false);
-    }
-
-    private async void RefreshSheet_Click(object sender, RoutedEventArgs e) => await LoadSheetAsync(reload: true);
+    /// <summary>Al abrir la pestaña no se lee nada: la ficha se lee al pulsar «Leer la ficha» (o el botón de volver a leer).</summary>
+    private async void RefreshSheet_Click(object sender, RoutedEventArgs e) => await LoadSheetAsync(reload: _sheet is not null);
 
     private async Task LoadSheetAsync(bool reload)
     {
@@ -70,6 +66,7 @@ public partial class EquipmentView : UserControl
         SheetLoading.Visibility = Visibility.Visible;
         SheetLoadingText.Text = "Leyendo el hardware y la licencia de Windows…";
         SheetLoadingBar.Visibility = Visibility.Visible;
+        LoadSheetButton.Visibility = Visibility.Collapsed;
         RefreshButton.IsEnabled = SaveReportButton.IsEnabled = false;
 
         try
@@ -88,6 +85,8 @@ public partial class EquipmentView : UserControl
             Log.Error("No se ha podido leer la ficha del equipo", ex);
             SheetLoadingText.Text = $"No se ha podido leer la ficha del equipo: {ex.Message}";
             SheetLoadingBar.Visibility = Visibility.Collapsed;
+            LoadSheetButton.Content = "Reintentar";
+            LoadSheetButton.Visibility = Visibility.Visible;
         }
         finally
         {

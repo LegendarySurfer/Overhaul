@@ -304,6 +304,9 @@
         <!-- Ventoy: versión publicada y versión descargada en el USB -->
         <Border Style="{StaticResource Card}">
             <DockPanel>
+                <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Buscar la versión nueva" Click="CheckLatest_Click"
+                        Visibility="{Binding CanCheckLatest, Converter={StaticResource BoolToVisibility}}"
+                        IsEnabled="{Binding IsIdleAndOnline, Source={x:Static services:TaskManager.Current}}" />
                 <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="{Binding DownloadText}"
                         Style="{StaticResource AccentButtonStyle}" Click="Download_Click"
                         Visibility="{Binding CanDownload, Converter={StaticResource BoolToVisibility}}"

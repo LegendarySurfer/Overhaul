@@ -5,18 +5,15 @@ using Overhaul.Services.Drivers;
 
 namespace Overhaul.Views;
 
-/// <summary>La pestaña Drivers de Actualizar. Lee los drivers del equipo la primera vez que se ve.</summary>
+/// <summary>La pestaña Drivers de Actualizar. No lee nada al abrirla: los drivers se leen al pulsar «Ver los drivers» o «Buscar actualizaciones».</summary>
 public partial class DriversView : UserControl
 {
     public DriversView()
     {
         InitializeComponent();
-        IsVisibleChanged += async (_, e) =>
-        {
-            if (e.NewValue is not true) return;
-            await Task.WhenAll(DriversState.Current.LoadAsync(), OemDriversState.Current.LoadAsync());
-        };
     }
+
+    private async void Load_Click(object sender, RoutedEventArgs e) => await DriversState.Current.LoadAsync();
 
     private async void Search_Click(object sender, RoutedEventArgs e) => await DriversState.Current.SearchAsync();
 

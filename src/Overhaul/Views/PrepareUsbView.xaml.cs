@@ -21,6 +21,8 @@ public partial class PrepareUsbView : UserControl
 
     private async void Download_Click(object sender, RoutedEventArgs e) => await UsbState.Current.DownloadAsync();
 
+    private async void CheckLatest_Click(object sender, RoutedEventArgs e) => await UsbState.Current.CheckLatestAsync();
+
     private async void OpenForm_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not UsbDiskView disk) return;

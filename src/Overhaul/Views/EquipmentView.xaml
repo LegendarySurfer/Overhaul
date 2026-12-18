@@ -168,7 +168,7 @@
             <RadioButton x:Name="HealthTab" Style="{StaticResource PivotTab}" GroupName="EquipmentTabs" IsChecked="True"
                          Content="Estado del equipo" />
             <RadioButton x:Name="SheetTab" Style="{StaticResource PivotTab}" GroupName="EquipmentTabs"
-                         Content="Ficha y licencia" Checked="SheetTab_Checked" />
+                         Content="Ficha y licencia" />
         </StackPanel>
 
         <!-- ===== Estado del equipo ===== -->
@@ -361,12 +361,18 @@
                 </StackPanel>
             </Border>
 
-            <!-- Mientras se lee -->
+            <!-- Sin leer (al abrir la pestaña no se lee nada) y mientras se lee -->
             <Border x:Name="SheetLoading" Style="{StaticResource Card}" Margin="0,12,0,0">
-                <StackPanel>
-                    <TextBlock x:Name="SheetLoadingText" Text="Leyendo el hardware y la licencia de Windows…" TextWrapping="Wrap" />
-                    <ProgressBar x:Name="SheetLoadingBar" IsIndeterminate="True" Width="320" HorizontalAlignment="Left" Margin="0,12,0,0" />
-                </StackPanel>
+                <DockPanel>
+                    <Button x:Name="LoadSheetButton" DockPanel.Dock="Right" Content="Leer la ficha" Style="{StaticResource AccentButtonStyle}"
+                            VerticalAlignment="Center" Margin="16,0,0,0" Click="RefreshSheet_Click" />
+                    <StackPanel>
+                        <TextBlock x:Name="SheetLoadingText" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   Text="Pulsa «Leer la ficha» para ver todo el hardware de este equipo y su licencia de Windows." />
+                        <ProgressBar x:Name="SheetLoadingBar" IsIndeterminate="True" Width="320" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                     Visibility="Collapsed" />
+                    </StackPanel>
+                </DockPanel>
             </Border>
 
             <!-- La ficha -->

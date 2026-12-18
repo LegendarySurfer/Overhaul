@@ -11,7 +11,7 @@
         <RadioButton x:Name="SpaceTab" Style="{StaticResource PivotTab}" GroupName="MaintenanceTabs"
                      Content="Liberar espacio" Checked="SpaceTab_Checked" />
         <RadioButton x:Name="StartupTab" Style="{StaticResource PivotTab}" GroupName="MaintenanceTabs"
-                     Content="Programas al iniciar" Checked="StartupTab_Checked" />
+                     Content="Programas al iniciar" />
         <RadioButton x:Name="RepairTab" Style="{StaticResource PivotTab}" GroupName="MaintenanceTabs"
                      Content="Reparar Windows" Checked="RepairTab_Checked" />
         <RadioButton x:Name="DisksTab" Style="{StaticResource PivotTab}" GroupName="MaintenanceTabs"
@@ -25,10 +25,10 @@
             <StackPanel>
                 <DockPanel>
                     <Button DockPanel.Dock="Right" VerticalAlignment="Top" Click="Rescan_Startup_Click"
-                            IsEnabled="{Binding IsLoaded}">
+                            IsEnabled="{Binding CanScan}" AutomationProperties.Name="{Binding ScanText}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource IconText}" Text="&#xE72C;" FontSize="14" />
-                            <TextBlock Text="Actualizar" Margin="8,0,0,0" />
+                            <TextBlock Text="{Binding ScanText}" Margin="8,0,0,0" />
                         </StackPanel>
                     </Button>
                     <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
@@ -148,8 +148,9 @@
         <Border Style="{StaticResource Card}">
             <StackPanel>
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" Content="Revisar" Style="{StaticResource AccentButtonStyle}" MinWidth="110"
-                            VerticalAlignment="Top" Click="ScanDisks_Click" IsEnabled="{Binding CanScan}" />
+                    <Button DockPanel.Dock="Right" Content="Revisar todos" Style="{StaticResource AccentButtonStyle}" MinWidth="110"
+                            VerticalAlignment="Top" Click="ScanDisks_Click" IsEnabled="{Binding CanScan}"
+                            AutomationProperties.Name="Revisar todos los discos" />
                     <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
                         <Border Style="{StaticResource IconBackdrop}" />
                         <TextBlock Style="{StaticResource IconText}" Text="&#xE9D9;" HorizontalAlignment="Center"
@@ -212,6 +213,9 @@
                                                 <DataTrigger Binding="{Binding Status}" Value="Scheduled">
                                                     <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
                                                 </DataTrigger>
+                                                <DataTrigger Binding="{Binding Status}" Value="CheckedAtBoot">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                </DataTrigger>
                                                 <DataTrigger Binding="{Binding Status}" Value="Failed">
                                                     <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
                                                 </DataTrigger>
@@ -219,9 +223,15 @@
                                         </Style>
                                     </TextBlock.Style>
                                 </TextBlock>
-                                <Button Content="Reparar al reiniciar" Margin="0,8,0,0" HorizontalAlignment="Right" Click="RepairDisk_Click"
-                                        IsEnabled="{Binding CanRepair, Source={x:Static maintenance:DiskCheckState.Current}}"
-                                        Visibility="{Binding NeedsRepair, Converter={StaticResource BoolToVisibility}}" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                                    <Button Content="Revisar" Click="ScanDisk_Click" AutomationProperties.Name="{Binding ScanName}"
+                                            IsEnabled="{Binding CanScan, Source={x:Static maintenance:DiskCheckState.Current}}"
+                                            Visibility="{Binding IsScannable, Converter={StaticResource BoolToVisibility}}" />
+                                    <Button Content="Reparar al reiniciar" Margin="8,0,0,0" Click="RepairDisk_Click"
+                                            AutomationProperties.Name="{Binding RepairName}"
+                                            IsEnabled="{Binding CanRepair, Source={x:Static maintenance:DiskCheckState.Current}}"
+                                            Visibility="{Binding NeedsRepair, Converter={StaticResource BoolToVisibility}}" />
+                                </StackPanel>
                             </StackPanel>
                             <Grid DockPanel.Dock="Left" Width="20" Margin="0,2,12,0" VerticalAlignment="Top">
                                 <ProgressBar IsIndeterminate="True" Width="16" VerticalAlignment="Center"
@@ -384,7 +394,7 @@
         </Border>
     </StackPanel>
 
-    <!-- ===== Liberar espacio: se calcula al abrir la pestaña ===== -->
+    <!-- ===== Liberar espacio: al abrir la pestaña solo se ve el espacio libre; se calcula al pulsar Calcular ===== -->
     <StackPanel DataContext="{x:Static maintenance:FreeSpaceState.Current}"
                 Visibility="{Binding IsChecked, ElementName=SpaceTab, Converter={StaticResource BoolToVisibility}}">
         <Border Style="{StaticResource Card}">
@@ -422,7 +432,7 @@
                                    Visibility="{Binding IsNotAdministrator, Converter={StaticResource BoolToVisibility}}"
                                    Text="Sin permisos de administrador solo se puede limpiar lo de tu usuario: Windows.old y las actualizaciones necesitan permisos." />
                         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                            <Button Content="Volver a calcular" Click="Rescan_Space_Click" IsEnabled="{Binding CanRescan}" />
+                            <Button Content="{Binding RescanText}" Click="Rescan_Space_Click" IsEnabled="{Binding CanRescan}" />
                             <ProgressBar IsIndeterminate="True" Width="120" Margin="16,0,0,0" VerticalAlignment="Center"
                                          AutomationProperties.Name="Calculando"
                                          Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}" />
@@ -457,7 +467,8 @@
         </Border>
 
         <!-- Qué se puede borrar y cuánto ocupa -->
-        <Border Style="{StaticResource Card}" Margin="0,12,0,12" Padding="20,16,20,4">
+        <Border Style="{StaticResource Card}" Margin="0,12,0,12" Padding="20,16,20,4"
+                Visibility="{Binding HasItems, Converter={StaticResource BoolToVisibility}}">
             <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -527,18 +538,19 @@
                                     IsEnabled="{Binding CanChangeSelection}" />
                             <Button Content="Desmarcar todas" Margin="0,0,8,8" Click="SelectNone_Click" IsEnabled="{Binding CanChangeSelection}" />
                             <Button Margin="0,0,8,8" Click="Rescan_Click" IsEnabled="{Binding CanRescan}"
-                                    AutomationProperties.Name="Volver a mirar qué apps hay">
+                                    AutomationProperties.Name="{Binding RescanText}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource IconText}" Text="&#xE72C;" FontSize="14" />
-                                    <TextBlock Text="Volver a mirar" Margin="8,0,0,0" />
+                                    <TextBlock Text="{Binding RescanText}" Margin="8,0,0,0" />
                                 </StackPanel>
                             </Button>
                         </WrapPanel>
                     </StackPanel>
                 </DockPanel>
 
-                <!-- Apps que Windows instala por su cuenta -->
-                <Border Margin="44,16,0,0" Padding="12,10" CornerRadius="6" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                <!-- Apps que Windows instala por su cuenta (se mira al buscar las apps) -->
+                <Border Margin="44,16,0,0" Padding="12,10" CornerRadius="6" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                        Visibility="{Binding IsScanned, Converter={StaticResource BoolToVisibility}}">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="Impedirlo" Margin="12,0,0,0" VerticalAlignment="Center"
                                 AutomationProperties.Name="Impedir que Windows instale apps por su cuenta"

@@ -242,7 +242,9 @@ public sealed class FreeSpaceState : INotifyPropertyChanged
     public long SelectedBytes => _items.Where(i => i.IsChecked && i.HasSomething).Sum(i => i.Bytes);
     public long AvailableBytes => _items.Where(i => i.HasSomething).Sum(i => i.Bytes);
     public bool CanClean => SelectedBytes > 0 && !IsScanning && TaskManager.Current.IsIdle;
-    public bool CanRescan => (IsScanned || HasError) && !IsScanning && TaskManager.Current.IsIdle;
+    public bool CanRescan => !IsScanning && TaskManager.Current.IsIdle;
+    public string RescanText => IsScanned || HasError ? "Volver a calcular" : "Calcular";
+    public bool HasItems => _items.Count > 0;
     public string CleanText => SelectedBytes > 0 ? $"Liberar {FormatSize(SelectedBytes)}" : "Liberar";
 
     /// <summary>Las casillas que se van a borrar (marcadas y con algo).</summary>
@@ -251,7 +253,7 @@ public sealed class FreeSpaceState : INotifyPropertyChanged
     public string SummaryText =>
         HasError && !IsScanning ? "Falta calcular cuánto se puede liberar."
         : IsScanning ? (ScanStatus.Length > 0 ? ScanStatus : "Calculando cuánto se puede liberar…")
-        : !IsScanned ? "Calculando cuánto se puede liberar…"
+        : !IsScanned ? "Pulsa «Calcular» para ver cuánto se puede liberar."
         : AvailableBytes == 0 ? "No hay nada que liberar: está todo limpio."
         : SelectedBytes == 0 ? $"Se pueden liberar hasta {FormatSize(AvailableBytes)}; marca lo que quieras borrar."
         : SelectedBytes == AvailableBytes ? $"Con lo marcado se liberan {FormatSize(SelectedBytes)}."
@@ -263,15 +265,18 @@ public sealed class FreeSpaceState : INotifyPropertyChanged
     public bool HasResult => Result.Length > 0;
     public bool Succeeded { get; private set; }
 
+    /// <summary>Al abrir la pestaña solo se mira el espacio libre de la unidad: calcular se hace al pulsar el botón.</summary>
+    public void ShowDrive() => RefreshDrive();
+
     /// <summary>
-    /// Calcula cuánto ocupa cada cosa (la primera vez que se abre la pestaña, o siempre con force). Cuenta como una tarea
+    /// Calcula cuánto ocupa cada cosa (al pulsar Calcular, y otra vez después de borrar). Cuenta como una tarea
     /// más (sale en la barra de abajo y se puede cancelar), porque usa lo mismo de Windows que Reparar Windows (DISM): si
     /// hay otra en marcha, espera a que termine.
     /// </summary>
-    public async Task ScanAsync(bool force = false)
+    public async Task ScanAsync()
     {
         RefreshDrive();
-        if (IsScanning || (IsScanned && !force)) return;
+        if (IsScanning) return;
         IsScanning = true;
         IsScanned = false;
         Error = "";
@@ -408,7 +413,7 @@ public sealed class FreeSpaceState : INotifyPropertyChanged
         };
         SetResult(text, outcome == TaskOutcome.Completed && failed.Count == 0);
         if (outcome == TaskOutcome.Completed) Log.Success($"Liberar espacio: {text}");
-        await ScanAsync(force: true);
+        await ScanAsync();
     }
 
     private void RefreshDrive()
@@ -513,7 +518,11 @@ public sealed class FreeSpaceState : INotifyPropertyChanged
 
     private void NotifyAll()
     {
-        foreach (var name in new[] { nameof(Items), nameof(IsScanning), nameof(IsScanned), nameof(Error), nameof(HasError) }) Notify(name);
+        foreach (var name in new[] { nameof(Items), nameof(HasItems), nameof(IsScanning), nameof(IsScanned), nameof(Error), nameof(HasError),
+                     nameof(RescanText) })
+        {
+            Notify(name);
+        }
         NotifySelection();
     }
 
