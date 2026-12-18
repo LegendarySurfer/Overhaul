@@ -199,7 +199,8 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 - [x] Liberar espacio en el disco de Windows con los limpiadores del propio Windows (los del Liberador de espacio): archivos
   temporales, la instalación anterior (`Windows.old`), la limpieza de Windows Update, la optimización de distribución, restos de
   instalar y actualizar Windows, informes de errores, miniaturas, la caché de DirectX, Microsoft Defender y otros restos; la
-  papelera y los volcados de memoria, sin marcar. Dice cuánto ocupa cada cosa y cuánto espacio libre queda, avisa de lo que no se
+  papelera (la de la unidad de Windows), los volcados de memoria y `Windows.old`, sin marcar; los restos de instalar Windows
+  tampoco se marcan si hay una actualización a medio instalar. Dice cuánto ocupa cada cosa y cuánto espacio libre queda, avisa de lo que no se
   puede deshacer y recuerda lo marcado en `datos\ajustes.json`. Nunca toca la carpeta Descargas, los archivos para
   restablecer Windows ni los idiomas
 - [x] Reparar archivos dañados de Windows: primero DISM comprueba la imagen de Windows y, solo si está dañada, la repara
@@ -220,16 +221,16 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
   audio, touchpad, lo que instalan los drivers), que pide confirmación antes de desactivarlo. Las entradas cuyo programa ya
   no existe se pueden quitar
 
-**Auditoría por pestañas:** hecha «Apps de Windows». Las que faltan, de más trabajo a menos:
+**Auditoría por pestañas:** hechas «Apps de Windows» y «Liberar espacio» (falta probar el borrado real como administrador: la
+limpieza de Windows Update, Windows.old y la papelera). Las que faltan, de más trabajo a menos:
 
 | # | Pestaña | Código | Por qué cuesta |
 |---|---|---|---|
 | 1 | **Programas al iniciar** | ~840 líneas | Junta varios orígenes (el registro del usuario y del equipo, las carpetas Inicio, lo desactivado) y un catálogo propio, y tiene que cuadrar con el Administrador de tareas. Probar activar y desactivar toca entradas reales; las del equipo piden administrador |
 | 2 | **Reparar Windows** | ~830 líneas | Sobre todo lanzar DISM y SFC y leer lo que dicen, pero probarlo de verdad pide administrador y 10–30 minutos por pasada, además del aviso de reinicio pendiente |
 | 3 | **Reparar discos** | ~770 líneas | Revisar cada volumen y programar la reparación al reiniciar. La revisión se puede probar; reparar pide administrador y a veces reiniciar |
-| 4 | **Liberar espacio** | ~770 líneas | La más fácil de probar: calcular cuánto ocupa cada cosa no pide administrador ni borra nada, y los limpiadores son los de Windows. Solo el borrado real pide cuidado |
 
-> 💡 Orden recomendado, de menos a más: Liberar espacio → Reparar discos → Reparar Windows → Programas al iniciar. Así las
+> 💡 Orden recomendado, de menos a más: Reparar discos → Reparar Windows → Programas al iniciar. Así las
 > fáciles se cierran pronto y las que conviene probar como administrador quedan para el final.
 
 ## 📚 Libros electrónicos · versión 0.7

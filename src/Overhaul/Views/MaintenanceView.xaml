@@ -403,7 +403,8 @@
                         </TextBlock>
                         <TextBlock Text="{Binding DriveText}" Margin="0,4,0,0" TextWrapping="Wrap" />
                         <ProgressBar Value="{Binding UsedPercent, Mode=OneWay}" Maximum="100" Height="4" MaxWidth="360"
-                                     HorizontalAlignment="Left" Width="360" Margin="0,8,0,4">
+                                     HorizontalAlignment="Left" Width="360" Margin="0,8,0,4"
+                                     AutomationProperties.Name="Espacio ocupado de la unidad" AutomationProperties.HelpText="{Binding DriveText}">
                             <ProgressBar.Style>
                                 <Style TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
                                     <Style.Triggers>
@@ -416,13 +417,14 @@
                         </ProgressBar>
                         <TextBlock Text="{Binding SummaryText}" Margin="0,4,0,0" TextWrapping="Wrap" />
                         <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                                   Text="Lo borran los mismos limpiadores que usa el Liberador de espacio de Windows. Vienen marcadas las cosas que se pueden borrar sin perder nada; lo que marques se recuerda para la próxima vez." />
+                                   Text="Lo borran los mismos limpiadores que usa el Liberador de espacio de Windows. Vienen marcadas las cosas que se pueden borrar sin perder nada; lo que marques se recuerda para la próxima vez. El total es aproximado: algunas cosas se solapan." />
                         <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
                                    Visibility="{Binding IsNotAdministrator, Converter={StaticResource BoolToVisibility}}"
                                    Text="Sin permisos de administrador solo se puede limpiar lo de tu usuario: Windows.old y las actualizaciones necesitan permisos." />
                         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                             <Button Content="Volver a calcular" Click="Rescan_Space_Click" IsEnabled="{Binding CanRescan}" />
                             <ProgressBar IsIndeterminate="True" Width="120" Margin="16,0,0,0" VerticalAlignment="Center"
+                                         AutomationProperties.Name="Calculando"
                                          Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}" />
                         </StackPanel>
                     </StackPanel>
@@ -447,7 +449,8 @@
         <Border Style="{StaticResource Card}" Margin="0,12,0,0"
                 Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Reintentar" Click="Rescan_Space_Click" VerticalAlignment="Center" />
+                <Button DockPanel.Dock="Right" Content="Reintentar" Click="Rescan_Space_Click" VerticalAlignment="Center"
+                        IsEnabled="{Binding CanRescan}" />
                 <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Margin="0,0,16,0"
                            Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
             </DockPanel>
@@ -469,7 +472,7 @@
                                                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
                                                 <Setter Property="FontWeight" Value="SemiBold" />
                                             </DataTrigger>
-                                            <DataTrigger Binding="{Binding Failed}" Value="True">
+                                            <DataTrigger Binding="{Binding HasProblem}" Value="True">
                                                 <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -477,12 +480,15 @@
                                 </TextBlock.Style>
                             </TextBlock>
                             <CheckBox VerticalContentAlignment="Top" VerticalAlignment="Top" IsChecked="{Binding IsChecked}"
-                                      AutomationProperties.Name="{Binding Name}"
+                                      AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding HelpText}"
                                       IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
                                 <StackPanel>
                                     <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
                                     <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
                                                Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                    <TextBlock Text="{Binding Note}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                               Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                               Visibility="{Binding HasNote, Converter={StaticResource BoolToVisibility}}" />
                                 </StackPanel>
                             </CheckBox>
                         </DockPanel>

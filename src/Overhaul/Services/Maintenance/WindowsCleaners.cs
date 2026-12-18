@@ -4,8 +4,11 @@ using Microsoft.Win32;
 
 namespace Overhaul.Services.Maintenance;
 
-/// <summary>Lo que ha dado uno de los limpiadores de Windows: cuánto ocupa (o cuánto ha liberado) y, si ha fallado, por qué.</summary>
-public sealed record CleanerResult(string Key, long Bytes, string? Problem)
+/// <summary>
+/// Lo que ha dado uno de los limpiadores de Windows: cuánto ocupa (o cuánto ha liberado), si ha fallado, por qué, y si se ha
+/// cancelado mientras borraba (Bytes es entonces lo que ha llegado a liberar).
+/// </summary>
+public sealed record CleanerResult(string Key, long Bytes, string? Problem, bool Cancelled = false)
 {
     public bool Failed => Problem is not null;
 }
@@ -33,32 +36,46 @@ public static class WindowsCleaners
         return new HashSet<string>(key?.GetSubKeyNames() ?? [], StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>Mira cuánto ocupa lo de cada limpiador, uno detrás de otro; measured se llama con cada resultado.</summary>
-    public static Task Measure(IReadOnlyList<string> keys, Action<CleanerResult> measured) => OnStaThread("Overhaul: calcular espacio", () =>
-    {
-        foreach (var key in keys) measured(Run(key, purge: false, null, CancellationToken.None));
-        return true;
-    });
+    /// <summary>
+    /// Mira cuánto ocupa lo de cada limpiador, uno detrás de otro; measured se llama con cada resultado. Se puede cancelar
+    /// (lanza OperationCanceledException).
+    /// </summary>
+    public static Task Measure(IReadOnlyList<string> keys, Action<CleanerResult> measured, CancellationToken token) =>
+        OnStaThread("Overhaul: calcular espacio", () =>
+        {
+            foreach (var key in keys)
+            {
+                token.ThrowIfCancellationRequested();
+                measured(Run(key, purge: false, null, token));
+            }
+            return true;
+        });
 
     /// <summary>
-    /// Borra lo de cada limpiador y va dejando en results lo que ha hecho cada uno (también si se cancela a medias).
-    /// progress recibe el índice del limpiador y cuánto lleva de él (0 a 1). Se puede cancelar: los limpiadores lo notan
-    /// en la siguiente llamada que hacen para informar de su progreso.
+    /// Borra lo de cada limpiador y va dejando en results lo que ha hecho cada uno (también el que estaba borrando si se
+    /// cancela a medias). progress recibe el índice del limpiador y cuánto lleva borrado de él (0 a 1), o null mientras
+    /// vuelve a medir antes de borrar (con la limpieza de Windows Update, puede tardar minutos). Se puede cancelar: los
+    /// limpiadores lo notan en la siguiente llamada que hacen para informar de su progreso, y al final lanza
+    /// OperationCanceledException.
     /// </summary>
-    public static Task Clean(IReadOnlyList<string> keys, List<CleanerResult> results, Action<int, double> progress, CancellationToken token) =>
+    public static Task Clean(IReadOnlyList<string> keys, List<CleanerResult> results, Action<int, double?> progress, CancellationToken token) =>
         OnStaThread("Overhaul: liberar espacio", () =>
         {
             for (var i = 0; i < keys.Count; i++)
             {
                 token.ThrowIfCancellationRequested();
                 var index = i;
-                progress(index, 0);
+                progress(index, null);
                 results.Add(Run(keys[i], purge: true, fraction => progress(index, fraction), token));
             }
+            token.ThrowIfCancellationRequested();
             return true;
         });
 
-    /// <summary>Un limpiador de principio a fin: lo crea, lo prepara, mide y, si toca, borra.</summary>
+    /// <summary>
+    /// Un limpiador de principio a fin: lo crea, lo prepara, mide y, si toca, borra. Si se cancela midiendo, lanza
+    /// OperationCanceledException; si se cancela borrando, devuelve lo que ha llegado a liberar marcado como cancelado.
+    /// </summary>
     private static CleanerResult Run(string name, bool purge, Action<double>? purged, CancellationToken token)
     {
         RegistryKey? key = null;
@@ -86,15 +103,17 @@ public static class WindowsCleaners
             try
             {
                 hr = cache.GetSpaceUsed(out var used, callback);
-                token.ThrowIfCancellationRequested();
+                if (token.IsCancellationRequested) return purge ? new(name, 0, null, Cancelled: true) : throw new OperationCanceledException(token);
                 if (hr < 0) return new(name, 0, Problem("GetSpaceUsed", hr));
                 var bytes = (long)Math.Min(used, long.MaxValue);
                 if (!purge || bytes == 0) return new(name, bytes, null);
 
+                purged?.Invoke(0);
                 hr = cache.Purge(used, callback);
-                token.ThrowIfCancellationRequested();
-                if (hr < 0) return new(name, (long)Math.Min(callback.Freed, long.MaxValue), Problem("Purge", hr));
-                return new(name, callback.Freed > 0 ? (long)Math.Min(callback.Freed, long.MaxValue) : bytes, null);
+                var freed = (long)Math.Min(callback.Freed, long.MaxValue);
+                if (token.IsCancellationRequested) return new(name, freed, null, Cancelled: true);
+                if (hr < 0) return new(name, freed, Problem("Purge", hr));
+                return new(name, freed > 0 ? freed : bytes, null);
             }
             finally
             {
