@@ -200,7 +200,7 @@ internal static class DiskHealth
     /// </summary>
     private static void CheckFileSystems(ComponentBuilder b)
     {
-        List<CheckableVolume> volumes;
+        List<CheckableVolume>? volumes;
         try
         {
             volumes = DiskCheck.Volumes();
@@ -210,7 +210,7 @@ internal static class DiskHealth
             Log.Debug($"No se ha podido mirar si los discos tienen errores en el sistema de archivos: {ex.Message}");
             return;
         }
-        if (volumes.Count == 0) return;
+        if (volumes is null || volumes.Count == 0) return;
 
         var flagged = false;
         foreach (var volume in volumes)

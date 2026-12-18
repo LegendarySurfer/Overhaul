@@ -208,8 +208,9 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
   archivos del sistema. Dice qué ha encontrado cada paso (el mensaje de SFC, en el idioma de Windows), apunta en el registro
   los archivos reparados y los que no, avisa si hay que reiniciar antes o después y recuerda la última reparación de cada
   equipo en `datos\equipos\<ID del equipo>\equipo.json`
-- [x] Reparar discos: buscar errores (los NTFS fijos con letra; ni USB ni tarjetas) con Windows en marcha, como
-  `chkdsk /scan`, mediante la clase `MSFT_Volume` de Windows (sus resultados no dependen del idioma). Los errores se reparan
+- [x] Reparar discos: buscar errores (los NTFS fijos con letra; ni USB, tampoco los discos duros externos, ni tarjetas), todos
+  o uno a uno, con Windows en marcha, como `chkdsk /scan`, mediante la clase `MSFT_Volume` de Windows (sus resultados no
+  dependen del idioma). Los errores se reparan
   al reiniciar, antes de arrancar, también en los discos que no son C:, para no desconectar un disco con archivos abiertos.
   Después del reinicio dice si Windows lo revisó (y lo que apuntó va al registro). Lo último de cada disco se guarda en
   `datos\equipos\<ID del equipo>\equipo.json`
@@ -221,16 +222,16 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
   audio, touchpad, lo que instalan los drivers), que pide confirmación antes de desactivarlo. Las entradas cuyo programa ya
   no existe se pueden quitar
 
-**Auditoría por pestañas:** hechas «Apps de Windows» y «Liberar espacio» (falta probar el borrado real como administrador: la
-limpieza de Windows Update, Windows.old y la papelera). Las que faltan, de más trabajo a menos:
+**Auditoría por pestañas:** hechas «Apps de Windows», «Liberar espacio» (falta probar el borrado real como administrador: la
+limpieza de Windows Update, Windows.old y la papelera) y «Reparar discos» (falta probar como administrador revisar, reparar
+al reiniciar y lo que dice después del reinicio). Las que faltan, de más trabajo a menos:
 
 | # | Pestaña | Código | Por qué cuesta |
 |---|---|---|---|
 | 1 | **Programas al iniciar** | ~840 líneas | Junta varios orígenes (el registro del usuario y del equipo, las carpetas Inicio, lo desactivado) y un catálogo propio, y tiene que cuadrar con el Administrador de tareas. Probar activar y desactivar toca entradas reales; las del equipo piden administrador |
 | 2 | **Reparar Windows** | ~830 líneas | Sobre todo lanzar DISM y SFC y leer lo que dicen, pero probarlo de verdad pide administrador y 10–30 minutos por pasada, además del aviso de reinicio pendiente |
-| 3 | **Reparar discos** | ~770 líneas | Revisar cada volumen y programar la reparación al reiniciar. La revisión se puede probar; reparar pide administrador y a veces reiniciar |
 
-> 💡 Orden recomendado, de menos a más: Reparar discos → Reparar Windows → Programas al iniciar. Así las
+> 💡 Orden recomendado, de menos a más: Reparar Windows → Programas al iniciar. Así las
 > fáciles se cierran pronto y las que conviene probar como administrador quedan para el final.
 
 ## 📚 Libros electrónicos · versión 0.7

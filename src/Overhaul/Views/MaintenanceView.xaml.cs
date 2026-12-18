@@ -12,7 +12,6 @@ public partial class MaintenanceView : UserControl
     {
         InitializeComponent();
         TabRequest.Apply(this);
-        Loaded += async (_, _) => await WindowsAppsState.Current.ScanAsync();
         StartupState.Current.ConfirmDisable = item => MessageBox.Show(Window.GetWindow(this),
             $"{item.Description}\n\n«{item.Name}» es mejor dejarlo activado. ¿Desactivarlo igualmente? Lo puedes volver a activar cuando quieras.",
             "Programas al iniciar", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
@@ -51,11 +50,12 @@ public partial class MaintenanceView : UserControl
 
     // ---- Reparar Windows ----
 
-    private void RepairTab_Checked(object sender, RoutedEventArgs e) => RepairState.Current.Refresh();
+    private void RepairTab_Checked(object sender, RoutedEventArgs e) => RepairState.Current.LoadLastRun();
 
     private async void Repair_Click(object sender, RoutedEventArgs e)
     {
         var state = RepairState.Current;
+        state.CheckRestart();
         var before = state.RestartPending
             ? "Windows tiene cambios pendientes de reiniciar: conviene reiniciar antes, porque si no SFC podría no poder terminar.\n\n"
             : "";
@@ -70,12 +70,14 @@ public partial class MaintenanceView : UserControl
 
     // ---- Reparar discos ----
 
-    private async void DisksTab_Checked(object sender, RoutedEventArgs e) => await DiskCheckState.Current.LoadAsync();
+    /// <summary>Al abrir la pestaña solo se lee lo guardado (para el aviso de reinicio pendiente); los discos, al revisar.</summary>
+    private async void DisksTab_Checked(object sender, RoutedEventArgs e) => await DiskCheckState.Current.ShowSavedAsync();
 
-    private async void ScanDisks_Click(object sender, RoutedEventArgs e)
+    private async void ScanDisks_Click(object sender, RoutedEventArgs e) => await DiskCheckState.Current.ScanAsync();
+
+    private async void ScanDisk_Click(object sender, RoutedEventArgs e)
     {
-        await DiskCheckState.Current.LoadAsync(force: true);
-        await DiskCheckState.Current.ScanAllAsync();
+        if ((sender as FrameworkElement)?.DataContext is DiskCheckItem item) await DiskCheckState.Current.ScanAsync(item);
     }
 
     private async void RepairDisk_Click(object sender, RoutedEventArgs e)
@@ -94,8 +96,6 @@ public partial class MaintenanceView : UserControl
 
     // ---- Programas al iniciar ----
 
-    private async void StartupTab_Checked(object sender, RoutedEventArgs e) => await StartupState.Current.ScanAsync();
-
     private async void Rescan_Startup_Click(object sender, RoutedEventArgs e) => await StartupState.Current.ScanAsync(force: true);
 
     private async void RemoveStartup_Click(object sender, RoutedEventArgs e)
@@ -109,9 +109,9 @@ public partial class MaintenanceView : UserControl
 
     // ---- Liberar espacio ----
 
-    private async void SpaceTab_Checked(object sender, RoutedEventArgs e) => await FreeSpaceState.Current.ScanAsync();
+    private void SpaceTab_Checked(object sender, RoutedEventArgs e) => FreeSpaceState.Current.ShowDrive();
 
-    private async void Rescan_Space_Click(object sender, RoutedEventArgs e) => await FreeSpaceState.Current.ScanAsync(force: true);
+    private async void Rescan_Space_Click(object sender, RoutedEventArgs e) => await FreeSpaceState.Current.ScanAsync();
 
     private async void Clean_Click(object sender, RoutedEventArgs e)
     {

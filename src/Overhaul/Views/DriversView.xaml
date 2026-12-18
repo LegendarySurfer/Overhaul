@@ -133,6 +133,9 @@
                             AutomationProperties.Name="Abrir el Administrador de dispositivos">
                         <TextBlock Style="{StaticResource IconText}" Text="&#xE7F8;" FontSize="14" />
                     </Button>
+                    <Button Content="Ver los drivers" Margin="0,0,8,0" Click="Load_Click"
+                            ToolTip="Lee los drivers del equipo, sin buscar nada en internet"
+                            Visibility="{Binding NeedsLoad, Converter={StaticResource BoolToVisibility}}" />
                     <Button Content="Buscar actualizaciones" Style="{StaticResource AccentButtonStyle}" Click="Search_Click"
                             AutomationProperties.Name="Buscar actualizaciones de drivers"
                             IsEnabled="{Binding CanSearch}" Visibility="{Binding HasNoUpdates, Converter={StaticResource BoolToVisibility}}" />

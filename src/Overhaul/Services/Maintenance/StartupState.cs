@@ -118,6 +118,8 @@ public sealed class StartupState : INotifyPropertyChanged
     public bool IsLoaded { get; private set; }
     public bool IsScanning => _scanning;
     public bool HasItems => Items.Count > 0;
+    public bool CanScan => !_scanning;
+    public string ScanText => IsLoaded ? "Actualizar" : "Ver programas";
 
     public bool IsAdministrator { get; } = Elevation.IsAdministrator();
     public bool IsNotAdministrator => !IsAdministrator;
@@ -126,7 +128,7 @@ public sealed class StartupState : INotifyPropertyChanged
     {
         get
         {
-            if (!IsLoaded) return "Mirando qué programas se abren al iniciar…";
+            if (!IsLoaded) return _scanning ? "Mirando qué programas se abren al iniciar…" : "Pulsa «Ver programas» para ver cuáles se abren al encender el ordenador.";
             if (Items.Count == 0) return "No se abre ningún programa al iniciar sesión.";
             var on = Items.Count(i => i.IsEnabled && !i.IsBroken);
             var text = $"{(on == 1 ? "Se abre 1 programa" : $"Se abren {on} programas")} al iniciar sesión" +
@@ -241,7 +243,11 @@ public sealed class StartupState : INotifyPropertyChanged
 
     private void Refresh()
     {
-        foreach (var name in new[] { nameof(Items), nameof(IsLoaded), nameof(IsScanning), nameof(HasItems), nameof(SummaryText) }) Notify(name);
+        foreach (var name in new[] { nameof(Items), nameof(IsLoaded), nameof(IsScanning), nameof(HasItems), nameof(SummaryText), nameof(CanScan),
+                     nameof(ScanText) })
+        {
+            Notify(name);
+        }
     }
 
     private void Notify(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

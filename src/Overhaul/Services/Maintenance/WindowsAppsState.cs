@@ -93,6 +93,7 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
     public bool CanRemove => SelectedCount > 0 && !IsScanning && TaskManager.Current.IsIdle;
     public bool CanChangeSelection => _items.Count > 0 && TaskManager.Current.IsIdle;
     public bool CanRescan => !IsScanning && TaskManager.Current.IsIdle;
+    public string RescanText => IsScanned ? "Volver a mirar" : "Buscar apps";
     public string RemoveText => SelectedCount > 0 ? $"Quitar {SelectedCount}" : "Quitar";
 
     /// <summary>El botón Quitar, para el Narrador: «Quitar 4» solo no dice qué quita.</summary>
@@ -107,7 +108,7 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
 
     public string SummaryText =>
         HasError && !IsScanning ? "No se ha podido mirar qué apps hay en este equipo."
-        : !IsScanned ? "Mirando qué apps de serie hay en este equipo…"
+        : !IsScanned ? (IsScanning ? "Mirando qué apps de serie hay en este equipo…" : "Pulsa «Buscar apps» para ver qué apps de serie hay en este equipo.")
         : _items.Count == 0 ? "No queda ninguna de las apps de serie que Overhaul sabe quitar."
         : $"{MachineInfo.Plural(_items.Count, "app de serie", "apps de serie")} en este equipo; {MachineInfo.Plural(SelectedCount, "marcada", "marcadas")} para quitar.";
 
@@ -446,7 +447,7 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
 
     private void NotifyAll()
     {
-        foreach (var name in new[] { nameof(Groups), nameof(IsScanning), nameof(IsScanned), nameof(Error), nameof(HasError) }) Notify(name);
+        foreach (var name in new[] { nameof(Groups), nameof(IsScanning), nameof(IsScanned), nameof(Error), nameof(HasError), nameof(RescanText) }) Notify(name);
         NotifySelection();
     }
 

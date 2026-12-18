@@ -86,6 +86,9 @@ public sealed class DriversState : INotifyPropertyChanged
     public bool IsUpToDate => HasSearched && _items.Count == 0 && !_searching;
     public int SelectedCount => _items.Count(i => i.IsChecked);
     public bool CanSearch => TaskManager.Current.IsIdleAndOnline && !_scanning;
+
+    /// <summary>Todavía no se han leído los drivers del equipo (al abrir la sección no se lee nada).</summary>
+    public bool NeedsLoad => _inventory is null && !_scanning && !_searching;
     public bool CanInstall => SelectedCount > 0 && TaskManager.Current.IsIdleAndOnline;
     public string InstallText => SelectedCount > 0 ? $"Instalar {SelectedCount}" : "Instalar";
 
@@ -108,7 +111,8 @@ public sealed class DriversState : INotifyPropertyChanged
         {
             if (_scanning) return "Leyendo los drivers del equipo…";
             if (_searching) return "Buscando drivers nuevos en Windows Update… Puede tardar un par de minutos.";
-            if (_inventory is null) return "";
+            if (_inventory is null)
+                return "Pulsa «Ver los drivers» para ver los que tiene el equipo, o «Buscar actualizaciones» para ver además si Windows Update tiene versiones nuevas.";
             var installed = Groups.Where(g => g.Category != DriverCategory.Missing).Sum(g => g.Rows.Count);
             var components = Groups.Count(g => g.Category != DriverCategory.Missing);
             var inventory = $"{MachineInfo.Plural(installed, "driver", "drivers")} en {MachineInfo.Plural(components, "componente", "componentes")}";
@@ -120,7 +124,7 @@ public sealed class DriversState : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Lee los drivers la primera vez que se abre la pestaña (es rápido y no cambia nada).</summary>
+    /// <summary>Lee los drivers del equipo, sin buscar nada en internet (al pulsar «Ver los drivers»).</summary>
     public async Task LoadAsync()
     {
         if (_inventory is not null || _scanning) return;

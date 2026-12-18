@@ -129,11 +129,16 @@ public sealed class RepairState : INotifyPropertyChanged
     /// <summary>Se guarda por equipo (en su equipo.json): la carpeta de Overhaul va en un USB que pasa por muchos equipos.</summary>
     private static async Task<string> MachineIdAsync() => (await MachineInfo.GetMachineIdAsync()).Id;
 
-    /// <summary>Al abrir la pestaña: si hay un reinicio pendiente y cómo fue la última reparación.</summary>
-    public void Refresh()
+    /// <summary>Si Windows tiene algo pendiente de reiniciar. Se mira al pulsar Reparar, no al abrir la pestaña.</summary>
+    public void CheckRestart()
     {
         RestartPending = WindowsRepair.RestartPending();
         Notify(nameof(RestartPending));
+    }
+
+    /// <summary>Al abrir la pestaña: cómo fue la última reparación (lo guardado; no se comprueba nada).</summary>
+    public void LoadLastRun()
+    {
         if (_loaded) return;
         _loaded = true;
         _ = LoadLastRunAsync();

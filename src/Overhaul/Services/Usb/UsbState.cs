@@ -66,6 +66,8 @@ public sealed class UsbState : INotifyPropertyChanged
     private UsbPrepareForm? _form;
     private bool _firstScanDone;
     private bool _latestChecked;
+    private bool _latestAsked;
+    private bool _checkingLatest;
     private bool _opened;
     private bool _pendingOpened;
     private string? _returnedTo;
@@ -79,8 +81,8 @@ public sealed class UsbState : INotifyPropertyChanged
             if (e.PropertyName != nameof(NetworkStatus.HasInternet)) return;
             _form?.NetworkChanged();
             Refresh(); // Sin internet, el botón de actualizar Ventoy depende de la versión ya descargada.
-            // Al volver la conexión, si no se pudo consultar la última versión de Ventoy, se vuelve a mirar.
-            if (NetworkStatus.Current.HasInternet && _opened && !_latestChecked) _ = CheckLatestAsync();
+            // Al volver la conexión, si se pidió la última versión de Ventoy y no se pudo consultar, se vuelve a mirar.
+            if (NetworkStatus.Current.HasInternet && _latestAsked && !_latestChecked) _ = CheckLatestAsync();
         };
     }
 
@@ -93,7 +95,10 @@ public sealed class UsbState : INotifyPropertyChanged
     public bool ShowNoDisks => !IsScanning && Disks.Count == 0;
     private VentoyRelease? Latest { get; set; }
     private LocalVentoy? Local { get; set; }
-    public string LatestText { get; private set; } = "Comprobando la última versión de Ventoy…";
+    public string LatestText { get; private set; } = "Pulsa «Buscar la versión nueva» para ver cuál es la última versión publicada.";
+
+    /// <summary>Al abrir la sección no se consulta nada en internet: la última versión se busca al pulsar el botón.</summary>
+    public bool CanCheckLatest => Latest is null && !_checkingLatest;
 
     public string LocalText => Local is null
         ? "Todavía no se ha descargado."
@@ -102,21 +107,25 @@ public sealed class UsbState : INotifyPropertyChanged
     public bool CanDownload => Latest is not null && (Local is null || VentoyDownloads.IsNewer(Latest.Version, Local.Version));
     public string DownloadText => Latest is null ? "Descargar Ventoy" : $"Descargar Ventoy {Latest.Version}";
 
-    /// <summary>Al abrir la sección: mira qué hay descargado, busca los USB y consulta la última versión (una vez por sesión).</summary>
+    /// <summary>
+    /// Al abrir la sección: solo mira qué versión hay descargada. Los USB ya los tiene la ventana (los busca al arrancar y al
+    /// conectar o quitar uno) y la última versión de Ventoy se consulta al pulsar «Buscar la versión nueva».
+    /// </summary>
     public async Task OpenAsync()
     {
         Local = await Task.Run(VentoyDownloads.FindLocal);
-        Refresh();
-        var scan = RefreshDisksAsync();
-        if (!_latestChecked) await CheckLatestAsync();
-        await scan;
         _opened = true;
+        Refresh();
         OpenPendingForm();
     }
 
-    private async Task CheckLatestAsync()
+    /// <summary>Consulta en GitHub la última versión de Ventoy (al pulsar el botón, o antes de preparar o actualizar un USB).</summary>
+    public async Task CheckLatestAsync()
     {
+        if (_checkingLatest) return;
+        _latestAsked = true;
         _latestChecked = true;
+        _checkingLatest = true;
         LatestText = "Comprobando la última versión de Ventoy…";
         Refresh();
         try
@@ -133,6 +142,7 @@ public sealed class UsbState : INotifyPropertyChanged
             LatestText = $"No se ha podido consultar la última versión en GitHub ({reason}).";
             Log.Warning(LatestText);
         }
+        _checkingLatest = false;
         Refresh();
     }
 
@@ -203,6 +213,7 @@ public sealed class UsbState : INotifyPropertyChanged
         if (TaskManager.Current.IsBusy || !disk.Ventoy.Installed) return;
         var options = new UsbPrepareOptions(VentoyAction.Update, Gpt: false, SecureBoot: true, FileSystem: "", Label: null,
             CreateFolders: false, CopyOverhaul: false);
+        if (Latest is null && NetworkStatus.Current.HasInternet) await CheckLatestAsync();
         var latest = NetworkStatus.Current.HasInternet ? Latest : null;
         await TaskManager.Current.RunAsync($"Actualizar Ventoy en {disk.Name}",
             context => UsbPreparer.PrepareAsync(disk, options, latest, context), cancellable: false);
@@ -327,6 +338,7 @@ public sealed class UsbState : INotifyPropertyChanged
         if (options.HasWork)
         {
             // Sin internet se usa el Ventoy ya descargado (si no hay ninguno, la preparación lo explica y no sigue).
+            if (Latest is null && NetworkStatus.Current.HasInternet) await CheckLatestAsync();
             var latest = NetworkStatus.Current.HasInternet ? Latest : null;
             string? copied = null;
             outcome = await TaskManager.Current.RunAsync($"Preparar {form.Disk.Name}",
@@ -398,7 +410,7 @@ public sealed class UsbState : INotifyPropertyChanged
     private void Refresh()
     {
         UpdateSlots();
-        foreach (var name in new[] { nameof(IsScanning), nameof(ShowNoDisks), nameof(LatestText), nameof(LocalText), nameof(CanDownload),
+        foreach (var name in new[] { nameof(IsScanning), nameof(ShowNoDisks), nameof(LatestText), nameof(LocalText), nameof(CanDownload), nameof(CanCheckLatest),
                      nameof(DownloadText), nameof(TemporaryCopyText), nameof(CanReturnToUsb), nameof(RunsFromUsb) })
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
