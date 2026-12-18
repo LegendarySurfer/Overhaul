@@ -119,10 +119,10 @@ public partial class MaintenanceView : UserControl
         var items = state.Selected;
         if (items.Count == 0) return;
         var list = string.Join("\n", items.Select(i => $"   • {i.Name} ({FreeSpaceState.FormatSize(i.Bytes)})"));
-        var warnings = string.Join("\n", items.Select(i => i.Cleanup.Warning).OfType<string>().Select(w => $"   ⚠ {w}"));
+        var warnings = string.Join("\n", items.Select(i => i.Warning).OfType<string>().Select(w => $"   ⚠ {w}"));
         var answer = MessageBox.Show(Window.GetWindow(this),
             $"{list}\n\n" + (warnings.Length > 0 ? $"{warnings}\n\n" : "") +
-            $"Lo borrado no va a la papelera. ¿Liberar {FreeSpaceState.FormatSize(state.SelectedBytes)}?",
+            $"Lo borrado no va a la papelera. ¿Liberar hasta {FreeSpaceState.FormatSize(state.SelectedBytes)}?",
             "Liberar espacio", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
         if (answer == MessageBoxResult.Yes) await state.CleanAsync();
     }
