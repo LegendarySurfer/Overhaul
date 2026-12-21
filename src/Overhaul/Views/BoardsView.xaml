@@ -15,7 +15,7 @@
         <Border Style="{StaticResource Card}" DataContext="{x:Static serial:BoardsState.Current}">
             <StackPanel>
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="{Binding SearchText}" Click="Refresh_Click"
+                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="Buscar otra vez" Click="Refresh_Click"
                             IsEnabled="{Binding IsIdle}" />
                     <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
                         <Border Style="{StaticResource IconBackdrop}" />

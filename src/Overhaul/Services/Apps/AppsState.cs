@@ -230,10 +230,6 @@ public sealed class AppsState : INotifyPropertyChanged
     public bool IsLoaded => Groups.Count > 0;
     public string Error { get; private set; } = "";
     public bool HasError => Error.Length > 0;
-
-    /// <summary>Todavía no se ha pulsado «Cargar el catálogo» (al abrir la sección no se carga nada).</summary>
-    public bool NeedsLoad => !IsLoaded && !IsLoading && !HasError;
-
     /// <summary>Apps marcadas que se van a instalar (las ya instaladas no cuentan).</summary>
     public int SelectedCount => _items.Count(i => i.IsChecked);
     public bool CanInstall => SelectedCount > 0 && TaskManager.Current.IsIdleAndOnline && !IsLoading;
@@ -270,8 +266,8 @@ public sealed class AppsState : INotifyPropertyChanged
 
 
     /// <summary>
-    /// Carga el catálogo al pulsar «Cargar el catálogo» (o siempre, con force). Si ya está cargado, solo vuelve a mirar
-    /// qué está instalado: se ha podido instalar o quitar algo desde otro sitio.
+    /// Carga el catálogo la primera vez que se abre la sección (o siempre, con force). Las veces siguientes solo vuelve a
+    /// mirar qué está instalado: se ha podido instalar o quitar algo desde otro sitio.
     /// </summary>
     public async Task LoadAsync(bool force = false)
     {
@@ -486,7 +482,7 @@ public sealed class AppsState : INotifyPropertyChanged
 
     private void NotifyAll()
     {
-        foreach (var name in new[] { nameof(Groups), nameof(IsLoading), nameof(IsLoaded), nameof(NeedsLoad), nameof(Error), nameof(HasError),
+        foreach (var name in new[] { nameof(Groups), nameof(IsLoading), nameof(IsLoaded), nameof(Error), nameof(HasError),
                      nameof(SelectedCount), nameof(SelectionText), nameof(InstallText), nameof(CanInstall), nameof(CanClear),
                      nameof(HasNoResults), nameof(NoResultsText) })
         {

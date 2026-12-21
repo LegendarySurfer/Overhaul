@@ -35,6 +35,25 @@
         <Setter Property="Padding" Value="20" />
     </Style>
 
+    <!-- Fila de una lista larga: una raya gris fina la separa de la anterior para seguir con la vista qué casilla, estado o
+         botón va con cada nombre. La primera no la lleva: encima ya está el borde de la tarjeta, su título o la cabecera. -->
+    <Style x:Key="ListRow" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding RelativeSource={RelativeSource PreviousData}}" Value="{x:Null}">
+                <Setter Property="BorderThickness" Value="0" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Lo mismo en una lista a varias columnas: aquí la llevan todas, también las de la primera fila, para que las rayas
+         de las columnas casen (va siempre debajo de un título). -->
+    <Style x:Key="ListCell" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+
     <!-- Fondo de icono: cuadrado redondeado con el color de acento muy suave -->
     <Style x:Key="IconBackdrop" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />

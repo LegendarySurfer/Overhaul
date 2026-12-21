@@ -56,29 +56,38 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
+        <!-- Una versión nueva en una lista suelta (no dentro de un driver): con la raya entre filas -->
+        <DataTemplate x:Key="DriverUpdateRowTemplate">
+            <Border Style="{StaticResource ListRow}" Padding="0,2,0,8">
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource DriverUpdateTemplate}" />
+            </Border>
+        </DataTemplate>
+
         <!-- Un driver: la pieza, su versión y, a la derecha, cómo está -->
         <DataTemplate x:Key="DriverRowTemplate">
-            <StackPanel Margin="0,0,0,12">
-                <DockPanel>
-                    <TextBlock x:Name="Status" DockPanel.Dock="Right" Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold"
-                               Margin="16,2,0,0" TextAlignment="Right" MaxWidth="220" TextWrapping="Wrap"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Visibility="{Binding HasStatus, Converter={StaticResource BoolToVisibility}}" />
-                    <StackPanel>
-                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding Detail}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                    </StackPanel>
-                </DockPanel>
-                <ToggleButton x:Name="MoreInfo" Style="{StaticResource MoreInfoToggle}" Margin="0,3,0,0"
-                              AutomationProperties.Name="{Binding Title, StringFormat=Más datos de {0}}"
-                              Visibility="{Binding HasMoreInfo, Converter={StaticResource BoolToVisibility}}" />
-                <TextBox Style="{StaticResource SelectableText}" Text="{Binding MoreInfo, Mode=OneWay}" FontSize="12" Margin="-2,4,0,0"
-                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                         Visibility="{Binding IsChecked, ElementName=MoreInfo, Converter={StaticResource BoolToVisibility}}" />
-                <ItemsControl ItemsSource="{Binding Updates}" ItemTemplate="{StaticResource DriverUpdateTemplate}" Focusable="False"
-                              Margin="0,2,0,0" Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
-            </StackPanel>
+            <Border Style="{StaticResource ListRow}" Padding="0,8">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock x:Name="Status" DockPanel.Dock="Right" Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold"
+                                   Margin="16,2,0,0" TextAlignment="Right" MaxWidth="220" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Visibility="{Binding HasStatus, Converter={StaticResource BoolToVisibility}}" />
+                        <StackPanel>
+                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Detail}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ToggleButton x:Name="MoreInfo" Style="{StaticResource MoreInfoToggle}" Margin="0,3,0,0"
+                                  AutomationProperties.Name="{Binding Title, StringFormat=Más datos de {0}}"
+                                  Visibility="{Binding HasMoreInfo, Converter={StaticResource BoolToVisibility}}" />
+                    <TextBox Style="{StaticResource SelectableText}" Text="{Binding MoreInfo, Mode=OneWay}" FontSize="12" Margin="-2,4,0,0"
+                             Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                             Visibility="{Binding IsChecked, ElementName=MoreInfo, Converter={StaticResource BoolToVisibility}}" />
+                    <ItemsControl ItemsSource="{Binding Updates}" ItemTemplate="{StaticResource DriverUpdateTemplate}" Focusable="False"
+                                  Margin="0,2,0,0" Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+            </Border>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Status}" Value="Problem">
                     <Setter TargetName="Status" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
@@ -105,7 +114,7 @@
         <DataTemplate x:Key="OemGroupTemplate">
             <StackPanel Margin="0,14,0,0">
                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource DriverUpdateTemplate}" Focusable="False" />
+                <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource DriverUpdateRowTemplate}" Focusable="False" />
             </StackPanel>
         </DataTemplate>
 
@@ -117,7 +126,7 @@
                         <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Style="{StaticResource SecondaryText}" />
                         <TextBlock Text="{Binding Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     </DockPanel>
-                    <TextBlock Text="{Binding Description}" Style="{StaticResource SecondaryText}" Margin="0,2,0,12" />
+                    <TextBlock Text="{Binding Description}" Style="{StaticResource SecondaryText}" Margin="0,2,0,4" />
                     <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource DriverRowTemplate}" Focusable="False" />
                 </StackPanel>
             </Border>

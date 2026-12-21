@@ -245,130 +245,132 @@
                     <ItemsControl ItemsSource="{Binding Devices}" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Grid Margin="0,10,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="36" />
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceName" />
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceAddress" />
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DevicePing" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceActions" />
-                                    </Grid.ColumnDefinitions>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
+                                <Border Style="{StaticResource ListRow}" Padding="0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="36" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceName" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceAddress" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="DevicePing" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceActions" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
 
-                                    <TextBlock x:Name="Icon" Style="{StaticResource IconText}" Text="{Binding Glyph}" FontSize="16"
-                                               VerticalAlignment="Top" Margin="0,2,0,0"
-                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                        <TextBlock x:Name="Icon" Style="{StaticResource IconText}" Text="{Binding Glyph}" FontSize="16"
+                                                   VerticalAlignment="Top" Margin="0,2,0,0"
+                                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
 
-                                    <!-- Nombre (con su editor), aviso de nuevo, papel y fabricante -->
-                                    <StackPanel x:Name="NameBlock" Grid.Column="1" Margin="0,0,24,0" MaxWidth="280">
-                                        <WrapPanel x:Name="NameLine">
-                                            <TextBox x:Name="DeviceName" Style="{StaticResource SelectableText}" Text="{Binding Name, Mode=OneWay}"
-                                                     TextWrapping="NoWrap" MaxWidth="200" FontWeight="SemiBold" ToolTip="{Binding NameDetail}"
-                                                     AutomationProperties.Name="Nombre" AutomationProperties.HelpText="{Binding NameDetail}" />
-                                            <Border x:Name="NewBadge" Visibility="Collapsed" CornerRadius="4" Padding="6,1" Margin="8,0,0,0"
-                                                    VerticalAlignment="Center" Background="{DynamicResource AccentFillColorDefaultBrush}"
-                                                    ToolTip="{Binding NewDetail}">
-                                                <TextBlock Text="Nuevo" FontSize="11" FontWeight="SemiBold" AutomationProperties.HelpText="{Binding NewDetail}"
-                                                           Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
-                                            </Border>
-                                            <TextBlock Text="{Binding Role}" FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                                        </WrapPanel>
-                                        <TextBox x:Name="NameEditor" Visibility="Collapsed" Width="220" HorizontalAlignment="Left"
-                                                 Text="{Binding EditText, UpdateSourceTrigger=PropertyChanged}"
-                                                 KeyDown="NameEditor_KeyDown" LostKeyboardFocus="NameEditor_LostKeyboardFocus"
-                                                 IsVisibleChanged="NameEditor_IsVisibleChanged" AutomationProperties.Name="Nombre del aparato"
-                                                 AutomationProperties.HelpText="Escribe el nombre y pulsa Intro (Esc para cancelar). Déjalo vacío para quitárselo."
-                                                 ToolTip="Escribe el nombre y pulsa Intro (Esc para cancelar). Déjalo vacío para quitárselo." />
-                                        <DockPanel Margin="0,1,0,0" Background="Transparent" ToolTip="{Binding VendorDetail}">
-                                            <TextBlock x:Name="PrivateIcon" DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE72E;" FontSize="11"
-                                                       Margin="0,0,5,0" Visibility="Collapsed"
-                                                       Foreground="{DynamicResource SystemFillColorCautionBrush}" />
-                                            <TextBlock x:Name="Vendor" Text="{Binding Vendor}" FontSize="12" TextTrimming="CharacterEllipsis"
-                                                       AutomationProperties.HelpText="{Binding VendorDetail}"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        </DockPanel>
-                                    </StackPanel>
+                                        <!-- Nombre (con su editor), aviso de nuevo, papel y fabricante -->
+                                        <StackPanel x:Name="NameBlock" Grid.Column="1" Margin="0,0,24,0" MaxWidth="280">
+                                            <WrapPanel x:Name="NameLine">
+                                                <TextBox x:Name="DeviceName" Style="{StaticResource SelectableText}" Text="{Binding Name, Mode=OneWay}"
+                                                         TextWrapping="NoWrap" MaxWidth="200" FontWeight="SemiBold" ToolTip="{Binding NameDetail}"
+                                                         AutomationProperties.Name="Nombre" AutomationProperties.HelpText="{Binding NameDetail}" />
+                                                <Border x:Name="NewBadge" Visibility="Collapsed" CornerRadius="4" Padding="6,1" Margin="8,0,0,0"
+                                                        VerticalAlignment="Center" Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                                        ToolTip="{Binding NewDetail}">
+                                                    <TextBlock Text="Nuevo" FontSize="11" FontWeight="SemiBold" AutomationProperties.HelpText="{Binding NewDetail}"
+                                                               Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                                                </Border>
+                                                <TextBlock Text="{Binding Role}" FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                            </WrapPanel>
+                                            <TextBox x:Name="NameEditor" Visibility="Collapsed" Width="220" HorizontalAlignment="Left"
+                                                     Text="{Binding EditText, UpdateSourceTrigger=PropertyChanged}"
+                                                     KeyDown="NameEditor_KeyDown" LostKeyboardFocus="NameEditor_LostKeyboardFocus"
+                                                     IsVisibleChanged="NameEditor_IsVisibleChanged" AutomationProperties.Name="Nombre del aparato"
+                                                     AutomationProperties.HelpText="Escribe el nombre y pulsa Intro (Esc para cancelar). Déjalo vacío para quitárselo."
+                                                     ToolTip="Escribe el nombre y pulsa Intro (Esc para cancelar). Déjalo vacío para quitárselo." />
+                                            <DockPanel Margin="0,1,0,0" Background="Transparent" ToolTip="{Binding VendorDetail}">
+                                                <TextBlock x:Name="PrivateIcon" DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE72E;" FontSize="11"
+                                                           Margin="0,0,5,0" Visibility="Collapsed"
+                                                           Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                                                <TextBlock x:Name="Vendor" Text="{Binding Vendor}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                           AutomationProperties.HelpText="{Binding VendorDetail}"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            </DockPanel>
+                                        </StackPanel>
 
-                                    <!-- IP y MAC -->
-                                    <StackPanel x:Name="AddressBlock" Grid.Column="2" Margin="0,0,24,0">
-                                        <TextBox Style="{StaticResource SelectableText}" Text="{Binding Ip, Mode=OneWay}" TextWrapping="NoWrap"
-                                                 FontFamily="Cascadia Mono, Consolas" AutomationProperties.Name="IP" />
-                                        <TextBox Style="{StaticResource SelectableText}" Text="{Binding Mac, Mode=OneWay}" TextWrapping="NoWrap"
-                                                 FontFamily="Cascadia Mono, Consolas" FontSize="12" Margin="-2,1,0,0" AutomationProperties.Name="MAC"
-                                                 Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                    </StackPanel>
+                                        <!-- IP y MAC -->
+                                        <StackPanel x:Name="AddressBlock" Grid.Column="2" Margin="0,0,24,0">
+                                            <TextBox Style="{StaticResource SelectableText}" Text="{Binding Ip, Mode=OneWay}" TextWrapping="NoWrap"
+                                                     FontFamily="Cascadia Mono, Consolas" AutomationProperties.Name="IP" />
+                                            <TextBox Style="{StaticResource SelectableText}" Text="{Binding Mac, Mode=OneWay}" TextWrapping="NoWrap"
+                                                     FontFamily="Cascadia Mono, Consolas" FontSize="12" Margin="-2,1,0,0" AutomationProperties.Name="MAC"
+                                                     Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
 
-                                    <TextBlock x:Name="Ping" Grid.Column="3" Text="{Binding Response}" Margin="0,0,24,0" VerticalAlignment="Top"
-                                               Background="Transparent" ToolTip="{Binding ResponseDetail}"
-                                               AutomationProperties.HelpText="{Binding ResponseDetail}" />
+                                        <TextBlock x:Name="Ping" Grid.Column="3" Text="{Binding Response}" Margin="0,0,24,0" VerticalAlignment="Top"
+                                                   Background="Transparent" ToolTip="{Binding ResponseDetail}"
+                                                   AutomationProperties.HelpText="{Binding ResponseDetail}" />
 
-                                    <!-- Servicios (o Encender): en su columna o, si no caben, debajo del nombre -->
-                                    <ContentPresenter x:Name="Services" Grid.Column="4" Content="{Binding}" ContentTemplate="{StaticResource DeviceServicesTemplate}"
-                                                      VerticalAlignment="Top" Margin="0,-3,8,0" />
+                                        <!-- Servicios (o Encender): en su columna o, si no caben, debajo del nombre -->
+                                        <ContentPresenter x:Name="Services" Grid.Column="4" Content="{Binding}" ContentTemplate="{StaticResource DeviceServicesTemplate}"
+                                                          VerticalAlignment="Top" Margin="0,-3,8,0" />
 
-                                    <!-- Más opciones -->
-                                    <Button Grid.Column="5" Style="{StaticResource RowButton}" Margin="0,-1,0,2" VerticalAlignment="Top" HorizontalAlignment="Right"
-                                            Click="More_Click" ToolTip="Más opciones"
-                                            AutomationProperties.Name="{Binding SpokenName, StringFormat='Más opciones de {0}'}"
-                                            AutomationProperties.HelpText="{Binding Details}">
-                                        <TextBlock Style="{StaticResource IconText}" Text="&#xE712;" FontSize="12" Margin="0,2" />
-                                        <Button.ContextMenu>
-                                            <ContextMenu>
-                                                <MenuItem Header="Ficha del aparato…" Click="Details_Click"
-                                                          ToolTip="Todo lo que se sabe de él, las IP que ha tenido y todos sus puertos abiertos.">
-                                                    <MenuItem.Icon>
-                                                        <TextBlock Style="{StaticResource IconText}" Text="&#xE946;" FontSize="14" />
-                                                    </MenuItem.Icon>
-                                                </MenuItem>
-                                                <MenuItem Header="Hacer ping" Click="Ping_Click" IsEnabled="{Binding CanPingOnce}"
-                                                          ToolTip="Comprueba si responde ahora mismo y cuánto tarda (manda unos pings).">
-                                                    <MenuItem.Icon>
-                                                        <TextBlock Style="{StaticResource IconText}" Text="&#xE9D9;" FontSize="14" />
-                                                    </MenuItem.Icon>
-                                                </MenuItem>
-                                                <MenuItem Header="{Binding ContinuousPingHeader}" Click="ContinuousPing_Click" IsEnabled="{Binding CanPingContinuously}"
-                                                          ToolTip="Un ping por segundo hasta que lo pares: cuánto tarda, cuánto fluctúa y cuántos se pierden.">
-                                                    <MenuItem.Icon>
-                                                        <TextBlock Style="{StaticResource IconText}" Text="&#xE9F9;" FontSize="14" />
-                                                    </MenuItem.Icon>
-                                                </MenuItem>
-                                                <Separator />
-                                                <MenuItem Header="Ponerle nombre…" Click="Rename_Click" IsEnabled="{Binding CanRename}">
-                                                    <MenuItem.Icon>
-                                                        <TextBlock Style="{StaticResource IconText}" Text="&#xE8AC;" FontSize="14" />
-                                                    </MenuItem.Icon>
-                                                </MenuItem>
-                                                <MenuItem Header="Quitarle el nombre" Click="RemoveName_Click"
-                                                          Visibility="{Binding HasCustomName, Converter={StaticResource BoolToVisibility}}" />
-                                                <MenuItem Header="Encender (Wake-on-LAN)" Click="Wake_Click"
-                                                          Visibility="{Binding CanWake, Converter={StaticResource BoolToVisibility}}">
-                                                    <MenuItem.Icon>
-                                                        <TextBlock Style="{StaticResource IconText}" Text="&#xE7E8;" FontSize="14" />
-                                                    </MenuItem.Icon>
-                                                </MenuItem>
-                                                <MenuItem Header="Bloquear en el router…" Click="Block_Click"
-                                                          Visibility="{Binding CanBlock, Converter={StaticResource BoolToVisibility}}"
-                                                          ToolTip="Copia su MAC y abre el router para que lo bloquees: así no vuelve a entrar en tu red.">
-                                                    <MenuItem.Icon>
-                                                        <TextBlock Style="{StaticResource IconText}" Text="&#xE785;" FontSize="14" />
-                                                    </MenuItem.Icon>
-                                                </MenuItem>
-                                                <Separator />
-                                                <MenuItem Header="Copiar la IP" Click="CopyIp_Click">
-                                                    <MenuItem.Icon>
-                                                        <TextBlock Style="{StaticResource IconText}" Text="&#xE8C8;" FontSize="14" />
-                                                    </MenuItem.Icon>
-                                                </MenuItem>
-                                                <MenuItem Header="Copiar la MAC" Click="CopyMac_Click" />
-                                            </ContextMenu>
-                                        </Button.ContextMenu>
-                                    </Button>
-                                </Grid>
+                                        <!-- Más opciones -->
+                                        <Button Grid.Column="5" Style="{StaticResource RowButton}" Margin="0,-1,0,2" VerticalAlignment="Top" HorizontalAlignment="Right"
+                                                Click="More_Click" ToolTip="Más opciones"
+                                                AutomationProperties.Name="{Binding SpokenName, StringFormat='Más opciones de {0}'}"
+                                                AutomationProperties.HelpText="{Binding Details}">
+                                            <TextBlock Style="{StaticResource IconText}" Text="&#xE712;" FontSize="12" Margin="0,2" />
+                                            <Button.ContextMenu>
+                                                <ContextMenu>
+                                                    <MenuItem Header="Ficha del aparato…" Click="Details_Click"
+                                                              ToolTip="Todo lo que se sabe de él, las IP que ha tenido y todos sus puertos abiertos.">
+                                                        <MenuItem.Icon>
+                                                            <TextBlock Style="{StaticResource IconText}" Text="&#xE946;" FontSize="14" />
+                                                        </MenuItem.Icon>
+                                                    </MenuItem>
+                                                    <MenuItem Header="Hacer ping" Click="Ping_Click" IsEnabled="{Binding CanPingOnce}"
+                                                              ToolTip="Comprueba si responde ahora mismo y cuánto tarda (manda unos pings).">
+                                                        <MenuItem.Icon>
+                                                            <TextBlock Style="{StaticResource IconText}" Text="&#xE9D9;" FontSize="14" />
+                                                        </MenuItem.Icon>
+                                                    </MenuItem>
+                                                    <MenuItem Header="{Binding ContinuousPingHeader}" Click="ContinuousPing_Click" IsEnabled="{Binding CanPingContinuously}"
+                                                              ToolTip="Un ping por segundo hasta que lo pares: cuánto tarda, cuánto fluctúa y cuántos se pierden.">
+                                                        <MenuItem.Icon>
+                                                            <TextBlock Style="{StaticResource IconText}" Text="&#xE9F9;" FontSize="14" />
+                                                        </MenuItem.Icon>
+                                                    </MenuItem>
+                                                    <Separator />
+                                                    <MenuItem Header="Ponerle nombre…" Click="Rename_Click" IsEnabled="{Binding CanRename}">
+                                                        <MenuItem.Icon>
+                                                            <TextBlock Style="{StaticResource IconText}" Text="&#xE8AC;" FontSize="14" />
+                                                        </MenuItem.Icon>
+                                                    </MenuItem>
+                                                    <MenuItem Header="Quitarle el nombre" Click="RemoveName_Click"
+                                                              Visibility="{Binding HasCustomName, Converter={StaticResource BoolToVisibility}}" />
+                                                    <MenuItem Header="Encender (Wake-on-LAN)" Click="Wake_Click"
+                                                              Visibility="{Binding CanWake, Converter={StaticResource BoolToVisibility}}">
+                                                        <MenuItem.Icon>
+                                                            <TextBlock Style="{StaticResource IconText}" Text="&#xE7E8;" FontSize="14" />
+                                                        </MenuItem.Icon>
+                                                    </MenuItem>
+                                                    <MenuItem Header="Bloquear en el router…" Click="Block_Click"
+                                                              Visibility="{Binding CanBlock, Converter={StaticResource BoolToVisibility}}"
+                                                              ToolTip="Copia su MAC y abre el router para que lo bloquees: así no vuelve a entrar en tu red.">
+                                                        <MenuItem.Icon>
+                                                            <TextBlock Style="{StaticResource IconText}" Text="&#xE785;" FontSize="14" />
+                                                        </MenuItem.Icon>
+                                                    </MenuItem>
+                                                    <Separator />
+                                                    <MenuItem Header="Copiar la IP" Click="CopyIp_Click">
+                                                        <MenuItem.Icon>
+                                                            <TextBlock Style="{StaticResource IconText}" Text="&#xE8C8;" FontSize="14" />
+                                                        </MenuItem.Icon>
+                                                    </MenuItem>
+                                                    <MenuItem Header="Copiar la MAC" Click="CopyMac_Click" />
+                                                </ContextMenu>
+                                            </Button.ContextMenu>
+                                        </Button>
+                                    </Grid>
+                                </Border>
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsEditing}" Value="True">
                                         <Setter TargetName="NameLine" Property="Visibility" Value="Collapsed" />

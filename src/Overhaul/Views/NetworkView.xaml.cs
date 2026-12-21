@@ -21,11 +21,8 @@ public partial class NetworkView : UserControl
     public NetworkView()
     {
         InitializeComponent();
-        Loaded += async (_, _) =>
-        {
-            NetworkState.Current.LoadNetworks();
-            await NetworkState.Current.ShowLastScanAsync();
-        };
+        // Al abrir solo se miran las redes del equipo (para elegir cuál escanear); los aparatos, al pulsar «Escanear la red».
+        Loaded += (_, _) => NetworkState.Current.LoadNetworks();
     }
 
     /// <summary>

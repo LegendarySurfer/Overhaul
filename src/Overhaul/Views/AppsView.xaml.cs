@@ -23,13 +23,14 @@ public partial class AppsView : UserControl
 
     private static AppsState State => AppsState.Current;
 
-    private void OnLoaded(object sender, RoutedEventArgs e)
+    private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         // La página va dentro del ScrollViewer de la ventana: la barra flotante se coloca según lo que se ve de ella.
         _scroller = FindAncestor<ScrollViewer>(this);
         if (_scroller is not null) _scroller.ScrollChanged += Scroller_ScrollChanged;
         State.PropertyChanged += State_PropertyChanged;
         UpdateFloatingBar();
+        await State.LoadAsync();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -84,6 +85,4 @@ public partial class AppsView : UserControl
     private void ClearSelection_Click(object sender, RoutedEventArgs e) => State.ClearSelection();
 
     private async void Retry_Click(object sender, RoutedEventArgs e) => await State.LoadAsync(force: true);
-
-    private async void Load_Click(object sender, RoutedEventArgs e) => await State.LoadAsync();
 }

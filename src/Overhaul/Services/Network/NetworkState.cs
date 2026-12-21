@@ -722,10 +722,10 @@ public sealed class NetworkState : INotifyPropertyChanged
     // ---- Escanear ----
 
     /// <summary>
-    /// Al abrir la sección por primera vez sin haber escaneado: si esta red ya se escaneó otro día, se enseña ese escaneo
-    /// (con su fecha) en vez de la tabla vacía. Para reconocer la red solo se le pregunta su MAC al router.
+    /// Al pulsar «Escanear la red» la primera vez: si esta red ya se escaneó otro día, se enseña ese escaneo (con su fecha)
+    /// mientras se hace el nuevo, en vez de la tabla vacía. Para reconocer la red solo se le pregunta su MAC al router.
     /// </summary>
-    public async Task ShowLastScanAsync()
+    private async Task ShowLastScanAsync()
     {
         if (_lastScanLooked || HasDevices || SelectedNetwork is not { } network) return;
         _lastScanLooked = true;
@@ -760,6 +760,7 @@ public sealed class NetworkState : INotifyPropertyChanged
         SetScanning(true);
         try
         {
+            await ShowLastScanAsync();
             var outcome = await TaskManager.Current.RunAsync("Escanear la red", async context =>
             {
                 result = await ScanAndRememberAsync(network, context, stopwatch);
@@ -790,7 +791,7 @@ public sealed class NetworkState : INotifyPropertyChanged
         Notify(nameof(CanScan), nameof(WatchText));
     }
 
-    /// <summary>Pone en la tabla un escaneo: el que acaba de terminar o, al abrir Overhaul, el último guardado (restored).</summary>
+    /// <summary>Pone en la tabla un escaneo: el que acaba de terminar o, mientras se hace el primero, el último guardado (restored).</summary>
     private void Show(LocalNetwork network, string networkId, IReadOnlyList<NetworkDevice> found, NetworkMemory memory,
         DateTime scannedAt, TimeSpan duration, bool restored)
     {

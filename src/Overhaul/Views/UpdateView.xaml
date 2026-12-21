@@ -8,29 +8,31 @@
     <UserControl.Resources>
         <!-- Un grupo de actualizaciones (de Windows o de apps): nombre, explicación y una casilla por actualización -->
         <DataTemplate x:Key="UpdateGroupTemplate">
-            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,10">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,8">
                 <StackPanel>
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Style="{StaticResource SecondaryText}" />
                         <TextBlock Text="{Binding Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     </DockPanel>
-                    <TextBlock Text="{Binding Description}" Style="{StaticResource SecondaryText}" Margin="0,2,0,12" />
+                    <TextBlock Text="{Binding Description}" Style="{StaticResource SecondaryText}" Margin="0,2,0,4" />
                     <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <CheckBox Margin="0,0,0,10" IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanSelect}"
-                                          VerticalContentAlignment="Top" AutomationProperties.Name="{Binding SpokenName}">
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
-                                        <WrapPanel Margin="0,2,0,0">
-                                            <TextBlock Text="{Binding Detail}" FontSize="12" Margin="0,0,10,0" TextWrapping="Wrap"
-                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                                            <TextBlock x:Name="Result" Text="{Binding Result}" FontSize="12" FontWeight="SemiBold"
-                                                       TextWrapping="Wrap"
-                                                       Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}" />
-                                        </WrapPanel>
-                                    </StackPanel>
-                                </CheckBox>
+                                <Border Style="{StaticResource ListRow}" Padding="0,8">
+                                    <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanSelect}"
+                                              VerticalContentAlignment="Top" AutomationProperties.Name="{Binding SpokenName}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                                            <WrapPanel Margin="0,2,0,0">
+                                                <TextBlock Text="{Binding Detail}" FontSize="12" Margin="0,0,10,0" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                <TextBlock x:Name="Result" Text="{Binding Result}" FontSize="12" FontWeight="SemiBold"
+                                                           TextWrapping="Wrap"
+                                                           Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}" />
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </CheckBox>
+                                </Border>
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding State}" Value="Installed">
                                         <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
@@ -252,15 +254,17 @@
                               Visibility="{Binding HasItems, Converter={StaticResource BoolToVisibility}}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Grid Margin="0,3,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" SharedSizeGroup="StoreAppName" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding Name}" Margin="0,0,24,0" MaxWidth="300" TextWrapping="Wrap" />
-                                <TextBlock x:Name="State" Grid.Column="1" Text="{Binding StateText}" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                            </Grid>
+                            <Border Style="{StaticResource ListRow}" Padding="0,5">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="StoreAppName" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Name}" Margin="0,0,24,0" MaxWidth="300" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="State" Grid.Column="1" Text="{Binding StateText}" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                </Grid>
+                            </Border>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding State}" Value="Completed">
                                     <Setter TargetName="State" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />

@@ -338,32 +338,34 @@
                               Visibility="{Binding HasSpaceItems, Converter={StaticResource BoolToVisibility}}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type ebook:SpaceItem}">
-                            <Border x:Name="Row" Padding="10,8" CornerRadius="6" Background="Transparent">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="180" />
-                                        <ColumnDefinition Width="80" />
-                                    </Grid.ColumnDefinitions>
-                                    <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" MinWidth="0" Padding="0" Margin="0,0,8,0"
-                                              ToolTip="Marcar para borrar" AutomationProperties.Name="{Binding Title, StringFormat='Marcar para borrar: {0}'}" />
-                                    <TextBlock Grid.Column="1" Style="{StaticResource IconText}" Text="{Binding Glyph}" FontSize="16" Margin="0,0,12,0"
-                                               VerticalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Style="{StaticResource SecondaryText}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,1,0,0">
-                                            <Run Text="{Binding KindText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Detail, Mode=OneWay}" />
-                                        </TextBlock>
-                                        <TextBlock Text="{Binding Warning}" Style="{StaticResource SecondaryText}" FontSize="12" TextWrapping="Wrap" Margin="0,1,0,0"
-                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                   Visibility="{Binding HasWarning, Converter={StaticResource BoolToVisibility}}" />
-                                    </StackPanel>
-                                    <ProgressBar Grid.Column="3" Maximum="1" Value="{Binding Share, Mode=OneWay}" Margin="16,0,12,0" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="4" Text="{Binding SizeText}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                               FontWeight="SemiBold" />
-                                </Grid>
+                            <Border Style="{StaticResource ListRow}" Padding="0,1">
+                                <Border x:Name="Row" Padding="10,8" CornerRadius="6" Background="Transparent">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="180" />
+                                            <ColumnDefinition Width="80" />
+                                        </Grid.ColumnDefinitions>
+                                        <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" MinWidth="0" Padding="0" Margin="0,0,8,0"
+                                                  ToolTip="Marcar para borrar" AutomationProperties.Name="{Binding Title, StringFormat='Marcar para borrar: {0}'}" />
+                                        <TextBlock Grid.Column="1" Style="{StaticResource IconText}" Text="{Binding Glyph}" FontSize="16" Margin="0,0,12,0"
+                                                   VerticalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Style="{StaticResource SecondaryText}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,1,0,0">
+                                                <Run Text="{Binding KindText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Detail, Mode=OneWay}" />
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Warning}" Style="{StaticResource SecondaryText}" FontSize="12" TextWrapping="Wrap" Margin="0,1,0,0"
+                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                       Visibility="{Binding HasWarning, Converter={StaticResource BoolToVisibility}}" />
+                                        </StackPanel>
+                                        <ProgressBar Grid.Column="3" Maximum="1" Value="{Binding Share, Mode=OneWay}" Margin="16,0,12,0" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="4" Text="{Binding SizeText}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                   FontWeight="SemiBold" />
+                                    </Grid>
+                                </Border>
                             </Border>
                             <DataTemplate.Triggers>
                                 <Trigger SourceName="Row" Property="IsMouseOver" Value="True">

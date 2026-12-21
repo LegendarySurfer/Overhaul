@@ -24,8 +24,12 @@ del README (`docs/capturas`) llevan datos de ejemplo, nunca los del equipo o la 
 - **calibre es GPL:** úsalo solo como referencia; no copies su código al conversor propio de Ebook.
 - **Abrir una sección o una pestaña no hace nada** (ni busca, ni calcula, ni consulta internet): todo
   empieza al pulsar su botón, y hasta entonces se dice qué botón pulsar. Las excepciones son Inicio
-  (su información básica y sus comprobaciones), enseñar lo ya guardado (el último escaneo de Red, la
-  última reparación) y actualizar una lista al enchufar un aparato con su sección abierta.
+  (su información básica y sus comprobaciones), Apps (carga el catálogo y lo instalado) e IoT (busca
+  las placas), que se cargan solos al abrirlos; enseñar lo ya guardado (la última reparación) y
+  actualizar una lista al enchufar un aparato con su sección abierta. Red no enseña aparatos hasta
+  pulsar «Escanear la red» (entonces sale el último escaneo guardado mientras se hace el nuevo).
+- **Listas largas**: cada fila va en un `Border` con el estilo `ListRow` (o `ListCell` si la lista va a
+  varias columnas), que pone una raya gris fina entre filas para seguir con la vista cuál es cuál.
 
 ## Estado actual (15/12/2026)
 

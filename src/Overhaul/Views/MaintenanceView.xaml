@@ -70,57 +70,59 @@
         </StackPanel>
 
         <!-- Los programas -->
-        <Border Style="{StaticResource Card}" Margin="0,12,0,12" Padding="20,16,20,4"
+        <Border Style="{StaticResource Card}" Margin="0,12,0,12" Padding="20,4,20,4"
                 Visibility="{Binding HasItems, Converter={StaticResource BoolToVisibility}}">
             <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <DockPanel Margin="0,0,0,14" ToolTip="{Binding Tooltip}">
-                            <StackPanel DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Top">
-                                <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding IsEnabled}" IsEnabled="{Binding CanChange}"
-                                          AutomationProperties.Name="{Binding Name}"
-                                          Visibility="{Binding ShowSwitch, Converter={StaticResource BoolToVisibility}}" />
-                                <Button Content="Quitar" Click="RemoveStartup_Click"
-                                        Visibility="{Binding IsBroken, Converter={StaticResource BoolToVisibility}}" />
-                            </StackPanel>
-                            <Grid DockPanel.Dock="Left" Width="32" Height="32" Margin="0,0,12,0" VerticalAlignment="Top">
-                                <Image Source="{Binding Icon}" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality"
-                                       Visibility="{Binding HasIcon, Converter={StaticResource BoolToVisibility}}" />
-                                <TextBlock Style="{StaticResource IconText}" Text="&#xE7AC;" FontSize="20" HorizontalAlignment="Center"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                           Visibility="{Binding HasNoIcon, Converter={StaticResource BoolToVisibility}}" />
-                            </Grid>
-                            <StackPanel>
-                                <WrapPanel>
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,8,0" VerticalAlignment="Center" />
-                                    <Border Visibility="{Binding CanDisableAdvice, Converter={StaticResource BoolToVisibility}}">
-                                        <Border.Style>
-                                            <Style TargetType="Border" BasedOn="{StaticResource Chip}">
-                                                <Setter Property="Background" Value="{DynamicResource SystemFillColorSuccessBackgroundBrush}" />
-                                                <Setter Property="TextElement.Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
-                                            </Style>
-                                        </Border.Style>
-                                        <TextBlock Style="{StaticResource ChipText}" Text="Se puede desactivar" />
-                                    </Border>
-                                    <Border Visibility="{Binding KeepAdvice, Converter={StaticResource BoolToVisibility}}">
-                                        <Border.Style>
-                                            <Style TargetType="Border" BasedOn="{StaticResource Chip}">
-                                                <Setter Property="Background" Value="{DynamicResource SystemFillColorCautionBackgroundBrush}" />
-                                                <Setter Property="TextElement.Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
-                                            </Style>
-                                        </Border.Style>
-                                        <TextBlock Style="{StaticResource ChipText}" Text="Mejor dejarlo" />
-                                    </Border>
-                                </WrapPanel>
-                                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,2,0,0"
-                                           Visibility="{Binding HasDescription, Converter={StaticResource BoolToVisibility}}" />
-                                <TextBlock Text="{Binding Details}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
-                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                                <TextBlock Text="{Binding BrokenText}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
-                                           Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                                           Visibility="{Binding IsBroken, Converter={StaticResource BoolToVisibility}}" />
-                            </StackPanel>
-                        </DockPanel>
+                        <Border Style="{StaticResource ListRow}" Padding="0,12">
+                            <DockPanel ToolTip="{Binding Tooltip}">
+                                <StackPanel DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Top">
+                                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding IsEnabled}" IsEnabled="{Binding CanChange}"
+                                              AutomationProperties.Name="{Binding Name}"
+                                              Visibility="{Binding ShowSwitch, Converter={StaticResource BoolToVisibility}}" />
+                                    <Button Content="Quitar" Click="RemoveStartup_Click"
+                                            Visibility="{Binding IsBroken, Converter={StaticResource BoolToVisibility}}" />
+                                </StackPanel>
+                                <Grid DockPanel.Dock="Left" Width="32" Height="32" Margin="0,0,12,0" VerticalAlignment="Top">
+                                    <Image Source="{Binding Icon}" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality"
+                                           Visibility="{Binding HasIcon, Converter={StaticResource BoolToVisibility}}" />
+                                    <TextBlock Style="{StaticResource IconText}" Text="&#xE7AC;" FontSize="20" HorizontalAlignment="Center"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               Visibility="{Binding HasNoIcon, Converter={StaticResource BoolToVisibility}}" />
+                                </Grid>
+                                <StackPanel>
+                                    <WrapPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                        <Border Visibility="{Binding CanDisableAdvice, Converter={StaticResource BoolToVisibility}}">
+                                            <Border.Style>
+                                                <Style TargetType="Border" BasedOn="{StaticResource Chip}">
+                                                    <Setter Property="Background" Value="{DynamicResource SystemFillColorSuccessBackgroundBrush}" />
+                                                    <Setter Property="TextElement.Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Style="{StaticResource ChipText}" Text="Se puede desactivar" />
+                                        </Border>
+                                        <Border Visibility="{Binding KeepAdvice, Converter={StaticResource BoolToVisibility}}">
+                                            <Border.Style>
+                                                <Style TargetType="Border" BasedOn="{StaticResource Chip}">
+                                                    <Setter Property="Background" Value="{DynamicResource SystemFillColorCautionBackgroundBrush}" />
+                                                    <Setter Property="TextElement.Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Style="{StaticResource ChipText}" Text="Mejor dejarlo" />
+                                        </Border>
+                                    </WrapPanel>
+                                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                               Visibility="{Binding HasDescription, Converter={StaticResource BoolToVisibility}}" />
+                                    <TextBlock Text="{Binding Details}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                    <TextBlock Text="{Binding BrokenText}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                               Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                               Visibility="{Binding IsBroken, Converter={StaticResource BoolToVisibility}}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -186,76 +188,78 @@
         </Border>
 
         <!-- Los discos -->
-        <Border Style="{StaticResource Card}" Margin="0,12,0,12" Padding="20,16,20,4"
+        <Border Style="{StaticResource Card}" Margin="0,12,0,12" Padding="20,4,20,4"
                 Visibility="{Binding IsLoaded, Converter={StaticResource BoolToVisibility}}">
             <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <DockPanel Margin="0,0,0,12">
-                            <StackPanel DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Top">
-                                <TextBlock Text="{Binding StatusText}" HorizontalAlignment="Right" FontWeight="SemiBold" Margin="0,1,0,0">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Status}" Value="Clean">
-                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding Status}" Value="FixedOnline">
-                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding Status}" Value="NeedsRepair">
-                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding Status}" Value="Retry">
-                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding Status}" Value="Scheduled">
-                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding Status}" Value="CheckedAtBoot">
-                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding Status}" Value="Failed">
-                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
-                                    <Button Content="Revisar" Click="ScanDisk_Click" AutomationProperties.Name="{Binding ScanName}"
-                                            IsEnabled="{Binding CanScan, Source={x:Static maintenance:DiskCheckState.Current}}"
-                                            Visibility="{Binding IsScannable, Converter={StaticResource BoolToVisibility}}" />
-                                    <Button Content="Reparar al reiniciar" Margin="8,0,0,0" Click="RepairDisk_Click"
-                                            AutomationProperties.Name="{Binding RepairName}"
-                                            IsEnabled="{Binding CanRepair, Source={x:Static maintenance:DiskCheckState.Current}}"
-                                            Visibility="{Binding NeedsRepair, Converter={StaticResource BoolToVisibility}}" />
+                        <Border Style="{StaticResource ListRow}" Padding="0,12">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Top">
+                                    <TextBlock Text="{Binding StatusText}" HorizontalAlignment="Right" FontWeight="SemiBold" Margin="0,1,0,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Status}" Value="Clean">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Status}" Value="FixedOnline">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Status}" Value="NeedsRepair">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Status}" Value="Retry">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Status}" Value="Scheduled">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Status}" Value="CheckedAtBoot">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Status}" Value="Failed">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                                        <Button Content="Revisar" Click="ScanDisk_Click" AutomationProperties.Name="{Binding ScanName}"
+                                                IsEnabled="{Binding CanScan, Source={x:Static maintenance:DiskCheckState.Current}}"
+                                                Visibility="{Binding IsScannable, Converter={StaticResource BoolToVisibility}}" />
+                                        <Button Content="Reparar al reiniciar" Margin="8,0,0,0" Click="RepairDisk_Click"
+                                                AutomationProperties.Name="{Binding RepairName}"
+                                                IsEnabled="{Binding CanRepair, Source={x:Static maintenance:DiskCheckState.Current}}"
+                                                Visibility="{Binding NeedsRepair, Converter={StaticResource BoolToVisibility}}" />
+                                    </StackPanel>
                                 </StackPanel>
-                            </StackPanel>
-                            <Grid DockPanel.Dock="Left" Width="20" Margin="0,2,12,0" VerticalAlignment="Top">
-                                <ProgressBar IsIndeterminate="True" Width="16" VerticalAlignment="Center"
-                                             Visibility="{Binding IsChecking, Converter={StaticResource BoolToVisibility}}" />
-                                <TextBlock FontSize="16" HorizontalAlignment="Center" Text="&#xEDA2;"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock" BasedOn="{StaticResource IconText}">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsChecking}" Value="True">
-                                                    <Setter Property="Visibility" Value="Collapsed" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                            </Grid>
-                            <StackPanel>
-                                <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
-                                <TextBlock Text="{Binding Details}" FontSize="12" Margin="0,2,0,0"
-                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                                <TextBlock Text="{Binding MessageText}" TextWrapping="Wrap" Margin="0,6,0,0" />
-                            </StackPanel>
-                        </DockPanel>
+                                <Grid DockPanel.Dock="Left" Width="20" Margin="0,2,12,0" VerticalAlignment="Top">
+                                    <ProgressBar IsIndeterminate="True" Width="16" VerticalAlignment="Center"
+                                                 Visibility="{Binding IsChecking, Converter={StaticResource BoolToVisibility}}" />
+                                    <TextBlock FontSize="16" HorizontalAlignment="Center" Text="&#xEDA2;"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource IconText}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsChecking}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Details}" FontSize="12" Margin="0,2,0,0"
+                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                    <TextBlock Text="{Binding MessageText}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -467,42 +471,44 @@
         </Border>
 
         <!-- Qué se puede borrar y cuánto ocupa -->
-        <Border Style="{StaticResource Card}" Margin="0,12,0,12" Padding="20,16,20,4"
+        <Border Style="{StaticResource Card}" Margin="0,12,0,12" Padding="20,4,20,4"
                 Visibility="{Binding HasItems, Converter={StaticResource BoolToVisibility}}">
             <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <DockPanel Margin="0,0,0,12">
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" ToolTip="{Binding Tooltip}" MinWidth="90"
-                                       TextAlignment="Right" Margin="16,7,0,0" VerticalAlignment="Top">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HasSomething}" Value="True">
-                                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-                                                <Setter Property="FontWeight" Value="SemiBold" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding HasProblem}" Value="True">
-                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <CheckBox VerticalContentAlignment="Top" VerticalAlignment="Top" IsChecked="{Binding IsChecked}"
-                                      AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding HelpText}"
-                                      IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
-                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                                    <TextBlock Text="{Binding Note}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
-                                               Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                                               Visibility="{Binding HasNote, Converter={StaticResource BoolToVisibility}}" />
-                                </StackPanel>
-                            </CheckBox>
-                        </DockPanel>
+                        <Border Style="{StaticResource ListRow}" Padding="0,12">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" ToolTip="{Binding Tooltip}" MinWidth="90"
+                                           TextAlignment="Right" Margin="16,7,0,0" VerticalAlignment="Top">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasSomething}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding HasProblem}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <CheckBox VerticalContentAlignment="Top" VerticalAlignment="Top" IsChecked="{Binding IsChecked}"
+                                          AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding HelpText}"
+                                          IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                        <TextBlock Text="{Binding Note}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                   Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                   Visibility="{Binding HasNote, Converter={StaticResource BoolToVisibility}}" />
+                                    </StackPanel>
+                                </CheckBox>
+                            </DockPanel>
+                        </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -613,7 +619,7 @@
                     <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,8">
                         <StackPanel>
                             <TextBlock Text="{Binding Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                            <TextBlock Text="{Binding Description}" Style="{StaticResource SecondaryText}" Margin="0,2,0,12" />
+                            <TextBlock Text="{Binding Description}" Style="{StaticResource SecondaryText}" Margin="0,2,0,10" />
                             <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
@@ -626,21 +632,23 @@
                                         <!-- La casilla solo lleva el nombre: la plantilla Fluent la centra en vertical con su contenido, y
                                              con la descripción dentro quedaría a media altura. La descripción va debajo, alineada con el
                                              nombre, y pulsarla también marca o desmarca. -->
-                                        <StackPanel Margin="0,0,16,12" VerticalAlignment="Top" ToolTip="{Binding Tooltip}">
-                                            <CheckBox IsChecked="{Binding IsChecked}"
-                                                      AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding SpokenHelp}"
-                                                      IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
-                                                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-                                            </CheckBox>
-                                            <StackPanel Margin="29,-7,0,0" Background="Transparent" MouseLeftButtonUp="AppDescription_Click">
-                                                <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap"
-                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                                                <TextBlock FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
-                                                           Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                                                           Visibility="{Binding OnlyProvisioned, Converter={StaticResource BoolToVisibility}}"
-                                                           Text="Ya no la tiene nadie, pero Windows la sigue preparando para cada usuario nuevo." />
+                                        <Border Style="{StaticResource ListCell}" Padding="0,10,16,10">
+                                            <StackPanel VerticalAlignment="Top" ToolTip="{Binding Tooltip}">
+                                                <CheckBox IsChecked="{Binding IsChecked}"
+                                                          AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding SpokenHelp}"
+                                                          IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
+                                                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                                </CheckBox>
+                                                <StackPanel Margin="29,-7,0,0" Background="Transparent" MouseLeftButtonUp="AppDescription_Click">
+                                                    <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                    <TextBlock FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                               Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                               Visibility="{Binding OnlyProvisioned, Converter={StaticResource BoolToVisibility}}"
+                                                               Text="Ya no la tiene nadie, pero Windows la sigue preparando para cada usuario nuevo." />
+                                                </StackPanel>
                                             </StackPanel>
-                                        </StackPanel>
+                                        </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

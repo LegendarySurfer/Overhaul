@@ -289,25 +289,27 @@
                     <ItemsControl ItemsSource="{Binding HistoryItems}" Focusable="False" Margin="0,6,0,0" Grid.IsSharedSizeScope="True">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Button Style="{StaticResource HistoryRow}" Click="HistoryItem_Click"
-                                        AutomationProperties.Name="{Binding SpokenName}">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" SharedSizeGroup="HistoryDate" />
-                                            <ColumnDefinition Width="Auto" SharedSizeGroup="HistoryStatus" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock x:Name="Date" Text="{Binding DateText}" Margin="0,0,24,0" />
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,24,0">
-                                            <TextBlock Style="{StaticResource HealthStatusIcon}" FontSize="14" />
-                                            <TextBlock Text="{Binding StatusText}" Margin="6,0,0,0" />
-                                        </StackPanel>
-                                        <TextBlock Grid.Column="2" Text="{Binding Counts}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        <TextBlock x:Name="ShownMark" Grid.Column="3" Text="Viendo" Visibility="Collapsed" Margin="16,0,0,0"
-                                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                                    </Grid>
-                                </Button>
+                                <Border Style="{StaticResource ListRow}" Padding="0,1">
+                                    <Button Style="{StaticResource HistoryRow}" Click="HistoryItem_Click"
+                                            AutomationProperties.Name="{Binding SpokenName}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="HistoryDate" />
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="HistoryStatus" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="Date" Text="{Binding DateText}" Margin="0,0,24,0" />
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,24,0">
+                                                <TextBlock Style="{StaticResource HealthStatusIcon}" FontSize="14" />
+                                                <TextBlock Text="{Binding StatusText}" Margin="6,0,0,0" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" Text="{Binding Counts}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock x:Name="ShownMark" Grid.Column="3" Text="Viendo" Visibility="Collapsed" Margin="16,0,0,0"
+                                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                        </Grid>
+                                    </Button>
+                                </Border>
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsShown}" Value="True">
                                         <Setter TargetName="ShownMark" Property="Visibility" Value="Visible" />

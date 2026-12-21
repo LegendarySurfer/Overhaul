@@ -44,10 +44,14 @@ public partial class BoardsView : UserControl
     }
 
     /// <summary>
-    /// Al abrir la pestaña no se busca nada: las placas se buscan al pulsar «Buscar placas» y, mientras se ve, a cada aviso
-    /// de conexión (DEVNODES_CHANGED llega también con las placas sin driver, que no crean ningún puerto).
+    /// Las placas se buscan al abrir la pestaña y, mientras se ve, a cada aviso de conexión (DEVNODES_CHANGED llega también
+    /// con las placas sin driver, que no crean ningún puerto).
     /// </summary>
-    private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) => BoardsState.Current.IsShown = IsVisible;
+    private async void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        BoardsState.Current.IsShown = IsVisible;
+        if (IsVisible) await BoardsState.Current.RefreshAsync();
+    }
 
     // ---- Placas ----
 
