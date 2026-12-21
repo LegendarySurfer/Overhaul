@@ -31,7 +31,7 @@ del README (`docs/capturas`) llevan datos de ejemplo, nunca los del equipo o la 
 - **Listas largas**: cada fila va en un `Border` con el estilo `ListRow` (o `ListCell` si la lista va a
   varias columnas), que pone una raya gris fina entre filas para seguir con la vista cuál es cuál.
 
-## Estado actual (15/12/2026)
+## Estado actual (21/12/2026)
 
 La referencia es `main` en GitHub: antes de empezar, haz `git pull` (se trabaja desde más de un
 equipo). Si esta sección no cuadra con `git log`, manda `git log`.
@@ -40,8 +40,11 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
   vez; al terminar cada uno se para y se da un resumen numerado con opciones, sin corregir nada
   hasta que el usuario elija):
   - Hechos: Inicio, Ajustes (con Preparar USB), Ebook, Red e IoT, Apps, Equipo y Actualizar.
-  - **Mantenimiento, por pestañas:** hecha «Apps de Windows»; faltan «Liberar espacio», «Programas
-    al iniciar», «Reparar Windows» y «Reparar discos».
+  - **Mantenimiento, por pestañas:** hechas «Apps de Windows», «Liberar espacio», «Reparar discos» y
+    «Reparar Windows»; falta «Programas al iniciar».
+  - Código añadido después de auditar su módulo, sin auditar todavía: lo nuevo de Red del 15/12
+    (ping continuo, diagnóstico, vigilar, UPnP, avisos, ficha y tráfico) y la reorganización de la
+    carpeta `datos` (`JsonSections`, `Log`, `MachineData`, `Settings`, `OldDataCleanup`).
 - **Lo pendiente está en [docs/HOJA-DE-RUTA.md](docs/HOJA-DE-RUTA.md):** las casillas sin marcar.
   Red está terminada; de IoT queda grabar firmware en un ESP32 con esptool.
 - **Falta probar** (como administrador o con el aparato real):
@@ -51,6 +54,9 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
   - Apps: la instalación real de Hydra Launcher.
   - Mantenimiento: «Programas al iniciar» como administrador, y quitar apps de Windows de verdad
     como administrador (para todos los usuarios, que no vuelvan, Game Bar, Outlook y Dev Home).
+    También como administrador: el borrado real de Liberar espacio (Windows Update, Windows.old y la
+    papelera), revisar y reparar discos al reiniciar, y Reparar Windows (una pasada completa, con un
+    reinicio pendiente, cancelar a mitad de SFC y un CBS.log real con archivos reparados).
   - Red e IoT: una placa USB real, Wake-on-LAN despertando un PC, grabar el tráfico con pktmon como
     administrador, y los avisos «sin contraseña» con servidores reales de MQTT, Node-RED, VNC y Redis.
   - Ebook: un Kindle de 2024 o posterior (MTP).

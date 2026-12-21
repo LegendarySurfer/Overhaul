@@ -1,10 +1,8 @@
 using System.ComponentModel;
-using System.Globalization;
-using System.IO;
 using System.Runtime.CompilerServices;
-using System.Text;
 using System.Text.Json;
-using System.Windows;
+using System.Text.Json.Serialization;
+using Overhaul.Services.Checks;
 
 namespace Overhaul.Services.Maintenance;
 
@@ -30,6 +28,7 @@ public sealed class RepairStep(string title, string description) : INotifyProper
             Notify();
             Notify(nameof(StateText));
             Notify(nameof(IsRunning));
+            Notify(nameof(SpokenText));
         }
     }
 
@@ -59,6 +58,9 @@ public sealed class RepairStep(string title, string description) : INotifyProper
         _ => "",
     };
 
+    /// <summary>Para el Narrador: el paso y cómo va («Reparar los archivos del sistema (SFC): Reparado»).</summary>
+    public string SpokenText => StateText.Length > 0 ? $"{Title}: {StateText}" : Title;
+
     internal void Set(RepairResult result)
     {
         State = result.Outcome switch
@@ -82,8 +84,8 @@ public sealed class RepairState : INotifyPropertyChanged
 {
     public static RepairState Current { get; } = new();
 
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
-    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
+    /// <summary>El estado de cada paso se guarda como texto («Repaired»): no depende del orden del enum. Los números de antes se siguen leyendo.</summary>
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
     private bool _loaded;
 
     private RepairState()
@@ -111,11 +113,11 @@ public sealed class RepairState : INotifyPropertyChanged
     /// <summary>Windows tiene algo pendiente de reiniciar (antes de reparar conviene reiniciar; después, hace falta).</summary>
     public bool RestartPending { get; private set; }
 
-    private bool _repaired;
+    private const string RestartBeforeText =
+        "Windows tiene cambios a medio instalar. Conviene reiniciar antes de reparar: si no, SFC podría no poder terminar.";
 
-    public string RestartText => _repaired
-        ? "Para terminar la reparación."
-        : "Windows tiene cambios a medio instalar. Conviene reiniciar antes de reparar: si no, SFC podría no poder terminar.";
+    /// <summary>Por qué hay que reiniciar: antes de reparar, para terminar la reparación o por algo que ya estaba pendiente.</summary>
+    public string RestartText { get; private set; } = RestartBeforeText;
 
     public string LastRunText { get; private set; } = "";
 
@@ -133,7 +135,9 @@ public sealed class RepairState : INotifyPropertyChanged
     public void CheckRestart()
     {
         RestartPending = WindowsRepair.RestartPending();
+        RestartText = RestartBeforeText;
         Notify(nameof(RestartPending));
+        Notify(nameof(RestartText));
     }
 
     /// <summary>Al abrir la pestaña: cómo fue la última reparación (lo guardado; no se comprueba nada).</summary>
@@ -168,7 +172,7 @@ public sealed class RepairState : INotifyPropertyChanged
 
                 current = Sfc;
                 Sfc.State = RepairStepState.Running;
-                context.Report("Reparando los archivos del sistema (SFC)…", 50);
+                context.Report(WindowsRepair.SfcStatus, 50);
                 var sfc = await WindowsRepair.ScanNowAsync((status, fraction) => context.Report(status, 50 + fraction * 50), context.Token);
                 Sfc.Set(sfc);
                 restart |= sfc.RestartNeeded;
@@ -187,48 +191,53 @@ public sealed class RepairState : INotifyPropertyChanged
         });
 
         if (outcome == TaskOutcome.Rejected) return;
-        _repaired = true;
+        var states = Steps.Select(s => s.State).ToList();
         RestartPending = restart || WindowsRepair.RestartPending();
+        // El aviso de arriba dice lo mismo que el resultado: solo «para terminar la reparación» si se ha reparado algo.
+        RestartText =
+            states.Contains(RepairStepState.Repaired) ? "Para terminar la reparación."
+            : outcome == TaskOutcome.Cancelled || states.Contains(RepairStepState.Failed)
+                ? "Windows tiene cambios a medio instalar: reinicia el equipo antes de volver a reparar."
+            : "Windows tiene cambios a medio instalar que no son de esta reparación (de una actualización, por ejemplo): reinicia cuando puedas.";
         Notify(nameof(RestartPending));
         Notify(nameof(RestartText));
 
-        var states = Steps.Select(s => s.State).ToList();
-        var (text, good) = outcome switch
+        // El texto también sale en Inicio: tiene que entenderse fuera de esta pestaña. Si un paso no ha podido terminar no
+        // se sabe si hay daños, así que en Inicio sale como aviso, no como problema.
+        var (text, good, status) = outcome switch
         {
-            TaskOutcome.Cancelled => ("Cancelado: la reparación se ha quedado a medias. Puedes volver a empezar cuando quieras.", false),
-            _ when states.Contains(RepairStepState.Failed) =>
-                ("No se ha podido terminar la reparación; abajo tienes lo que ha dicho cada paso y en el registro, los detalles.", false),
+            TaskOutcome.Cancelled => ("Cancelado: la reparación se ha quedado a medias. Puedes volver a empezar cuando quieras.", false, CheckStatus.Warning),
+            _ when states.Contains(RepairStepState.Failed) => (RestartPending
+                ? "No se ha podido terminar la reparación, seguramente porque Windows tiene cambios a medio instalar: reinicia el equipo y vuelve a repararlo."
+                : "No se ha podido terminar la reparación, así que no se sabe si hay archivos dañados. Lo que ha dicho cada paso está en " +
+                  "Mantenimiento › Reparar Windows, y los detalles, en el registro.", false, CheckStatus.Warning),
             _ when Dism.State == RepairStepState.NotRepaired =>
-                ("Windows está demasiado dañado para repararlo así: lo que queda es reinstalarlo conservando tus archivos.", false),
+                ("Windows está demasiado dañado para repararlo así: lo que queda es reinstalarlo conservando tus archivos.", false, CheckStatus.Bad),
             _ when Sfc.State == RepairStepState.NotRepaired =>
-                ("Quedan archivos dañados. Reinicia el equipo y vuelve a repararlo: a veces hacen falta dos o tres pasadas.", false),
-            _ when states.Contains(RepairStepState.Repaired) =>
-                (RestartPending ? "Listo: se ha reparado lo que estaba dañado. Reinicia el equipo para terminar." : "Listo: se ha reparado lo que estaba dañado.", true),
+                ("Quedan archivos dañados. Reinicia el equipo y vuelve a repararlo: a veces hacen falta dos o tres pasadas.", false, CheckStatus.Bad),
+            _ when states.Contains(RepairStepState.Repaired) => RestartPending
+                ? ("Listo: se ha reparado lo que estaba dañado. Reinicia el equipo para terminar.", true, CheckStatus.Warning)
+                : ("Listo: se ha reparado lo que estaba dañado.", true, CheckStatus.Good),
             // El reinicio pendiente puede ser de otra cosa (una actualización de Windows): se avisa igualmente.
-            _ => (RestartPending
-                ? "No había ningún archivo dañado, pero Windows tiene un reinicio pendiente (de una actualización): reinicia el equipo cuando puedas."
-                : "Windows está bien: no había ningún archivo dañado.", true),
+            _ => RestartPending
+                ? ("No había ningún archivo dañado, pero Windows tiene un reinicio pendiente (de una actualización): reinicia el equipo cuando puedas.", true, CheckStatus.Warning)
+                : ("Windows está bien: no había ningún archivo dañado.", true, CheckStatus.Good),
         };
         SetResult(text, good);
         if (outcome == TaskOutcome.Completed)
         {
             Log.Success($"Reparar Windows: {text}");
             _ = SaveLastRunAsync(text, good);
-            Checks.CheckResults.Record(Checks.CheckResults.Repair,
-                !good ? Checks.CheckStatus.Bad : RestartPending ? Checks.CheckStatus.Warning : Checks.CheckStatus.Good, text);
+            CheckResults.Record(CheckResults.Repair, status, text);
         }
     }
 
+    /// <summary>Se llama siempre desde el hilo de la interfaz (al empezar y al terminar RepairAsync).</summary>
     private void SetResult(string text, bool good)
     {
-        void Apply()
-        {
-            Result = text;
-            Succeeded = good;
-            foreach (var name in new[] { nameof(Result), nameof(HasResult), nameof(Succeeded), nameof(ShowLastRun) }) Notify(name);
-        }
-        if (Application.Current.Dispatcher.CheckAccess()) Apply();
-        else Application.Current.Dispatcher.Invoke(Apply);
+        Result = text;
+        Succeeded = good;
+        foreach (var name in new[] { nameof(Result), nameof(HasResult), nameof(Succeeded), nameof(ShowLastRun) }) Notify(name);
     }
 
     // ---- La última reparación de este equipo, en su equipo.json ----
@@ -274,7 +283,7 @@ public sealed class RepairState : INotifyPropertyChanged
 
     private void SetLastRun(DateTime date, string result)
     {
-        LastRunText = $"Última reparación: {date.ToString("d 'de' MMMM 'de' yyyy, HH:mm", Spanish)}. {result}";
+        LastRunText = $"Última reparación: {date.ToString("d 'de' MMMM 'de' yyyy, HH:mm", MachineInfo.Spanish)}. {result}";
         Notify(nameof(LastRunText));
         Notify(nameof(ShowLastRun));
     }

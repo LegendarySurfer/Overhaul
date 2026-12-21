@@ -309,6 +309,7 @@
                 </DockPanel>
 
                 <TextBlock Text="{Binding Result}" Margin="44,12,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
+                           AutomationProperties.LiveSetting="Polite"
                            Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
@@ -385,7 +386,9 @@
                                 </TextBlock>
                             </Grid>
                             <StackPanel>
-                                <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Title}" TextWrapping="Wrap"
+                                           AutomationProperties.Name="{Binding SpokenText}" AutomationProperties.HelpText="{Binding Description}"
+                                           AutomationProperties.LiveSetting="Polite" />
                                 <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
                                            Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                                 <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Margin="0,6,0,0"

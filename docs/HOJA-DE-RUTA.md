@@ -206,7 +206,8 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 - [x] Reparar archivos dañados de Windows: primero DISM comprueba la imagen de Windows y, solo si está dañada, la repara
   descargando lo que falte de Windows Update (con la API de DISM: progreso y cancelación limpia); después SFC repara los
   archivos del sistema. Dice qué ha encontrado cada paso (el mensaje de SFC, en el idioma de Windows), apunta en el registro
-  los archivos reparados y los que no, avisa si hay que reiniciar antes o después y recuerda la última reparación de cada
+  los archivos reparados y los que no, avisa si hay que reiniciar antes (y entonces propone reiniciar en vez de reparar) o
+  después, y recuerda la última reparación de cada
   equipo en `datos\equipos\<ID del equipo>\equipo.json`
 - [x] Reparar discos: buscar errores (los NTFS fijos con letra; ni USB, tampoco los discos duros externos, ni tarjetas), todos
   o uno a uno, con Windows en marcha, como `chkdsk /scan`, mediante la clase `MSFT_Volume` de Windows (sus resultados no
@@ -223,16 +224,13 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
   no existe se pueden quitar
 
 **Auditoría por pestañas:** hechas «Apps de Windows», «Liberar espacio» (falta probar el borrado real como administrador: la
-limpieza de Windows Update, Windows.old y la papelera) y «Reparar discos» (falta probar como administrador revisar, reparar
-al reiniciar y lo que dice después del reinicio). Las que faltan, de más trabajo a menos:
+limpieza de Windows Update, Windows.old y la papelera), «Reparar discos» (falta probar como administrador revisar, reparar
+al reiniciar y lo que dice después del reinicio) y «Reparar Windows» (falta probar como administrador una pasada completa,
+reparar con un reinicio pendiente, cancelar a mitad de SFC y un CBS.log real con archivos reparados). Falta solo:
 
 | # | Pestaña | Código | Por qué cuesta |
 |---|---|---|---|
 | 1 | **Programas al iniciar** | ~840 líneas | Junta varios orígenes (el registro del usuario y del equipo, las carpetas Inicio, lo desactivado) y un catálogo propio, y tiene que cuadrar con el Administrador de tareas. Probar activar y desactivar toca entradas reales; las del equipo piden administrador |
-| 2 | **Reparar Windows** | ~830 líneas | Sobre todo lanzar DISM y SFC y leer lo que dicen, pero probarlo de verdad pide administrador y 10–30 minutos por pasada, además del aviso de reinicio pendiente |
-
-> 💡 Orden recomendado, de menos a más: Reparar Windows → Programas al iniciar. Así las
-> fáciles se cierran pronto y las que conviene probar como administrador quedan para el final.
 
 ## 📚 Libros electrónicos · versión 0.7
 

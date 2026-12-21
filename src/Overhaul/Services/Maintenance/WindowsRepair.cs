@@ -64,25 +64,27 @@ public static partial class WindowsRepair
     /// </summary>
     public static Task<RepairResult> RestoreHealthAsync(Action<string, double> progress, CancellationToken token) => Task.Run(() =>
     {
-        Dism.Initialize();
-        var session = Dism.OpenOnline();
+        uint? session = null;
         try
         {
+            // Dentro del try: los errores al abrir DISM (sin permisos, otra reparación en marcha…) también se explican.
+            Dism.Initialize();
+            session = Dism.OpenOnline();
             progress("Comprobando la imagen de Windows (DISM)…", 0);
-            var state = Dism.CheckHealth(session, fraction => progress("Comprobando la imagen de Windows (DISM)…", fraction * 0.5), token);
+            var state = Dism.CheckHealth(session.Value, fraction => progress("Comprobando la imagen de Windows (DISM)…", fraction * 0.5), token);
             Log.Debug($"DISM: estado de la imagen de Windows: {state}.");
             switch (state)
             {
                 case Dism.HealthState.Healthy:
-                    return new RepairResult(RepairOutcome.Healthy, "La imagen de Windows está bien: no le falta ni le sobra nada.");
+                    return new RepairResult(RepairOutcome.Healthy, "La imagen de Windows está bien: no tiene daños.");
                 case Dism.HealthState.NonRepairable:
                     return new RepairResult(RepairOutcome.NotRepaired,
                         "La imagen de Windows está tan dañada que DISM no puede repararla. Lo que queda es reinstalar Windows conservando " +
-                        "tus archivos (Configuración › Sistema › Recuperación › Reinstalar ahora).");
+                        $"tus archivos y aplicaciones: {HowToReinstall()}");
             }
 
             progress("Reparando la imagen de Windows (DISM)…", 0.5);
-            var hr = Dism.RestoreHealth(session, fraction => progress("Reparando la imagen de Windows (DISM)…", 0.5 + fraction * 0.5), token);
+            var hr = Dism.RestoreHealth(session.Value, fraction => progress("Reparando la imagen de Windows (DISM)…", 0.5 + fraction * 0.5), token);
             var restart = hr is Dism.SuccessRestartRequired or Dism.SuccessRestartRequiredHresult;
             return new RepairResult(RepairOutcome.Repaired,
                 "La imagen de Windows estaba dañada y se ha reparado" + (restart ? "; falta reiniciar el equipo." : "."), restart);
@@ -94,11 +96,24 @@ public static partial class WindowsRepair
         }
         finally
         {
-            Dism.Close(session);
+            if (session is { } open) Dism.Close(open);
         }
     }, token);
 
+    /// <summary>
+    /// Cómo reinstalar Windows encima conservando archivos y aplicaciones. «Reinstalar ahora» (Corregir problemas con
+    /// Windows Update) solo está en Windows 11 22H2 y posteriores, con las actualizaciones de 2024; en Windows 10, con la
+    /// herramienta de Microsoft.
+    /// </summary>
+    private static string HowToReinstall() => Environment.OSVersion.Version.Build >= 22621
+        ? "en Configuración › Sistema › Recuperación › Reinstalar ahora o, si no te sale, con el Asistente de instalación de " +
+          "Windows 11 de la web de Microsoft."
+        : "con la Herramienta de creación de medios de Windows 10 de la web de Microsoft, eligiendo «Actualizar este equipo ahora».";
+
     // ---- SFC ----
+
+    /// <summary>Lo que dice la barra de abajo mientras trabaja SFC: casi todo el tiempo está comprobando.</summary>
+    public const string SfcStatus = "Comprobando los archivos del sistema (SFC)…";
 
     /// <summary>
     /// Ejecuta «sfc /scannow» y espera a que termine. progress va de 0 a 1. Si se cancela, se cierra sfc.exe: es lo mismo
@@ -120,7 +135,7 @@ public static partial class WindowsRepair
         Log.Debug("Ejecutando sfc /scannow");
         using var process = Process.Start(info) ?? throw new InvalidOperationException("No se ha podido abrir sfc.exe.");
         var output = new StringBuilder();
-        var reading = ReadOutputAsync(process.StandardOutput.BaseStream, output, percent => progress("Reparando los archivos del sistema (SFC)…", percent / 100.0));
+        var reading = ReadOutputAsync(process.StandardOutput.BaseStream, output, percent => progress(SfcStatus, percent / 100.0));
         var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
         try
         {
@@ -199,7 +214,7 @@ public static partial class WindowsRepair
     /// en el idioma de Windows: la primera frase del primer párrafo que viene después de la última línea de progreso. Si
     /// no ha llegado a comprobar nada (falta reiniciar, no hay permisos…), la del último párrafo.
     /// </summary>
-    internal static string? FinalMessage(string output)
+    private static string? FinalMessage(string output)
     {
         // Cada línea acaba en \r\n y el progreso se reescribe con \r: de cada línea vale lo último que se escribió.
         var lines = output.Replace("\0", "").Split('\n').Select(l => l.TrimEnd('\r').Split('\r').Last().Trim()).ToList();
@@ -236,9 +251,14 @@ public static partial class WindowsRepair
         }
     }
 
+    private const string CannotRepair = "Cannot repair member file";
+    private static readonly string[] RepairedPrefixes = ["Repairing corrupted file", "Repaired file"];
+
     /// <summary>
     /// Cuenta en lo que SFC ha añadido a CBS.log los archivos reparados y los que no se han podido reparar, y si llegó a
-    /// terminar. Si el archivo ha encogido (Windows lo archiva al crecer), se lee entero.
+    /// terminar. Se cuentan archivos, no líneas (un mismo archivo puede salir varias veces), y un archivo que sale como
+    /// «no se puede reparar» y después como reparado cuenta como reparado. Si el archivo ha encogido (Windows lo archiva
+    /// al crecer), se lee entero.
     /// </summary>
     private static (int Repaired, int Unrepaired, bool Finished) ReadCbs(string file, long start)
     {
@@ -247,38 +267,70 @@ public static partial class WindowsRepair
             using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             if (stream.Length >= start) stream.Seek(start, SeekOrigin.Begin);
             using var reader = new StreamReader(stream, Encoding.UTF8);
-            int repaired = 0, unrepaired = 0, logged = 0;
-            var finished = false;
+            // Nombre del archivo → la línea de CBS.log, para el registro.
+            var unrepaired = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var repaired = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            bool finished = false, allRepaired = false;
             while (reader.ReadLine() is { } line)
             {
                 var at = line.IndexOf("[SR] ", StringComparison.Ordinal);
                 if (at < 0) continue;
-                var entry = line[(at + 5)..];
-                if (entry.StartsWith("Cannot repair member file", StringComparison.OrdinalIgnoreCase))
+                var entry = line[(at + 5)..].Trim();
+                if (entry.StartsWith(CannotRepair, StringComparison.OrdinalIgnoreCase))
                 {
-                    unrepaired++;
-                    if (logged++ < 20) Log.Warning($"SFC no ha podido reparar: {entry["Cannot repair member file".Length..].Trim()}");
+                    var detail = entry[CannotRepair.Length..].Trim();
+                    var name = CbsFileName(detail);
+                    repaired.Remove(name);
+                    unrepaired[name] = detail;
                 }
-                else if (entry.StartsWith("Repairing corrupted file", StringComparison.OrdinalIgnoreCase) ||
-                         entry.StartsWith("Repaired file", StringComparison.OrdinalIgnoreCase))
+                else if (RepairedPrefixes.FirstOrDefault(p => entry.StartsWith(p, StringComparison.OrdinalIgnoreCase)) is { } prefix)
                 {
-                    repaired++;
-                    if (logged++ < 20) Log.Info($"SFC ha reparado: {entry.Trim()}");
+                    var name = CbsFileName(entry[prefix.Length..]);
+                    unrepaired.Remove(name);
+                    repaired[name] = entry;
                 }
                 else if (entry.StartsWith("Verify complete", StringComparison.OrdinalIgnoreCase) ||
                          entry.StartsWith("Repair complete", StringComparison.OrdinalIgnoreCase) ||
                          entry.Contains("Transaction completed", StringComparison.OrdinalIgnoreCase))
                 {
                     finished = true;
+                    // «Verify and Repair Transaction completed. All files and registry keys listed in this transaction have been successfully repaired»
+                    if (entry.Contains("successfully repaired", StringComparison.OrdinalIgnoreCase)) allRepaired = true;
                 }
             }
-            return (repaired, unrepaired, finished);
+
+            foreach (var detail in unrepaired.Values.Take(20)) Log.Warning($"SFC no ha podido reparar: {detail}");
+            foreach (var detail in repaired.Values.Take(20)) Log.Info($"SFC ha reparado: {detail}");
+            if (allRepaired && unrepaired.Count > 0)
+            {
+                Log.Warning($"CBS.log no cuadra: dice que SFC reparó todo lo de su transacción, pero {unrepaired.Count} archivos aparecen " +
+                            "como no reparados y no vuelven a salir como reparados.");
+            }
+            return (repaired.Count, unrepaired.Count, finished);
         }
         catch (Exception ex)
         {
             Log.Debug($"No se ha podido leer CBS.log: {ex.Message}");
             return (0, 0, false);
         }
+    }
+
+    /// <summary>
+    /// El nombre del archivo de una línea [SR] de CBS.log, para reconocerlo si sale más de una vez:
+    /// «[l:20]"opencl.dll" of Microsoft-Windows-…» o «\??\C:\Windows\SysWOW64\\opencl.dll from store» → «opencl.dll».
+    /// </summary>
+    private static string CbsFileName(string text)
+    {
+        foreach (var end in new[] { " of ", " from store", " by copying" })
+        {
+            var at = text.IndexOf(end, StringComparison.OrdinalIgnoreCase);
+            if (at > 0)
+            {
+                text = text[..at];
+                break;
+            }
+        }
+        return text.Split('\\', '"', '\'', ']').LastOrDefault(part => part.Trim().Length > 0)?.Trim() ?? text.Trim();
     }
 
     [GeneratedRegex(@"(\d{1,3})\s?%")]
@@ -380,7 +432,9 @@ internal static class Dism
     {
         0x800F081F or 0x800F0906 or 0x800F0950 =>
             "DISM no ha podido descargar de Windows Update los archivos para repararla. Comprueba la conexión a internet y vuelve a intentarlo.",
-        0x800F0907 => "Una directiva del equipo (de la empresa o del colegio) impide que DISM descargue de Windows Update lo que necesita.",
+        0x800F082F => "Windows tiene cambios a medio instalar que esperan un reinicio, y hasta entonces DISM no puede reparar. " +
+                      "Reinicia el equipo y vuelve a repararlo.",
+        0x800F0907 =>"Una directiva del equipo (de la empresa o del colegio) impide que DISM descargue de Windows Update lo que necesita.",
         0x800702E4 => "DISM necesita que Overhaul se ejecute como administrador.",
         0x80070005 => "Windows no ha dejado a DISM acceder a la imagen (acceso denegado).",
         _ => $"DISM no ha podido terminar: {ex.Message} (0x{ex.HResult:X8}).",

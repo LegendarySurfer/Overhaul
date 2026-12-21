@@ -14,8 +14,12 @@ internal static class RestartPrompt
         var answer = MessageBox.Show(Window.GetWindow(from)!,
             "El equipo se reiniciará en unos segundos. Guarda antes lo que tengas abierto en otros programas.\n\n¿Reiniciar ahora?",
             "Overhaul", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (answer != MessageBoxResult.Yes) return;
+        if (answer == MessageBoxResult.Yes) Restart(reason);
+    }
 
+    /// <summary>Reinicia sin preguntar, para cuando el usuario ya lo ha elegido en otro aviso.</summary>
+    public static void Restart(string reason)
+    {
         try
         {
             Log.Info($"Reiniciando el equipo {reason}.");

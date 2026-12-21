@@ -56,17 +56,33 @@ public partial class MaintenanceView : UserControl
     {
         var state = RepairState.Current;
         state.CheckRestart();
-        var before = state.RestartPending
-            ? "Windows tiene cambios pendientes de reiniciar: conviene reiniciar antes, porque si no SFC podría no poder terminar.\n\n"
-            : "";
-        var answer = MessageBox.Show(Window.GetWindow(this),
-            before + "Se comprobarán y repararán los archivos de Windows con DISM y SFC. Tarda de 10 a 30 minutos y puedes seguir " +
-            "usando el equipo mientras tanto; tus programas y tus archivos no se tocan.\n\n¿Reparar Windows ahora?",
-            "Reparar Windows", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);
-        if (answer == MessageBoxResult.Yes) await state.RepairAsync();
+        if (state.RestartPending)
+        {
+            // Con un reinicio pendiente SFC no puede reparar y DISM suele fallar: lo que se propone es reiniciar primero.
+            var choice = MessageBox.Show(Window.GetWindow(this),
+                "Windows tiene cambios a medio instalar que esperan un reinicio. Hasta que reinicies, SFC no puede reparar y DISM " +
+                "suele fallar, así que lo mejor es reiniciar ahora y reparar después.\n\n" +
+                "   • Sí: reiniciar ahora (guarda antes lo que tengas abierto en otros programas).\n" +
+                "   • No: reparar igualmente (de 10 a 30 minutos, y puede no terminar).\n" +
+                "   • Cancelar: no hacer nada.\n\n¿Reiniciar el equipo ahora?",
+                "Reparar Windows", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
+            if (choice == MessageBoxResult.Yes) RestartPrompt.Restart(RestartReason);
+            if (choice != MessageBoxResult.No) return;
+        }
+        else
+        {
+            var answer = MessageBox.Show(Window.GetWindow(this),
+                "Se comprobarán y repararán los archivos de Windows con DISM y SFC. Tarda de 10 a 30 minutos y puedes seguir " +
+                "usando el equipo mientras tanto; tus programas y tus archivos no se tocan.\n\n¿Reparar Windows ahora?",
+                "Reparar Windows", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);
+            if (answer != MessageBoxResult.Yes) return;
+        }
+        await state.RepairAsync();
     }
 
-    private void Restart_Click(object sender, RoutedEventArgs e) => RestartPrompt.Ask(this, "para terminar los cambios pendientes de Windows");
+    private const string RestartReason = "para terminar los cambios pendientes de Windows";
+
+    private void Restart_Click(object sender, RoutedEventArgs e) => RestartPrompt.Ask(this, RestartReason);
 
     // ---- Reparar discos ----
 
