@@ -218,19 +218,20 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 - [x] Elegir qué programas se abren al encender el ordenador: lo mismo que la pestaña «Aplicaciones de arranque» del
   Administrador de tareas (las claves `Run` del registro, las carpetas Inicio y las apps de la Store con tarea de inicio),
   con un interruptor para cada uno que se aplica al momento y se guarda igual que lo hace él, así que se ve igual en los dos
-  sitios. Desactivar no borra ni desinstala nada. Cada programa dice qué es, quién lo hace y si está firmado, y los conocidos
-  llevan una recomendación: «se puede desactivar» (Teams, Spotify, la precarga de Edge…) o «mejor dejarlo» (antivirus,
-  audio, touchpad, lo que instalan los drivers), que pide confirmación antes de desactivarlo. Las entradas cuyo programa ya
-  no existe se pueden quitar
+  sitios. Desactivar no borra ni desinstala nada. Cada programa dice qué es, quién lo hace y si está firmado (o «sin firma
+  válida»), y los conocidos llevan una recomendación: «se puede desactivar» (Teams, Spotify, la precarga de Edge…) o «mejor
+  dejarlo» (antivirus, audio, touchpad, lo que instalan los drivers), que pide confirmación antes de desactivarlo. Las
+  entradas cuyo programa ya no existe (con una ruta completa que no está; si no se sabe qué programa abren, no se tocan) se
+  pueden quitar: el acceso directo va a la papelera y lo que tenía el valor del registro queda apuntado en el registro de
+  Overhaul
 
-**Auditoría por pestañas:** hechas «Apps de Windows», «Liberar espacio» (falta probar el borrado real como administrador: la
-limpieza de Windows Update, Windows.old y la papelera), «Reparar discos» (falta probar como administrador revisar, reparar
-al reiniciar y lo que dice después del reinicio) y «Reparar Windows» (falta probar como administrador una pasada completa,
-reparar con un reinicio pendiente, cancelar a mitad de SFC y un CBS.log real con archivos reparados). Falta solo:
-
-| # | Pestaña | Código | Por qué cuesta |
-|---|---|---|---|
-| 1 | **Programas al iniciar** | ~840 líneas | Junta varios orígenes (el registro del usuario y del equipo, las carpetas Inicio, lo desactivado) y un catálogo propio, y tiene que cuadrar con el Administrador de tareas. Probar activar y desactivar toca entradas reales; las del equipo piden administrador |
+**Auditoría por pestañas:** hechas todas. Falta probar como administrador:
+- «Liberar espacio»: el borrado real (la limpieza de Windows Update, Windows.old y la papelera).
+- «Reparar discos»: revisar, reparar al reiniciar y lo que dice después del reinicio.
+- «Reparar Windows»: una pasada completa, reparar con un reinicio pendiente, cancelar a mitad de SFC y un CBS.log real
+  con archivos reparados.
+- «Programas al iniciar»: activar y desactivar los de todos los usuarios (y que el Administrador de tareas enseñe lo mismo),
+  que Windows respete el cambio en las apps de la Store, una entrada de una directiva y quitar una entrada rota de verdad.
 
 ## 📚 Libros electrónicos · versión 0.7
 

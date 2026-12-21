@@ -11,7 +11,9 @@ public enum StartupSource { Registry, Folder, Package }
 /// <summary>
 /// Un programa que se abre al iniciar sesión, tal como lo muestra el Administrador de tareas (pestaña «Aplicaciones de
 /// arranque»). Location dice dónde está (clave del registro, carpeta o paquete) y Approved, dónde guarda Windows si está
-/// activado.
+/// activado. Exists: se ha encontrado el programa; Missing: la orden da una ruta completa y ese programa ya no está (si
+/// no se sabe qué programa abre, no es ninguna de las dos). Signer: quién lo firma, "" si no tiene firma válida y null
+/// si no se ha mirado (los archivos de Windows se firman aparte).
 /// </summary>
 public sealed record StartupEntry(
     StartupSource Source,
@@ -21,16 +23,13 @@ public sealed record StartupEntry(
     string Command,
     string? File,
     bool Exists,
+    bool Missing,
     string Publisher,
     string? Signer,
     bool Enabled,
     bool ChangeBlocked,
     string Location,
-    string Approved)
-{
-    /// <summary>Identifica la entrada entre escaneos.</summary>
-    public string Id => $"{Location}|{EntryName}";
-}
+    string Approved);
 
 /// <summary>
 /// Los programas que se abren al encender el ordenador, de los mismos sitios que mira el Administrador de tareas: las
@@ -120,7 +119,7 @@ public static class StartupPrograms
                 var name = Readable(package.DisplayName) ?? family.Split('_')[0];
                 var publisher = Readable(package.PublisherDisplayName) ?? "";
                 var logo = LogoOf(package);
-                entries.Add(new StartupEntry(StartupSource.Package, false, name, taskId, family, logo, true, publisher, null,
+                entries.Add(new StartupEntry(StartupSource.Package, false, name, taskId, family, logo, true, false, publisher, null,
                     state is 2 or 4, state is 3 or 4, $@"HKCU\{AppTasksKey}\{family}", ""));
             }
         }
@@ -130,6 +129,8 @@ public static class StartupPrograms
         string location, string approved)
     {
         var exists = file is not null && System.IO.File.Exists(file);
+        // Solo se da por roto si la orden da una ruta completa que no existe: si no se sabe qué programa abre, no.
+        var missing = !exists && file is not null && Path.IsPathRooted(file);
         string name = entryName, publisher = "";
         string? signer = null;
         if (exists)
@@ -147,10 +148,10 @@ public static class StartupPrograms
             // Los archivos de Windows se firman en catálogos aparte: no se mira su firma.
             if (!file!.StartsWith(WindowsFolder + "\\", StringComparison.OrdinalIgnoreCase) || file.Contains(@"\DriverStore\", StringComparison.OrdinalIgnoreCase))
             {
-                signer = Authenticode.SignerOf(file);
+                signer = Authenticode.SignerOf(file) ?? "";
             }
         }
-        return new StartupEntry(source, allUsers, name, entryName, command, file, exists, publisher, signer, enabled, false, location, approved);
+        return new StartupEntry(source, allUsers, name, entryName, command, file, exists, missing, publisher, signer, enabled, false, location, approved);
     }
 
     // ---- Activar, desactivar y quitar ----
@@ -176,10 +177,13 @@ public static class StartupPrograms
         key.SetValue(entry.EntryName, value, RegistryValueKind.Binary);
     }
 
-    /// <summary>Quita una entrada cuyo programa ya no existe: el valor del registro o el acceso directo, y su estado.</summary>
+    /// <summary>
+    /// Quita una entrada cuyo programa ya no existe: el valor del registro (lo que tenía queda en el registro de Overhaul,
+    /// para poder volver a crearlo) o el acceso directo (a la papelera), y su estado.
+    /// </summary>
     public static void Remove(StartupEntry entry)
     {
-        if (entry.Exists || entry.Source == StartupSource.Package) throw new InvalidOperationException("solo se quitan las entradas cuyo programa ya no existe");
+        if (!entry.Missing || entry.Source == StartupSource.Package) throw new InvalidOperationException("solo se quitan las entradas cuyo programa ya no existe");
         using var root = RegistryKey.OpenBaseKey(entry.AllUsers ? RegistryHive.LocalMachine : RegistryHive.CurrentUser, RegistryView.Registry64);
         if (entry.Source == StartupSource.Registry)
         {
@@ -189,7 +193,7 @@ public static class StartupPrograms
         }
         else
         {
-            System.IO.File.Delete(Path.Combine(entry.Location, entry.EntryName));
+            RecycleBin.Send(Path.Combine(entry.Location, entry.EntryName));
         }
         using var approved = root.OpenSubKey($@"{ApprovedKey}\{entry.Approved}", writable: true);
         approved?.DeleteValue(entry.EntryName, throwOnMissingValue: false);
@@ -204,11 +208,14 @@ public static class StartupPrograms
         return key?.GetValue(name) is not byte[] { Length: > 0 } value || (value[0] & 1) == 0;
     }
 
+    private static readonly string[] ProgramExtensions = [".exe", ".com", ".bat", ".cmd"];
+
     /// <summary>
     /// El programa de una línea de órdenes: entre comillas, o el trozo más largo que exista si lleva espacios sin
-    /// comillas («C:\Program Files\x.exe -b»). Con rundll32, la DLL que abre.
+    /// comillas («C:\Program Files\x.exe -b»). Con rundll32, la DLL que abre. Si no se encuentra, la ruta completa que
+    /// pide (para decir que ya no existe) o null si no se sabe cuál es (un nombre suelto que no está en ningún sitio).
     /// </summary>
-    internal static string? ExecutableOf(string command)
+    private static string? ExecutableOf(string command)
     {
         var text = Environment.ExpandEnvironmentVariables(command.Trim());
         string? file = null;
@@ -216,9 +223,10 @@ public static class StartupPrograms
         if (text.StartsWith('"'))
         {
             var end = text.IndexOf('"', 1);
-            file = Resolve(end > 1 ? text[1..end] : text[1..]);
+            var quoted = end > 1 ? text[1..end] : text[1..];
+            file = Resolve(quoted);
             rest = end > 1 ? text[(end + 1)..].Trim() : "";
-            if (file is null) return end > 1 ? text[1..end] : null;
+            if (file is null) return Path.IsPathRooted(quoted) ? quoted : null;
         }
         else
         {
@@ -229,18 +237,36 @@ public static class StartupPrograms
                 file = Resolve(string.Join(' ', parts[..i]));
                 if (file is not null) rest = string.Join(' ', parts[i..]);
             }
-            if (file is null) return Path.IsPathRooted(parts[0]) ? parts[0] : null;
+            if (file is null) return MissingPath(parts);
         }
 
         if (Path.GetFileName(file).Equals("rundll32.exe", StringComparison.OrdinalIgnoreCase) && rest.Length > 0)
         {
             var dll = rest.Trim('"').Split(',')[0].Trim('"', ' ');
-            return Resolve(dll) ?? dll;
+            return Resolve(dll) ?? (Path.IsPathRooted(dll) ? dll : null);
         }
         return file;
     }
 
-    /// <summary>La ruta completa de un programa: tal cual, con .exe o buscado en System32, Windows y el PATH.</summary>
+    /// <summary>
+    /// De una orden sin comillas cuyo programa no existe, la ruta completa del programa: hasta el primer trozo que acaba
+    /// en .exe («C:\Program Files\x\x.exe -b» → «C:\Program Files\x\x.exe»). Null si no es una ruta completa.
+    /// </summary>
+    private static string? MissingPath(string[] parts)
+    {
+        if (!Path.IsPathRooted(parts[0])) return null;
+        for (var i = 1; i <= parts.Length; i++)
+        {
+            var candidate = string.Join(' ', parts[..i]);
+            if (ProgramExtensions.Any(e => candidate.EndsWith(e, StringComparison.OrdinalIgnoreCase))) return candidate;
+        }
+        return parts.Length == 1 ? parts[0] : null;
+    }
+
+    /// <summary>
+    /// La ruta completa de un programa: tal cual, con .exe, buscado en System32, Windows y el PATH o, con un nombre suelto,
+    /// en App Paths del registro (donde muchos programas apuntan dónde están instalados).
+    /// </summary>
     private static string? Resolve(string candidate)
     {
         candidate = candidate.Trim();
@@ -260,6 +286,26 @@ public static class StartupPrograms
                 }
                 catch (ArgumentException) { }
             }
+        }
+        return Path.IsPathRooted(candidate) || candidate.Contains('\\') ? null : AppPath(candidate);
+    }
+
+    /// <summary>Dónde está un programa según App Paths (de tu usuario o de todos), si existe.</summary>
+    private static string? AppPath(string name)
+    {
+        var exe = name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? name : name + ".exe";
+        foreach (var hive in new[] { Registry.CurrentUser, Registry.LocalMachine })
+        {
+            try
+            {
+                using var key = hive.OpenSubKey($@"Software\Microsoft\Windows\CurrentVersion\App Paths\{exe}");
+                if (key?.GetValue(null) is string path)
+                {
+                    path = Environment.ExpandEnvironmentVariables(path.Trim().Trim('"'));
+                    if (path.Length > 0 && System.IO.File.Exists(path)) return Path.GetFullPath(path);
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException or System.Security.SecurityException or IOException) { }
         }
         return null;
     }

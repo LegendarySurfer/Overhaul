@@ -41,8 +41,14 @@ public sealed class StartupItem : INotifyPropertyChanged
     /// <summary>Si se puede tocar: las de todos los usuarios piden administrador, y las de una directiva no se pueden cambiar.</summary>
     public bool CanChange { get; }
 
-    public bool IsBroken => !Entry.Exists;
+    /// <summary>Su programa ya no existe (la orden da una ruta completa que no está): se puede quitar.</summary>
+    public bool IsBroken => Entry.Missing;
     public bool ShowSwitch => !IsBroken;
+
+    /// <summary>Se puede quitar si está rota y se puede tocar (las de todos los usuarios piden administrador).</summary>
+    public bool CanRemove => IsBroken && CanChange;
+
+    public string RemoveName => $"Quitar la entrada de {Name}";
 
     /// <summary>Quién lo hace, la firma y dónde está apuntado.</summary>
     public string Details
@@ -51,8 +57,10 @@ public sealed class StartupItem : INotifyPropertyChanged
         {
             var parts = new List<string>();
             if (Entry.Publisher.Length > 0) parts.Add(Entry.Publisher);
-            if (Entry.Signer is { } signer && !signer.Equals(Entry.Publisher, StringComparison.OrdinalIgnoreCase)) parts.Add($"firmado por {signer}");
-            else if (Entry.Signer is not null) parts.Add("firmado");
+            if (Entry.Signer is { Length: > 0 } signer && !signer.Equals(Entry.Publisher, StringComparison.OrdinalIgnoreCase)) parts.Add($"firmado por {signer}");
+            else if (Entry.Signer is { Length: > 0 }) parts.Add("firmado");
+            else if (Entry.Signer is not null) parts.Add("sin firma válida");
+            if (Entry.Source != StartupSource.Package && !Entry.Exists && !Entry.Missing) parts.Add("no se sabe qué programa abre");
             parts.Add(Entry.Source switch
             {
                 StartupSource.Package => "app de la Microsoft Store",
@@ -67,7 +75,16 @@ public sealed class StartupItem : INotifyPropertyChanged
     /// <summary>La orden que se ejecuta (en la descripción emergente).</summary>
     public string Tooltip => Entry.Command;
 
-    public string BrokenText => $"El programa ya no existe ({Entry.File ?? Entry.Command}): esta entrada no abre nada y se puede quitar.";
+    public string BrokenText => $"El programa ya no existe ({Entry.File ?? Entry.Command}): esta entrada no abre nada y se puede quitar." +
+                                (CanChange ? "" : " Como es para todos los usuarios, para quitarla hay que abrir Overhaul con permisos de administrador.");
+
+    /// <summary>Para el Narrador, junto al interruptor: la recomendación, para qué sirve y quién lo hace.</summary>
+    public string SpokenHelp => string.Join(". ", new[]
+    {
+        CanDisableAdvice ? "Se puede desactivar" : KeepAdvice ? "Mejor dejarlo" : "",
+        Description.TrimEnd('.'),
+        Details,
+    }.Where(part => part.Length > 0));
 
     /// <summary>
     /// El interruptor. El cambio se aplica al momento, pero fuera de la actualización del enlace: así se puede preguntar
@@ -128,7 +145,8 @@ public sealed class StartupState : INotifyPropertyChanged
     {
         get
         {
-            if (!IsLoaded) return _scanning ? "Mirando qué programas se abren al iniciar…" : "Pulsa «Ver programas» para ver cuáles se abren al encender el ordenador.";
+            // Mientras lee la primera vez no dice nada: debajo ya sale «Mirando qué programas se abren al iniciar…».
+            if (!IsLoaded) return _scanning ? "" : "Pulsa «Ver programas» para ver cuáles se abren al iniciar sesión.";
             if (Items.Count == 0) return "No se abre ningún programa al iniciar sesión.";
             var on = Items.Count(i => i.IsEnabled && !i.IsBroken);
             var text = $"{(on == 1 ? "Se abre 1 programa" : $"Se abren {on} programas")} al iniciar sesión" +
@@ -138,6 +156,8 @@ public sealed class StartupState : INotifyPropertyChanged
             return text;
         }
     }
+
+    public bool HasSummaryText => SummaryText.Length > 0;
 
     public string Result { get; private set; } = "";
     public bool HasResult => Result.Length > 0;
@@ -151,9 +171,11 @@ public sealed class StartupState : INotifyPropertyChanged
         Refresh();
         try
         {
-            var entries = await Task.Run(StartupPrograms.Read);
+            // Los iconos también se sacan aquí, fuera del hilo de la interfaz: con un programa en una unidad de red o en un
+            // USB desconectado, Windows puede tardar en darlos.
+            var entries = await Task.Run(() => StartupPrograms.Read().Select(e => (Entry: e, Info: StartupCatalog.Find(e), Icon: IconOf(e))).ToList());
             Items = entries
-                .Select(e => new StartupItem(e, StartupCatalog.Find(e), IconOf(e), CanChangeEntry(e)))
+                .Select(e => new StartupItem(e.Entry, e.Info, e.Icon, CanChangeEntry(e.Entry)))
                 .OrderBy(i => i.IsBroken)
                 .ThenBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
@@ -208,24 +230,39 @@ public sealed class StartupState : INotifyPropertyChanged
         {
             item.Revert();
             Log.Warning($"No se ha podido {(enabled ? "activar" : "desactivar")} «{item.Name}» al iniciar: {ex.Message}");
-            SetResult($"No se ha podido {(enabled ? "activar" : "desactivar")} «{item.Name}»: {ex.Message}", false);
+            SetResult($"No se ha podido {(enabled ? "activar" : "desactivar")} «{item.Name}»: {ErrorText(ex)}.", false);
         }
     }
+
+    /// <summary>El error para el usuario: los de .NET vienen en inglés, los nuestros (InvalidOperationException), en español.</summary>
+    private static string ErrorText(Exception ex) => ex switch
+    {
+        UnauthorizedAccessException or System.Security.SecurityException => "Windows no ha dado permiso para cambiarlo (acceso denegado)",
+        InvalidOperationException => ex.Message.TrimEnd('.'),
+        _ => "Windows no ha dejado tocar el archivo o la clave del registro (los detalles están en el registro de Overhaul)",
+    };
 
     /// <summary>Quita una entrada rota (su programa ya no existe) y vuelve a leer la lista.</summary>
     public async Task RemoveAsync(StartupItem item)
     {
-        if (!item.IsBroken) return;
+        if (!item.CanRemove) return;
+        var entry = item.Entry;
         try
         {
-            await Task.Run(() => StartupPrograms.Remove(item.Entry));
-            Log.Info($"Programas al iniciar: quitada la entrada rota «{item.Name}» ({item.Entry.Command}).");
-            SetResult($"Quitada la entrada de «{item.Name}», que ya no abría nada.", true);
+            await Task.Run(() => StartupPrograms.Remove(entry));
+            // Todo lo que tenía, para poder volver a crearla a mano.
+            Log.Info(entry.Source == StartupSource.Folder
+                ? $"Programas al iniciar: quitada la entrada rota «{item.Name}»: el acceso directo {Path.Combine(entry.Location, entry.EntryName)} " +
+                  $"(abría {entry.Command}) está en la papelera."
+                : $"Programas al iniciar: quitada la entrada rota «{item.Name}»: el valor «{entry.EntryName}» de {entry.Location}, que era {entry.Command}");
+            SetResult(entry.Source == StartupSource.Folder
+                ? $"Quitada la entrada de «{item.Name}», que ya no abría nada. Su acceso directo está en la papelera."
+                : $"Quitada la entrada de «{item.Name}», que ya no abría nada. Lo que tenía está apuntado en el registro de Overhaul.", true);
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException or InvalidOperationException)
         {
             Log.Warning($"No se ha podido quitar la entrada de «{item.Name}»: {ex.Message}");
-            SetResult($"No se ha podido quitar la entrada de «{item.Name}»: {ex.Message}", false);
+            SetResult($"No se ha podido quitar la entrada de «{item.Name}»: {ErrorText(ex)}.", false);
         }
         await ScanAsync(force: true);
     }
@@ -243,8 +280,8 @@ public sealed class StartupState : INotifyPropertyChanged
 
     private void Refresh()
     {
-        foreach (var name in new[] { nameof(Items), nameof(IsLoaded), nameof(IsScanning), nameof(HasItems), nameof(SummaryText), nameof(CanScan),
-                     nameof(ScanText) })
+        foreach (var name in new[] { nameof(Items), nameof(IsLoaded), nameof(IsScanning), nameof(HasItems), nameof(SummaryText), nameof(HasSummaryText),
+                     nameof(CanScan), nameof(ScanText) })
         {
             Notify(name);
         }

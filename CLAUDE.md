@@ -39,9 +39,8 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
 - **Auditoría por módulos** (funcionamiento, interfaz, fallos y limpieza de código, un módulo cada
   vez; al terminar cada uno se para y se da un resumen numerado con opciones, sin corregir nada
   hasta que el usuario elija):
-  - Hechos: Inicio, Ajustes (con Preparar USB), Ebook, Red e IoT, Apps, Equipo y Actualizar.
-  - **Mantenimiento, por pestañas:** hechas «Apps de Windows», «Liberar espacio», «Reparar discos» y
-    «Reparar Windows»; falta «Programas al iniciar».
+  - Hechos: Inicio, Ajustes (con Preparar USB), Ebook, Red e IoT, Apps, Equipo, Actualizar y
+    Mantenimiento (todas sus pestañas).
   - Código añadido después de auditar su módulo, sin auditar todavía: lo nuevo de Red del 15/12
     (ping continuo, diagnóstico, vigilar, UPnP, avisos, ficha y tráfico) y la reorganización de la
     carpeta `datos` (`JsonSections`, `Log`, `MachineData`, `Settings`, `OldDataCleanup`).
@@ -52,7 +51,8 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
     instalaciones reales de Windows Update, winget y la Store.
   - Equipo: la tarjeta de Discos (datos SMART y velocidad de lectura) y lo que tarda el TPM.
   - Apps: la instalación real de Hydra Launcher.
-  - Mantenimiento: «Programas al iniciar» como administrador, y quitar apps de Windows de verdad
+  - Mantenimiento: «Programas al iniciar» como administrador (los de todos los usuarios, las apps de la
+    Store, una directiva y quitar una entrada rota de verdad), y quitar apps de Windows de verdad
     como administrador (para todos los usuarios, que no vuelvan, Game Bar, Outlook y Dev Home).
     También como administrador: el borrado real de Liberar espacio (Windows Update, Windows.old y la
     papelera), revisar y reparar discos al reiniciar, y Reparar Windows (una pasada completa, con un

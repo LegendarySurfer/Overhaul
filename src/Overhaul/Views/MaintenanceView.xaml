@@ -38,9 +38,10 @@
                     </Grid>
                     <StackPanel Margin="12,0,16,0">
                         <TextBlock Text="Programas que se abren al encender el ordenador" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Text="{Binding SummaryText}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding SummaryText}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                   Visibility="{Binding HasSummaryText, Converter={StaticResource BoolToVisibility}}" />
                         <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                                   Text="Desactivar un programa no lo desinstala ni lo borra: solo deja de abrirse solo al iniciar sesión, y lo puedes volver a activar cuando quieras. Es lo mismo que la pestaña «Aplicaciones de arranque» del Administrador de tareas. Los cambios se notan la próxima vez que enciendas el ordenador." />
+                                   Text="Desactivar un programa no lo desinstala ni lo borra: solo deja de abrirse solo al iniciar sesión, y lo puedes volver a activar cuando quieras. Es lo mismo que la pestaña «Aplicaciones de arranque» del Administrador de tareas. Los cambios se notan la próxima vez que inicies sesión." />
                         <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
                                    Visibility="{Binding IsNotAdministrator, Converter={StaticResource BoolToVisibility}}"
                                    Text="Sin permisos de administrador solo se pueden cambiar los que son solo para tu usuario." />
@@ -48,6 +49,7 @@
                 </DockPanel>
 
                 <TextBlock Text="{Binding Result}" Margin="44,12,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
+                           AutomationProperties.LiveSetting="Polite"
                            Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
@@ -79,9 +81,10 @@
                             <DockPanel ToolTip="{Binding Tooltip}">
                                 <StackPanel DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Top">
                                     <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding IsEnabled}" IsEnabled="{Binding CanChange}"
-                                              AutomationProperties.Name="{Binding Name}"
+                                              AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding SpokenHelp}"
                                               Visibility="{Binding ShowSwitch, Converter={StaticResource BoolToVisibility}}" />
-                                    <Button Content="Quitar" Click="RemoveStartup_Click"
+                                    <Button Content="Quitar" Click="RemoveStartup_Click" IsEnabled="{Binding CanRemove}"
+                                            AutomationProperties.Name="{Binding RemoveName}" AutomationProperties.HelpText="{Binding BrokenText}"
                                             Visibility="{Binding IsBroken, Converter={StaticResource BoolToVisibility}}" />
                                 </StackPanel>
                                 <Grid DockPanel.Dock="Left" Width="32" Height="32" Margin="0,0,12,0" VerticalAlignment="Top">
