@@ -16,7 +16,7 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 | 🖥️ | Ficha del equipo | Informe completo del ordenador, listo para guardar o imprimir | 0.3 | ✅ |
 | 🔄 | Actualizar | Poner al día Windows y todas las aplicaciones | 0.4 | ✅ |
 | 📡 | Red e IoT | Encontrar los aparatos de tu red (sensores, cámaras, placas ESP32…) y hablar con tus placas por USB, sin instalar nada | 0.4 | ✅ |
-| 🗄️ | Copia de seguridad | Guardar tus cosas antes de formatear y recuperarlas después, y clonar un disco en otro | 0.5 | ⏳ |
+| 🗄️ | Backup | Una imagen de este Windows para ponerla en otro PC sin sistema, clonar un disco en otro, y guardar tus cosas antes de formatear | 0.5 | 🔨 |
 | 🧹 | Mantenimiento | Limpiar, reparar y acelerar Windows | 0.6 | 🧪 |
 | 📚 | Libros electrónicos | Ver los libros de tu Kindle, Kobo o PocketBook y añadir nuevos, convertidos para que se lean bien y con su portada | 0.7 | ✅ |
 | ⚙️ | Ajustes | Preferencias de Overhaul: siempre visible, transparencia y tema | 1.0 | ✅ |
@@ -179,17 +179,33 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 > «expulsa» aparatos por la fuerza: las técnicas que lo harían desde fuera (ARP, deautenticación) son poco fiables y pueden
 > tumbar toda la red, así que se queda fuera a propósito.
 
-## 🗄️ Copia de seguridad · versión 0.5
+## 🗄️ Backup · versión 0.5
 
+- [x] La pantalla, con dos pestañas: *Imagen del sistema* y *Clonar disco*. De momento es solo la interfaz: lee este
+  Windows y los discos (sin cambiar nada) y deja elegir, pero los botones «Crear imagen» y «Clonar» no se activan todavía
+- [ ] Imagen del sistema: copiar este Windows entero (programas, usuarios, archivos y ajustes) en un archivo, para
+  ponerlo en otro PC sin sistema. El plan:
+  - Captura con una instantánea (VSS) y `DISM /Capture-Image` (compresión rápida y comprobación), sin el archivo de
+    paginación, la hibernación ni los temporales. En un disco FAT32, se captura en C: y se parte en trozos de 3,8 GB
+  - Se guarda en `Imágenes del sistema\<equipo> <fecha>\`, con `imagen.wim` (o `.swm`), `imagen.json`, `RESTAURAR.cmd`
+    y `LEEME.txt`
+  - `RESTAURAR.cmd` se abre desde el instalador de Windows (Mayús+F10): detecta UEFI o BIOS, lista los discos (sin el USB
+    ni los que no caben), pide escribir BORRAR, crea las particiones (GPT o MBR), aplica la imagen, deja activos los
+    drivers de disco genéricos (AHCI y NVMe) para que arranque en otro hardware y crea el arranque con `bcdboot`.
+    Con `/simular` dice lo que haría sin tocar nada
+  - Sin sysprep: es el mismo Windows, y después se ponen los drivers del PC nuevo con *Actualizar › Drivers*
+  - Se prueba en Hyper-V (generación 1 y 2) antes de darlo por bueno
+  - Más adelante: que el USB de Ventoy lo abra solo, copiar también la partición de recuperación y un aviso en Inicio
+    después de restaurar
+- [ ] Clonar un disco en otro de verdad (la pantalla ya está): copiar el de origen en el de destino exactamente igual,
+  reduciendo o ampliando la partición más grande si el destino es de otro tamaño. Nunca deja elegir como destino el
+  disco del Windows en marcha ni el de Overhaul, avisa de que el destino se borra entero y pide escribir BORRAR
 - [ ] Copiar tus carpetas personales (Documentos, Escritorio, Imágenes…) al disco que elijas
 - [ ] Guardar la lista de aplicaciones instaladas
 - [ ] Guardar las redes Wi-Fi y sus contraseñas
 - [ ] Guardar la clave de Windows que trae la placa
 - [ ] Guardar los marcadores de los navegadores
 - [ ] Restaurarlo todo después de formatear
-- [ ] Clonar un disco en otro: Overhaul muestra los discos conectados, eliges primero el de origen y después el de
-  destino, y copia el primero en el segundo exactamente igual (particiones, Windows y archivos), para pasar a un disco
-  nuevo sin reinstalar nada. Avisa antes de que el destino se borra entero y comprueba que tiene sitio suficiente
 
 ## 🧹 Mantenimiento · versión 0.6
 

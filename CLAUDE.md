@@ -46,6 +46,9 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
   - No queda ninguna sin hacer: lo que se añada a partir de ahora se audita al terminarlo.
 - **Lo pendiente está en [docs/HOJA-DE-RUTA.md](docs/HOJA-DE-RUTA.md):** las casillas sin marcar.
   Red está terminada; de IoT queda grabar firmware en un ESP32 con esptool.
+- **Backup:** de momento solo la interfaz (pestañas *Imagen del sistema* y *Clonar disco*; leen los
+  discos sin cambiar nada, y «Crear imagen» y «Clonar» no se activan). El plan aprobado de la imagen
+  está en la hoja de ruta; no lo implementes sin que el usuario lo pida.
 - **Falta probar** (como administrador o con el aparato real):
   - Actualizar: HP Image Assistant en un HP profesional, Lenovo System Update en un ThinkPad, instalar
     con Dell Command | Update (su búsqueda ya está probada) y las instalaciones reales de Windows Update,

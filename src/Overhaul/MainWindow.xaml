@@ -37,8 +37,8 @@
         <DataTemplate DataType="{x:Type local:MaintenanceSection}">
             <views:MaintenanceView />
         </DataTemplate>
-        <DataTemplate DataType="{x:Type local:Section}">
-            <views:ComingSoonView />
+        <DataTemplate DataType="{x:Type local:BackupSection}">
+            <views:BackupView />
         </DataTemplate>
     </Window.Resources>
 

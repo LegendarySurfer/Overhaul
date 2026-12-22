@@ -135,7 +135,7 @@ internal static partial class SheetCollector
     private static extern bool GetFirmwareType(out int firmwareType);
 
     /// <summary>true si arranca en UEFI, false si en BIOS antigua (Legacy), null si no se sabe.</summary>
-    private static bool? FirmwareIsUefi()
+    internal static bool? FirmwareIsUefi()
     {
         try
         {
