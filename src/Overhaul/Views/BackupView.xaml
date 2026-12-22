@@ -146,7 +146,7 @@
                         <Button Content="Ver los discos" Style="{StaticResource AccentButtonStyle}" Click="CloneLoad_Click"
                                 ToolTip="Lee los discos del equipo. No cambia nada."
                                 Visibility="{Binding NeedsLoad, Converter={StaticResource BoolToVisibility}}" />
-                        <Button Content="Volver a mirar" Click="CloneLoad_Click"
+                        <Button Content="Volver a mirar" Click="CloneLoad_Click" IsEnabled="{Binding IsIdle}"
                                 AutomationProperties.Name="Volver a mirar los discos para clonar"
                                 Visibility="{Binding IsLoaded, Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>
@@ -172,13 +172,23 @@
                 </DockPanel>
             </Border>
 
+            <!-- Resultado (queda a la vista aunque se vuelvan a leer los discos) -->
+            <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE73E;" Margin="0,2,8,0" VerticalAlignment="Top"
+                               Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
+                    <TextBlock Text="{Binding ResultText}" TextWrapping="Wrap" />
+                </DockPanel>
+            </Border>
+
             <!-- 1. Origen -->
             <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="20,16,20,8"
                     Visibility="{Binding IsLoaded, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>
                     <TextBlock Text="1. Disco de origen" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock Text="El que quieres copiar. No se cambia nada en él." Style="{StaticResource SecondaryText}" Margin="0,2,0,4" />
-                    <ItemsControl ItemsSource="{Binding Sources}" ItemTemplate="{StaticResource ChoiceTemplate}" Focusable="False" />
+                    <TextBlock Text="El que quieres copiar. No se cambia nada en él (si el de destino es más pequeño, puede que su partición más grande se reduzca un rato; al terminar vuelve a su tamaño)."
+                               Style="{StaticResource SecondaryText}" Margin="0,2,0,4" TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{Binding Sources}" ItemTemplate="{StaticResource ChoiceTemplate}" Focusable="False" IsEnabled="{Binding IsIdle}" />
                 </StackPanel>
             </Border>
 
@@ -190,7 +200,7 @@
                     <TextBlock Text="El disco nuevo. Se borra entero antes de copiar." Style="{StaticResource SecondaryText}" Margin="0,2,0,4" />
                     <TextBlock Text="Elige primero el disco de origen." Margin="0,6,0,8" TextWrapping="Wrap"
                                Visibility="{Binding NeedsSource, Converter={StaticResource BoolToVisibility}}" />
-                    <ItemsControl ItemsSource="{Binding Destinations}" ItemTemplate="{StaticResource ChoiceTemplate}" Focusable="False"
+                    <ItemsControl ItemsSource="{Binding Destinations}" ItemTemplate="{StaticResource ChoiceTemplate}" Focusable="False" IsEnabled="{Binding IsIdle}"
                                   Visibility="{Binding HasSource, Converter={StaticResource BoolToVisibility}}" />
                     <TextBlock Text="No hay ningún otro disco conectado: conecta el disco nuevo y pulsa «Volver a mirar»." Margin="0,6,0,8"
                                TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}">
@@ -218,17 +228,22 @@
                     <TextBlock Text="3. Clonar" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <TextBlock Text="{Binding SummaryText}" Margin="0,6,0,0" TextWrapping="Wrap" />
                     <CheckBox Content="Ampliar la partición más grande hasta llenar el disco nuevo" Margin="0,10,0,0"
-                              IsChecked="{Binding ExpandLargestPartition}"
+                              IsChecked="{Binding ExpandLargestPartition}" IsEnabled="{Binding IsIdle}"
                               Visibility="{Binding CanExpand, Converter={StaticResource BoolToVisibility}}" />
                     <TextBlock Text="Para confirmar que el disco de destino se puede borrar, escribe BORRAR:" Margin="0,12,0,0" TextWrapping="Wrap" />
                     <DockPanel Margin="0,6,0,0">
                         <Button DockPanel.Dock="Right" Content="Clonar" Style="{StaticResource AccentButtonStyle}" MinWidth="120"
-                                IsEnabled="{Binding CanClone}" />
+                                IsEnabled="{Binding CanClone}" Click="Clone_Click" />
                         <TextBox Text="{Binding ConfirmText, UpdateSourceTrigger=PropertyChanged}" Width="200" HorizontalAlignment="Left"
-                                 AutomationProperties.Name="Escribe BORRAR para confirmar" />
+                                 IsEnabled="{Binding IsIdle}" AutomationProperties.Name="Escribe BORRAR para confirmar" />
                     </DockPanel>
-                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,10,0,0"
-                               Text="Clonar aún no está terminado: de momento solo está la pantalla." />
+                    <TextBlock Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                               Visibility="{Binding NotAdministrator, Converter={StaticResource BoolToVisibility}}"
+                               Text="Para clonar hay que abrir Overhaul como administrador." />
+                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,10,0,0" TextWrapping="Wrap"
+                               Text="Puedes seguir usando el PC mientras tanto, pero lo que cambies a partir de ahora puede no ir en la copia. Si el disco de origen está cifrado con BitLocker, la copia va sin cifrar. El progreso sale en la barra de abajo, y se puede cancelar: el disco de destino se queda vacío." />
+                    <TextBlock Text="{Binding CloneError}" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                               Visibility="{Binding HasCloneError, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
             </Border>
         </StackPanel>

@@ -51,8 +51,11 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
   La imagen está hecha (instantánea VSS + wimgapi; RESTAURAR.cmd para el instalador de Windows),
   revisada por un agente y corregido lo que encontró, sin probar todavía como administrador ni
   restaurada en Hyper-V. RESTAURAR.cmd se prueba con `/simular` y un diskpart falso: nunca lanzar el
-  diskpart de verdad desde aquí (pide permiso de administrador). Clonar disco: de momento solo la
-  pantalla («Clonar» no se activa).
+  diskpart de verdad desde aquí (pide permiso de administrador). Clonar disco está hecho (instantánea
+  + solo lo usado en NTFS, tabla nueva al final, bcdboot /s, reducir el origen si el destino es más
+  pequeño), revisado por un agente y corregido lo que encontró, sin probar como administrador: aquí
+  solo se prueba sin escribir en discos (planes, tablas GPT/MBR con un validador en Python, mapa de
+  bits con mapas inventados, volúmenes del disco y la copia con progreso entre dos archivos).
 - **Falta probar** (como administrador o con el aparato real):
   - Actualizar: HP Image Assistant en un HP profesional, Lenovo System Update en un ThinkPad, instalar
     con Dell Command | Update (su búsqueda ya está probada) y las instalaciones reales de Windows Update,

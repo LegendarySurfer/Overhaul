@@ -38,7 +38,7 @@ internal static class SdCardWriter
         Action<string, double?> progress, CancellationToken token)
     {
         var path = $@"\\.\PhysicalDrive{diskNumber}";
-        var locks = LockVolumes(diskNumber);
+        var locks = DiskVolumes.Lock(diskNumber, "la tarjeta");
         try
         {
             long written;
@@ -209,107 +209,6 @@ internal static class SdCardWriter
     private static string Speed(long bytes, TimeSpan elapsed) =>
         elapsed.TotalSeconds >= 2 ? $" ({ByteSize.Amount((long)(bytes / elapsed.TotalSeconds))}/s)" : "";
 
-    /// <summary>
-    /// Bloquea y desmonta los volúmenes del disco, para que Windows (o el Explorador) no los toque mientras se graba: sin
-    /// eso, Windows no deja escribir en ellos. Los bloqueos duran hasta cerrar los handles. Si alguno no se deja bloquear
-    /// (algo lo tiene abierto), se para antes de tocar nada.
-    /// </summary>
-    private static List<SafeFileHandle> LockVolumes(int diskNumber)
-    {
-        var handles = new List<SafeFileHandle>();
-        try
-        {
-            foreach (var volume in VolumesOf(diskNumber))
-            {
-                SafeFileHandle handle;
-                try
-                {
-                    handle = Open(volume, GenericRead | GenericWrite, 0);
-                }
-                catch (Win32Exception ex) when (ex.NativeErrorCode is 2 or 3)
-                {
-                    continue; // Ya no está (lo ha desmontado Windows).
-                }
-                handles.Add(handle);
-                var locked = false;
-                for (var i = 0; i < 10 && !(locked = DeviceIoControl(handle, FsctlLockVolume, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero)); i++)
-                {
-                    Thread.Sleep(300);
-                }
-                if (!locked)
-                {
-                    Log.Warning($"El volumen {volume} no se deja bloquear: algo lo tiene abierto.");
-                    throw new IOException("Hay algo abierto en la tarjeta (una ventana del Explorador, un archivo o el antivirus): ciérralo y vuelve a intentarlo. No se ha borrado nada.");
-                }
-                if (!DeviceIoControl(handle, FsctlDismountVolume, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero))
-                {
-                    Log.Debug($"No se ha podido desmontar {volume}: {new Win32Exception(Marshal.GetLastWin32Error()).Message}");
-                }
-            }
-            return handles;
-        }
-        catch
-        {
-            foreach (var handle in handles) handle.Dispose();
-            throw;
-        }
-    }
-
-    /// <summary>
-    /// Los volúmenes que están en el disco: los de sus particiones y, recorriendo todos los volúmenes del equipo, los que
-    /// no tienen partición (una tarjeta formateada sin tabla de particiones).
-    /// </summary>
-    private static List<string> VolumesOf(int diskNumber)
-    {
-        var volumes = Wmi.Query($"SELECT AccessPaths FROM MSFT_Partition WHERE DiskNumber = {diskNumber}", @"root\Microsoft\Windows\Storage")
-            .SelectMany(p => p.Value("AccessPaths") as string[] ?? [])
-            .Where(p => p.StartsWith(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase))
-            .Select(p => @"\\.\" + p[4..].TrimEnd('\\'))
-            .ToList();
-
-        var name = new char[64];
-        var find = FindFirstVolumeW(name, name.Length);
-        if (find != new IntPtr(-1))
-        {
-            try
-            {
-                do
-                {
-                    var path = @"\\.\" + new string(name, 0, Array.IndexOf(name, '\0'))[4..].TrimEnd('\\');
-                    if (IsOnDisk(path, diskNumber)) volumes.Add(path);
-                } while (FindNextVolumeW(find, name, name.Length));
-            }
-            finally
-            {
-                FindVolumeClose(find);
-            }
-        }
-        return volumes.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-    }
-
-    /// <summary>Si el volumen está en ese disco (IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS).</summary>
-    private static bool IsOnDisk(string volume, int diskNumber)
-    {
-        using var handle = CreateFileW(volume, 0, FileShareRead | FileShareWrite, IntPtr.Zero, OpenExisting, 0, IntPtr.Zero);
-        if (handle.IsInvalid) return false;
-        const int size = 8 + 24 * 32;
-        var buffer = Marshal.AllocHGlobal(size);
-        try
-        {
-            if (!DeviceIoControl(handle, IoctlVolumeGetVolumeDiskExtents, IntPtr.Zero, 0, buffer, size, out _, IntPtr.Zero)) return false;
-            var count = Math.Min(Marshal.ReadInt32(buffer), 32);
-            for (var i = 0; i < count; i++)
-            {
-                if (Marshal.ReadInt32(buffer, 8 + 24 * i) == diskNumber) return true;
-            }
-            return false;
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(buffer);
-        }
-    }
-
     /// <summary>Vacía la caché de escritura de un volumen («E:\»), para que lo escrito esté ya en la tarjeta al quitarla.</summary>
     public static void FlushVolume(string root)
     {
@@ -347,21 +246,7 @@ internal static class SdCardWriter
     private const uint FileShareWrite = 2;
     private const uint OpenExisting = 3;
     private const uint FileFlagWriteThrough = 0x80000000;
-    private const uint FsctlLockVolume = 0x00090018;
-    private const uint FsctlDismountVolume = 0x00090020;
     private const uint IoctlDiskUpdateProperties = 0x00070140;
-    private const uint IoctlVolumeGetVolumeDiskExtents = 0x00560000;
-
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    private static extern IntPtr FindFirstVolumeW([Out] char[] volumeName, int length);
-
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool FindNextVolumeW(IntPtr find, [Out] char[] volumeName, int length);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool FindVolumeClose(IntPtr find);
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     private static extern SafeFileHandle CreateFileW(string fileName, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr template);

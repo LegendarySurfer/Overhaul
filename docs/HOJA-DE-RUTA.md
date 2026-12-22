@@ -225,9 +225,28 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
   restaurarla en Hyper-V (generación 1 y 2) y en otro PC
 - [ ] Más adelante: que el USB de Ventoy lo abra solo, copiar también la partición de recuperación y un aviso en
   Inicio después de restaurar
-- [ ] Clonar un disco en otro de verdad (la pantalla ya está): copiar el de origen en el de destino exactamente igual,
-  reduciendo o ampliando la partición más grande si el destino es de otro tamaño. Nunca deja elegir como destino el
-  disco del Windows en marcha ni el de Overhaul, avisa de que el destino se borra entero y pide escribir BORRAR
+- [x] Clonar un disco en otro: el destino queda con las mismas particiones y lo mismo dentro, y Windows arranca desde él
+  - Nunca deja elegir como destino el disco del Windows en marcha ni el de Overhaul; avisa de que el destino se borra
+    entero, pide escribir BORRAR y, justo antes de empezar, comprueba que los discos siguen siendo los elegidos
+  - Las particiones NTFS se copian desde una instantánea (aunque Windows las esté usando) y solo lo que está en uso; las
+    demás (EFI, reservada…), enteras. Una con letra que no admite instantáneas (FAT32, exFAT) se bloquea mientras se
+    copia, y si algo la tiene abierta, se para. La tabla de particiones se escribe al final: si se cancela o falla, el
+    destino queda vacío. Con el progreso en la barra de abajo y cancelable; el PC no se suspende mientras tanto
+  - Los dos discos se abren y se comprueban antes de empezar, y el destino se bloquea antes de reducir el origen: si
+    mientras tanto se desconecta un disco y otro coge su número, no se escribe en el que no es
+  - El disco nuevo lleva identificadores nuevos (pueden estar los dos conectados): al terminar se rehace su arranque con
+    `bcdboot` (sin tocar el arranque de este PC), se borran de su registro las letras de este PC para que su Windows
+    salga como C: y se apunta su entorno de recuperación
+  - Si el destino es más pequeño, la partición más grande del origen se reduce con Windows mientras se copia y luego
+    vuelve a su tamaño (si Windows no la deja tan pequeña, no se empieza). Si es más grande, la de la copia se puede
+    ampliar; las particiones de después (recuperación) van al final del disco
+  - No se puede: discos dinámicos, Espacios de almacenamiento, MBR con particiones lógicas ni discos con distinto tamaño
+    de sector. Si el origen está cifrado con BitLocker, la copia va sin cifrar
+- [ ] Probar Clonar como administrador: a un disco igual, a uno más grande (ampliando y sin ampliar) y a uno más
+  pequeño; cancelar a mitad; arrancar desde la copia (con el disco viejo quitado y con los dos puestos). Lo más fácil:
+  clonar a un disco virtual (Administración de discos › Crear VHD) y arrancarlo en Hyper-V. En la copia, mirar con
+  `reagentc /info` que la recuperación de Windows sale activada: si no (su `ReAgent.xml` apunta a los identificadores
+  del disco viejo), que la copia la vuelva a activar sola al primer arranque (`reagentc /disable` y `/enable`)
 
 > Backup se queda en estas dos cosas: copiar este Windows y clonar un disco. Guardar carpetas, apps, Wi-Fi, clave y
 > marcadores por separado queda fuera.

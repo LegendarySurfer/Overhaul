@@ -34,7 +34,7 @@ internal sealed class ShadowCopy : IDisposable
         input["Context"] = "ClientAccessible";
         using var output = shadowClass.InvokeMethod("Create", input, null);
         var code = Convert.ToUInt32(output["ReturnValue"]);
-        if (code != 0) throw new InvalidOperationException(Explain(code));
+        if (code != 0) throw new InvalidOperationException(Explain(code, volume is [_, ':', ..] ? volume[..2] : "el volumen"));
         var id = (string)output["ShadowID"];
         try
         {
@@ -119,12 +119,12 @@ internal sealed class ShadowCopy : IDisposable
         }
     }
 
-    /// <summary>Los errores de Win32_ShadowCopy.Create, explicados.</summary>
-    private static string Explain(uint code) => code switch
+    /// <summary>Los errores de Win32_ShadowCopy.Create, explicados. name: «C:», «D:» o «el volumen».</summary>
+    private static string Explain(uint code, string name) => code switch
     {
         1 => "Windows no deja hacer la instantánea: abre Overhaul como administrador.",
-        6 => "No hay sitio en C: para la instantánea: libera espacio (Mantenimiento › Liberar espacio) y vuelve a intentarlo.",
-        8 => "Hay demasiadas instantáneas de C: (puntos de restauración): borra alguna y vuelve a intentarlo.",
+        6 => $"No hay sitio en {name} para la instantánea: libera espacio (Mantenimiento › Liberar espacio) y vuelve a intentarlo.",
+        8 => $"Hay demasiadas instantáneas de {name} (puntos de restauración): borra alguna y vuelve a intentarlo.",
         9 or 7 => "Windows está haciendo otra instantánea o copia de seguridad: espera a que termine y vuelve a intentarlo.",
         4 or 5 => "Este volumen no admite instantáneas.",
         10 or 11 or 12 => "El servicio de instantáneas de Windows (VSS) ha fallado: reinicia el equipo y vuelve a intentarlo.",
