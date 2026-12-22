@@ -27,7 +27,8 @@ public sealed record DeviceDriver(
 
 /// <summary>El equipo: su nombre para mostrar, la marca, si es portátil y la BIOS.</summary>
 /// <param name="Brand">Fabricante del equipo, normalizado (Dell, HP, Lenovo…); vacío si no se sabe.</param>
-public sealed record DriverMachine(string Name, string Brand, bool IsLaptop, string BiosVersion, DateTime? BiosDate);
+/// <param name="IsCustomBuilt">Montado por piezas: sin modelo de equipo, solo con el de la placa base.</param>
+public sealed record DriverMachine(string Name, string Brand, bool IsLaptop, string BiosVersion, DateTime? BiosDate, bool IsCustomBuilt);
 
 public sealed record DriverInventory(DriverMachine Machine, IReadOnlyList<DeviceDriver> Devices);
 
@@ -122,8 +123,14 @@ internal static partial class DriverScanner
 
     private static IEnumerable<string> Strings(object? value) => value is string[] items ? items.Where(i => i.Length > 0) : [];
 
-    /// <summary>El equipo (marca, modelo, BIOS) no cambia mientras Overhaul está abierto: se lee una vez.</summary>
-    private static readonly Lazy<DriverMachine> Machine = new(ReadMachine);
+    /// <summary>
+    /// El equipo (marca, modelo, BIOS) no cambia mientras Overhaul está abierto: se lee una vez. Si falla, no se guarda el
+    /// error: se vuelve a intentar la vez siguiente.
+    /// </summary>
+    private static readonly Lazy<DriverMachine> Machine = new(ReadMachine, LazyThreadSafetyMode.PublicationOnly);
+
+    /// <summary>El equipo, sin leer sus drivers (la primera vez consulta WMI: llámalo fuera del hilo de la ventana).</summary>
+    public static DriverMachine ReadMachineInfo() => Machine.Value;
 
     private static DriverMachine ReadMachine()
     {
@@ -133,7 +140,8 @@ internal static partial class DriverScanner
 
         // En un equipo montado por piezas no hay modelo («System Product Name»): se muestra la placa base.
         var name = MachineInfo.Clean(system.Text("Model")).Length > 0 ? MachineInfo.DetectManufacturerModel(system) : "";
-        if (name.Length == 0 || name == MachineInfo.NotAvailable)
+        var customBuilt = name.Length == 0 || name == MachineInfo.NotAvailable;
+        if (customBuilt)
         {
             var board = Wmi.First("SELECT Manufacturer, Product FROM Win32_BaseBoard");
             var boardName = string.Join(" ", new[] { ShortVendor(MachineInfo.Clean(board.Text("Manufacturer"))), MachineInfo.Clean(board.Text("Product")) }
@@ -150,7 +158,7 @@ internal static partial class DriverScanner
         }
 
         return new DriverMachine(name, brand, isLaptop,
-            MachineInfo.Clean(bios.Text("SMBIOSBIOSVersion")), Wmi.Date(bios.Text("ReleaseDate")));
+            MachineInfo.Clean(bios.Text("SMBIOSBIOSVersion")), Wmi.Date(bios.Text("ReleaseDate")), customBuilt);
     }
 
     /// <summary>La marca del equipo, normalizada: «Dell Inc.» → Dell, «Hewlett-Packard» → HP, «LENOVO» → Lenovo.</summary>

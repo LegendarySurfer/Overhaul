@@ -112,9 +112,9 @@ public static partial class AppInstaller
             _ => Task.FromResult(Fail(app, "no se sabe instalarla así (las de Ninite van todas juntas)")),
         };
 
-    /// <summary>Progreso de una descarga: ocupa el primer 70 % de la parte de la barra que le toca a la app.</summary>
-    private static Action<long, long?> DownloadProgress(CatalogApp app, TaskContext context, double start, double share) =>
-        (done, total) => context.Report($"{app.Name}: descargando ({ByteSize.Amount(done)}{(total is { } t ? $" de {ByteSize.Amount(t)}" : "")})",
+    /// <summary>Progreso de una descarga: ocupa el primer 70 % de la parte de la barra que le toca (de start a start + share).</summary>
+    private static Action<long, long?> DownloadProgress(string name, TaskContext context, double start, double share) =>
+        (done, total) => context.Report($"{name}: descargando ({ByteSize.Amount(done)}{(total is { } t ? $" de {ByteSize.Amount(t)}" : "")})",
             total is { } size && size > 0 ? start + share * 0.7 * done / size : null);
 
     // ---- ArtCraft ----
@@ -131,7 +131,7 @@ public static partial class AppInstaller
             Log.Info($"{app.Name} {release.Version}: descargando {release.FileName}…");
 
             file = Path.Combine(folder, SafeFileName(release.FileName));
-            await Web.DownloadAsync(release.Url, file, DownloadProgress(app, context, start, share), token);
+            await Web.DownloadAsync(release.Url, file, DownloadProgress(app.Name, context, start, share), token);
             context.Report($"{app.Name}: comprobando la descarga…", start + share * 0.7);
             using var locked = LockInstaller(file);
             if (Convert.ToHexStringLower(await SHA256.HashDataAsync(locked, token)) != release.Sha256)
@@ -264,7 +264,7 @@ public static partial class AppInstaller
             Log.Info($"{app.Name} {release.Version}: descargando {release.FileName}…");
 
             file = Path.Combine(folder, SafeFileName(release.FileName));
-            await Web.DownloadAsync(release.Url, file, DownloadProgress(app, context, start, share), token);
+            await Web.DownloadAsync(release.Url, file, DownloadProgress(app.Name, context, start, share), token);
 
             context.Report($"{app.Name}: comprobando la descarga…", start + share * 0.7);
             using var locked = LockInstaller(file);
@@ -274,7 +274,7 @@ public static partial class AppInstaller
             }
 
             context.Report($"{app.Name}: instalando…", start + share * 0.75);
-            var exitCode = await RunSilentSetupAsync(file, "/S", app.Name, token);
+            var exitCode = await RunSilentSetupAsync(file, ["/S"], app.Name, token);
             if (exitCode != 0) return Fail(app, $"el instalador ha terminado con el código {exitCode}");
 
             // El instalador no informa de nada más: se comprueba que la app aparece entre los programas instalados.
@@ -333,10 +333,10 @@ public static partial class AppInstaller
     /// instalan para el usuario actual, o para todos si ya estaba instalada así, y no abren la app al terminar (eso solo lo
     /// hacen si además se les pasa --force-run). El de NVIDIA usa -s.
     /// </summary>
-    private static async Task<int> RunSilentSetupAsync(string file, string silentSwitch, string appName, CancellationToken token)
+    private static async Task<int> RunSilentSetupAsync(string file, IReadOnlyList<string> arguments, string appName, CancellationToken token)
     {
         var startInfo = new ProcessStartInfo(file) { UseShellExecute = false, CreateNoWindow = true };
-        startInfo.ArgumentList.Add(silentSwitch);
+        foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
         using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("No se ha podido abrir el instalador.");
         await WaitForInstallerAsync(process, $"El instalador de {appName}", token);
         return process.ExitCode;
@@ -408,7 +408,7 @@ public static partial class AppInstaller
             Log.Info($"{app.Name} {download.Version}: descargando {download.FileName}…");
 
             file = Path.Combine(folder, SafeFileName(download.FileName));
-            await Web.DownloadAsync(download.Url, file, DownloadProgress(app, context, start, share), token, download.Referer);
+            await Web.DownloadAsync(download.Url, file, DownloadProgress(app.Name, context, start, share), token, download.Referer);
 
             // No publican la huella de sus instaladores: se comprueba que llevan una firma digital válida a su nombre.
             context.Report($"{app.Name}: comprobando la firma digital…", start + share * 0.7);
@@ -421,7 +421,7 @@ public static partial class AppInstaller
             if (IsInteractive(app)) return await RunInteractiveAsync(app, file, download.Version, context);
 
             context.Report($"{app.Name}: instalando…", start + share * 0.75);
-            var exitCode = await RunSilentSetupAsync(file, "-s", app.Name, token);
+            var exitCode = await RunSilentSetupAsync(file, ["-s"], app.Name, token);
             if (exitCode is not (0 or 3010 or 1641)) return Fail(app, $"el instalador ha terminado con el código {exitCode}");
             return await ConfirmAsync(app, $"Versión {download.Version}.{(exitCode != 0 ? " Pide reiniciar el equipo." : "")}", token);
         }
@@ -467,6 +467,40 @@ public static partial class AppInstaller
             }
             default:
                 throw new InvalidOperationException("no se sabe de dónde descargarla");
+        }
+    }
+
+    /// <summary>La última versión de una app que se descarga de la web de su fabricante (NVIDIA App, AMD Software).</summary>
+    internal static async Task<string> LatestOfficialVersionAsync(CatalogApp app, CancellationToken token) =>
+        (await ResolveOfficialAsync(app, token)).Version;
+
+    /// <summary>
+    /// Descarga un instalador oficial (de un driver, por ejemplo), comprueba que lleva una firma válida de signer y lo
+    /// ejecuta sin ventanas con sus opciones. Devuelve su código de salida; el instalador se borra al acabar.
+    /// </summary>
+    internal static async Task<int> RunSignedInstallerAsync(string url, string signer, string? referer, IReadOnlyList<string> arguments,
+        string name, TaskContext context, double start, double share)
+    {
+        var token = context.Token;
+        var file = Path.Combine(InstallersFolder(), SafeFileName(Path.GetFileName(new Uri(url).AbsolutePath)));
+        try
+        {
+            Log.Info($"{name}: descargando {Path.GetFileName(file)}…");
+            await Web.DownloadAsync(url, file, DownloadProgress(name, context, start, share), token, referer);
+
+            context.Report($"{name}: comprobando la firma digital…", start + share * 0.7);
+            using var locked = LockInstaller(file);
+            if (!Authenticode.IsSignedBy(file, signer, out var problem))
+            {
+                throw new InvalidOperationException($"el instalador descargado no tiene una firma válida de {signer} ({problem}) y se ha descartado");
+            }
+
+            context.Report($"{name}: instalando… No apagues el equipo.", start + share * 0.75);
+            return await RunSilentSetupAsync(file, arguments, name, token);
+        }
+        finally
+        {
+            TryDelete(file);
         }
     }
 

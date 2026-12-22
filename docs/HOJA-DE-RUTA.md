@@ -95,9 +95,9 @@ Una categoría nueva dentro de *Apps* para trabajar con placas y aparatos conect
 - [x] Actualizar las aplicaciones instaladas: con winget casi todas, las de ArtCraft y Hydra Launcher con su instalador oficial y, si winget aún no está disponible, las del catálogo con Ninite
 - [x] Actualizar las aplicaciones de la Microsoft Store con la propia Store, viendo el progreso de cada app
 - [x] Drivers: los de cada pieza del equipo (gráfica, chipset, red, sonido, discos, BIOS…), las piezas sin driver y los drivers nuevos de Windows Update, también los opcionales
-- [ ] Drivers de la gráfica: el último de NVIDIA, AMD o Intel
-- [x] Drivers, BIOS y firmware de los equipos de marca con la herramienta oficial del fabricante, sin ventanas: HP Image Assistant en los HP profesionales (portable, en `datos\descargas`), Dell Command | Update en los Dell profesionales y Lenovo System Update en los ThinkPad, ThinkCentre y ThinkStation. La BIOS y el firmware salen sin marcar. En los domésticos de esas marcas dice qué app del fabricante instalar desde Apps *(falta probarlo en un equipo profesional de cada marca)*
-- [ ] Drivers del chipset en los equipos montados por piezas
+- [x] Drivers de la gráfica: el último de la web de NVIDIA, AMD o Intel. NVIDIA: su buscador da el último WHQL del modelo exacto, que se descarga de nvidia.com, se comprueba su firma y se instala sin ventanas. AMD: se abre su instalador, que detecta la gráfica. Intel no deja descargar sus drivers sueltos: se ofrece su asistente (Intel DSA). En los portátiles salen sin marcar
+- [x] Drivers, BIOS y firmware de los equipos de marca con la herramienta oficial del fabricante, sin ventanas: HP Image Assistant en los HP profesionales (portable, en `datos\descargas`), Dell Command | Update en los Dell profesionales y Lenovo System Update en los ThinkPad, ThinkCentre y ThinkStation. La BIOS y el firmware salen sin marcar. En los domésticos de esas marcas dice qué app del fabricante instalar desde Apps *(la búsqueda con Dell Command | Update 5.7 ya está probada en un Dell profesional; falta instalar de verdad con ella y probar HP y Lenovo)*
+- [x] Drivers del chipset en los equipos montados por piezas: el AMD Chipset Software de amd.com (firmado, sin ventanas) en los Ryzen, e Intel DSA en los Intel
 
 > 💡 La BIOS nunca se marca sola: si se va la luz mientras se actualiza, la placa puede quedar inservible. En los portátiles
 > se prefiere el driver de gráfica del fabricante del equipo, y en los sobremesa, el último de NVIDIA, AMD o Intel.
@@ -106,6 +106,9 @@ Una categoría nueva dentro de *Apps* para trabajar con placas y aparatos conect
 
 - [ ] La descarga real de HP Image Assistant en un HP profesional, Lenovo System Update en un
   ThinkPad y las instalaciones reales de Windows Update, winget y la Store
+- [ ] Instalar de verdad el driver de NVIDIA (que se instala sin ventanas con `-s -noreboot -noeula` y no añade NVIDIA
+  App), AMD Software en un equipo con Radeon (y que se lee bien la versión instalada) y el AMD Chipset Software con `/S`
+  en un Ryzen montado por piezas
 
 ## 📡 Red e IoT · versión 0.4
 

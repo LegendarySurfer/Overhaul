@@ -139,24 +139,28 @@ internal static partial class OemDrivers
     /// Carpeta de trabajo de una herramienta (informes, descargas y el propio programa de HP), vacía. Va en ProgramData y
     /// no en %TEMP% porque algunas herramientas no aceptan rutas con espacios, y la carpeta del usuario puede tenerlos.
     /// Como lo que hay dentro se ejecuta como administrador, C:\ProgramData\Overhaul solo la pueden tocar los
-    /// administradores y SYSTEM (ver SecureRoot).
+    /// administradores y SYSTEM (ver SecureRoot). Con inTemp va en %TEMP%\Overhaul: Dell Command | Update 5 no deja usar
+    /// ProgramData («reserved folder», código 107) para su informe ni para su registro.
     /// </summary>
-    public static string WorkFolder(string name)
+    public static string WorkFolder(string name, bool inTemp = false)
     {
-        var folder = Path.Combine(SecureRoot(), "drivers", name);
+        var root = inTemp
+            ? Path.Combine(Path.GetTempPath(), "Overhaul")
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Overhaul");
+        var folder = Path.Combine(SecureRoot(root), "drivers", name);
         TryDeleteFolder(folder);
         Directory.CreateDirectory(folder);
         return folder;
     }
 
     /// <summary>
-    /// C:\ProgramData\Overhaul, con permisos solo para los administradores y SYSTEM, sin heredar los de ProgramData (donde
-    /// cualquier usuario puede crear archivos). Si ya existe y la ha creado otro usuario, o alguien más puede escribir en
-    /// ella, se borra y se crea de nuevo: si no, podría dejar ahí una DLL o cambiar un programa antes de que se ejecute.
+    /// La carpeta Overhaul de ProgramData o de %TEMP%, con permisos solo para los administradores y SYSTEM, sin heredar los
+    /// de su carpeta (en ProgramData cualquier usuario puede crear archivos). Si ya existe y la ha creado otro usuario, o
+    /// alguien más puede escribir en ella, se borra y se crea de nuevo: si no, podría dejar ahí una DLL o cambiar un
+    /// programa antes de que se ejecute. (La de %TEMP% es del propio usuario: si ya existe, vale como está.)
     /// </summary>
-    private static string SecureRoot()
+    private static string SecureRoot(string root)
     {
-        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Overhaul");
         var info = new DirectoryInfo(root);
         if (info.Exists && !IsSecure(info))
         {
@@ -264,9 +268,15 @@ internal static partial class OemDrivers
         Log.Debug($"Ejecutando {Path.GetFileName(file)} {string.Join(" ", startInfo.ArgumentList)}");
         try
         {
-            var (code, _) = await ProcessRunner.RunAsync(startInfo, cancellable ? context.Token : CancellationToken.None, timeout,
-                killOnTimeout: cancellable);
+            var (code, output) = await ProcessRunner.RunAsync(startInfo, cancellable ? context.Token : CancellationToken.None, timeout,
+                captureOutput: true, killOnTimeout: cancellable);
             Log.Debug($"{Path.GetFileName(file)} ha terminado con el código {code}.");
+            // Lo que dice al fallar suele explicar el porqué (con Dell, «reserved folder» en el código 107): se apunta el final.
+            if (code != 0 && output.Trim().Length > 0)
+            {
+                var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                Log.Debug($"Lo último que ha dicho {Path.GetFileName(file)}:\n{string.Join("\n", lines.TakeLast(15))}");
+            }
             return code;
         }
         catch (Win32Exception ex)

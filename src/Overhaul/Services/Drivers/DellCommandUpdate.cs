@@ -9,7 +9,8 @@ namespace Overhaul.Services.Drivers;
 /// - Buscar: /scan -report=carpeta deja la lista en DCUApplicableUpdates.xml.
 /// - Instalar: /applyUpdates -updateType=… -reboot=disable. No deja elegir una a una, solo por tipos (bios, firmware,
 ///   driver, application, others): al marcar una se marcan todas las de su tipo.
-/// Los códigos de salida son los de la tabla oficial de Dell («Command Line Interface Error codes»).
+/// Los códigos de salida son los de la tabla oficial de Dell («Command Line Interface Error codes»). Desde la versión 5,
+/// el informe y el registro no pueden ir en ProgramData (código 107, «reserved folder»): van en %TEMP%\Overhaul.
 /// </summary>
 internal sealed class DellCommandUpdate : IOemTool
 {
@@ -35,7 +36,7 @@ internal sealed class DellCommandUpdate : IOemTool
     public async Task<IReadOnlyList<OemUpdate>> ScanAsync(TaskContext context)
     {
         var cli = await EnsureAsync(context);
-        var work = OemDrivers.WorkFolder("dell-buscar");
+        var work = OemDrivers.WorkFolder("dell-buscar", inTemp: true);
         var log = Path.Combine(work, "buscar.log");
         try
         {
@@ -77,7 +78,7 @@ internal sealed class DellCommandUpdate : IOemTool
     {
         var cli = await EnsureAsync(context);
         var types = updates.Select(u => OemReports.DellUpdateType(u.Kind)).Distinct().ToList();
-        var work = OemDrivers.WorkFolder("dell-instalar");
+        var work = OemDrivers.WorkFolder("dell-instalar", inTemp: true);
         var log = Path.Combine(work, "instalar.log");
         try
         {
@@ -109,7 +110,7 @@ internal sealed class DellCommandUpdate : IOemTool
         6 => "Dell Command | Update ya está abierto: ciérralo y vuelve a intentarlo",
         7 => "Dell Command | Update no admite este modelo",
         8 => "no se ha elegido ningún tipo de actualización (código 8)",
-        >= 100 and <= 113 => $"Dell Command | Update no ha entendido la orden (código {code}): actualízalo desde Apps › Drivers y hardware",
+        >= 100 and <= 113 => $"Dell Command | Update no ha aceptado la orden (código {code}); el detalle está en el registro",
         501 => "Dell Command | Update no ha podido averiguar qué actualizaciones hay (código 501): vuelve a intentarlo",
         502 or 1001 => "Dell Command | Update se ha cancelado",
         503 or 1002 => "Dell Command | Update no ha podido descargar (revisa la conexión a internet)",

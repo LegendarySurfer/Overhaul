@@ -197,7 +197,7 @@ public static partial class AppCatalog
             @"^AMD Software\b", "https://avatars.githubusercontent.com/u/430818?s=128", h => h.Amd,
             "Se descarga de amd.com y se comprueba su firma digital. Después se abre su instalador, que detecta la gráfica " +
             "y el procesador y te deja elegir qué instalar: sigue sus pasos."),
-        new(AppSource.Winget, "Intel.IntelDriverAndSupportAssistant", "Intel Driver & Support Assistant",
+        new(AppSource.Winget, IntelAssistant, "Intel Driver & Support Assistant",
             "Busca e instala los drivers de Intel: gráfica, Wi-Fi, Bluetooth y chipset.",
             @"^Intel.{0,3} Driver & Support Assistant", "https://avatars.githubusercontent.com/u/17888862?s=128", h => h.Intel),
 
@@ -237,6 +237,18 @@ public static partial class AppCatalog
             "DDU: borra a fondo el driver de la gráfica para instalarlo de cero, cuando da problemas o al cambiar de marca de gráfica.",
             @"^Display Driver Uninstaller\b", "https://www.google.com/s2/favicons?domain=www.wagnardsoft.com&sz=128", _ => true),
     ];
+
+    /// <summary>Una de las herramientas de drivers (AMD Software, Intel DSA…) tal como sale en Apps, para instalarla desde otra sección.</summary>
+    internal static CatalogApp HardwareApp(string key)
+    {
+        var tool = HardwareApps.First(t => t.Key == key);
+        var prefix = tool.Source switch { AppSource.Winget => "winget", AppSource.Store => "store", _ => "web" };
+        return new CatalogApp($"{prefix}:{tool.Key}", tool.Source, tool.Key, tool.Name, Drivers, tool.Description,
+            Pattern(tool.Detect), "", "", tool.IconUrl) { InstallNote = tool.Note };
+    }
+
+    /// <summary>Clave de Intel Driver &amp; Support Assistant en winget.</summary>
+    internal const string IntelAssistant = "Intel.IntelDriverAndSupportAssistant";
 
     /// <summary>
     /// De quién son la gráfica (por el fabricante de su chip, en su PNPDeviceID) y el procesador, y la marca y el modelo del
@@ -315,12 +327,7 @@ public static partial class AppCatalog
                 Pattern(app.Detect), "", "", app.IconUrl));
         }
 
-        foreach (var tool in HardwareApps.Where(t => t.Applies(hardware)))
-        {
-            var prefix = tool.Source switch { AppSource.Winget => "winget", AppSource.Store => "store", _ => "web" };
-            apps.Add(new CatalogApp($"{prefix}:{tool.Key}", tool.Source, tool.Key, tool.Name, Drivers, tool.Description,
-                Pattern(tool.Detect), "", "", tool.IconUrl) { InstallNote = tool.Note });
-        }
+        foreach (var tool in HardwareApps.Where(t => t.Applies(hardware))) apps.Add(HardwareApp(tool.Key));
 
         foreach (var app in ArtCraftApps)
         {

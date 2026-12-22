@@ -13,9 +13,20 @@ public partial class DriversView : UserControl
         InitializeComponent();
     }
 
-    private async void Load_Click(object sender, RoutedEventArgs e) => await DriversState.Current.LoadAsync();
+    // Al leer los drivers del equipo se mira también de quién son la gráfica y el procesador (sin internet), para la tarjeta
+    // de NVIDIA, AMD e Intel.
+    private async void Load_Click(object sender, RoutedEventArgs e) =>
+        await Task.WhenAll(DriversState.Current.LoadAsync(), VendorDriversState.Current.LoadAsync());
 
-    private async void Search_Click(object sender, RoutedEventArgs e) => await DriversState.Current.SearchAsync();
+    private async void Search_Click(object sender, RoutedEventArgs e)
+    {
+        _ = VendorDriversState.Current.LoadAsync();
+        await DriversState.Current.SearchAsync();
+    }
+
+    private async void VendorSearch_Click(object sender, RoutedEventArgs e) => await VendorDriversState.Current.SearchAsync();
+
+    private async void VendorInstall_Click(object sender, RoutedEventArgs e) => await VendorDriversState.Current.InstallAsync();
 
     private async void Install_Click(object sender, RoutedEventArgs e) => await DriversState.Current.InstallAsync();
 

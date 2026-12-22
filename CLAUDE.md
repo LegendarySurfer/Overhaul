@@ -47,8 +47,10 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
 - **Lo pendiente está en [docs/HOJA-DE-RUTA.md](docs/HOJA-DE-RUTA.md):** las casillas sin marcar.
   Red está terminada; de IoT queda grabar firmware en un ESP32 con esptool.
 - **Falta probar** (como administrador o con el aparato real):
-  - Actualizar: HP Image Assistant en un HP profesional, Lenovo System Update en un ThinkPad y las
-    instalaciones reales de Windows Update, winget y la Store.
+  - Actualizar: HP Image Assistant en un HP profesional, Lenovo System Update en un ThinkPad, instalar
+    con Dell Command | Update (su búsqueda ya está probada) y las instalaciones reales de Windows Update,
+    winget y la Store. De la tarjeta «Gráfica y chipset»: instalar de verdad el driver de NVIDIA
+    (`-s -noreboot -noeula`), AMD Software en un equipo con Radeon y el AMD Chipset Software (`/S`).
   - Equipo: la tarjeta de Discos (datos SMART y velocidad de lectura) y lo que tarda el TPM.
   - Apps: la instalación real de Hydra Launcher.
   - Mantenimiento: «Programas al iniciar» como administrador (los de todos los usuarios, las apps de la

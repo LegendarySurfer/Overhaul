@@ -232,6 +232,52 @@
             </StackPanel>
         </Border>
 
+        <!-- El último driver de la gráfica (y del chipset, en los montados por piezas) en la web de NVIDIA, AMD o Intel -->
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0" DataContext="{x:Static drivers:VendorDriversState.Current}"
+                Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                        <Button Content="Buscar" Style="{StaticResource AccentButtonStyle}" MinWidth="90" Click="VendorSearch_Click"
+                                AutomationProperties.Name="{Binding Title, StringFormat=Buscar drivers: {0}}"
+                                IsEnabled="{Binding CanSearch}" Visibility="{Binding ShowSearch, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Content="Buscar otra vez" Margin="0,0,8,0" Click="VendorSearch_Click"
+                                AutomationProperties.Name="{Binding Title, StringFormat=Buscar otra vez drivers: {0}}"
+                                IsEnabled="{Binding CanSearch}" Visibility="{Binding ShowSearchAgain, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Content="{Binding InstallText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110" Click="VendorInstall_Click"
+                                IsEnabled="{Binding CanInstall}" Visibility="{Binding ShowInstall, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                        <Border Style="{StaticResource IconBackdrop}" />
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE7F4;" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    </Grid>
+                    <StackPanel Margin="12,0,16,0">
+                        <TextBlock Text="{Binding Title}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="{Binding Intro}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding SummaryText}" Margin="0,8,0,0" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsUpToDate}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <ItemsControl ItemsSource="{Binding Notes}" ItemTemplate="{StaticResource NoteTemplate}" Focusable="False" Margin="0,4,0,0"
+                                      Visibility="{Binding HasNotes, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="{Binding Error}" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                   Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource DriverUpdateRowTemplate}" Focusable="False" Margin="44,8,0,4"
+                              Visibility="{Binding HasItems, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+        </Border>
+
         <!-- Los drivers, por componente -->
         <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource DriverGroupTemplate}" Focusable="False" Margin="0,12,0,0" />
     </StackPanel>
