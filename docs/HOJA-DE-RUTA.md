@@ -17,7 +17,7 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 | 🔄 | Actualizar | Poner al día Windows y todas las aplicaciones | 0.4 | ✅ |
 | 📡 | Red e IoT | Encontrar los aparatos de tu red (sensores, cámaras, placas ESP32…) y hablar con tus placas por USB, sin instalar nada | 0.4 | ✅ |
 | 🗄️ | Copia de seguridad | Guardar tus cosas antes de formatear y recuperarlas después, y clonar un disco en otro | 0.5 | ⏳ |
-| 🧹 | Mantenimiento | Limpiar, reparar y acelerar Windows | 0.6 | 🔨 |
+| 🧹 | Mantenimiento | Limpiar, reparar y acelerar Windows | 0.6 | 🧪 |
 | 📚 | Libros electrónicos | Ver los libros de tu Kindle, Kobo o PocketBook y añadir nuevos, convertidos para que se lean bien y con su portada | 0.7 | ✅ |
 | ⚙️ | Ajustes | Preferencias de Overhaul: siempre visible, transparencia y tema | 1.0 | ✅ |
 | 🪄 | Modo automático | Un solo botón que deja el equipo listo después de formatear | 1.0 | ⏳ |
@@ -274,6 +274,9 @@ Que junto a `Overhaul.exe` haya los menos archivos y carpetas posibles.
 - [x] Todos los ajustes en un único `datos\ajustes.json`, con una sección por módulo, en vez de la carpeta `ajustes` con un
   archivo por módulo. Se escribe en un archivo aparte que luego sustituye al bueno, para que un corte no lo deje roto
 - [x] Fichas del equipo: solo la última (`Ficha del equipo.html`), que sustituye a la anterior
+- [x] Guardar sin perder nada: cada archivo se escribe aparte, se fuerza al disco y luego sustituye al bueno. Si el antivirus o
+  una copia de seguridad lo tiene abierto, se reintenta y no se da por vacío; solo el que está roto de verdad se aparta como
+  `.dañado.json`. Lo de los otros equipos del USB se pasa al formato nuevo en segundo plano, uno a uno
 
 Así, la carpeta `datos` queda en `ajustes.json`, `descargas` (los logos, el zip de Ventoy y HP Image Assistant) y
 `equipos\<ID>` con `equipo.json`, `registro.log` y la ficha.

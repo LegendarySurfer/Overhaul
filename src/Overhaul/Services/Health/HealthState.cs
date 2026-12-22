@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.IO;
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -35,13 +34,9 @@ public sealed class HealthState : INotifyPropertyChanged
 {
     public static HealthState Current { get; } = new();
 
-    /// <summary>Chequeos que se guardan y se enseñan: los más recientes.</summary>
-    private const int MaxHistory = MachineData.MaxHealthReports;
 
     private static readonly JsonSerializerOptions Json = new()
     {
-        WriteIndented = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // Tildes legibles en el archivo.
         Converters = { new JsonStringEnumConverter() },
     };
 
@@ -163,7 +158,7 @@ public sealed class HealthState : INotifyPropertyChanged
         {
             var history = saved as JsonArray ?? [];
             history.Insert(0, JsonSerializer.SerializeToNode(report, Json));
-            while (history.Count > MaxHistory) history.RemoveAt(history.Count - 1);
+            while (history.Count > MachineData.MaxHealthReports) history.RemoveAt(history.Count - 1);
             return history;
         });
         return MachineData.FilePath(report.MachineId);

@@ -35,21 +35,39 @@ public static class MachineData
     /// <summary>Cambia una sección a partir de lo que tenga y guarda el archivo. Lanza si no se puede guardar.</summary>
     public static void Update(string machineId, string section, Func<JsonNode?, JsonNode?> change) => Of(machineId).Update(section, change);
 
-    /// <summary>Pasa al equipo.json de un equipo los archivos sueltos de antes, si los hay.</summary>
-    public static void Migrate(string machineId) => Of(machineId).Load();
+    /// <summary>
+    /// Pasa al equipo.json de otro equipo del USB (en la limpieza de fondo) los archivos sueltos de antes, si los hay. Solo
+    /// se abre si quedan, y no se guarda en memoria: en esta sesión no se usa.
+    /// </summary>
+    public static void Migrate(string machineId)
+    {
+        var folder = AppPaths.Machine(machineId);
+        if (!OldNames.Any(name => Path.Exists(Path.Combine(folder, name)))) return;
+        lock (Files)
+        {
+            if (Files.TryGetValue(machineId, out var open))
+            {
+                open.Load();
+                return;
+            }
+        }
+        Create(folder).Load();
+    }
 
     private static JsonSections Of(string machineId)
     {
         lock (Files)
         {
-            if (!Files.TryGetValue(machineId, out var file))
-            {
-                var folder = AppPaths.Machine(machineId);
-                Files[machineId] = file = new JsonSections(Path.Combine(folder, "equipo.json"), root => MigrateOldFiles(folder, root));
-            }
+            if (!Files.TryGetValue(machineId, out var file)) Files[machineId] = file = Create(AppPaths.Machine(machineId));
             return file;
         }
     }
+
+    private static JsonSections Create(string folder) =>
+        new(Path.Combine(folder, "equipo.json"), root => MigrateOldFiles(folder, root));
+
+    /// <summary>Los archivos y la carpeta de antes, en la carpeta de cada equipo.</summary>
+    private static readonly string[] OldNames = ["comprobaciones.json", "reparar-windows.json", "revisar-discos.json", "estado"];
 
     private static List<string> MigrateOldFiles(string folder, JsonObject root)
     {

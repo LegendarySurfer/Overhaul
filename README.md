@@ -88,7 +88,7 @@ Todo lo que toca hacer después de formatear, en un solo programa portable y en 
 ## 🔒 Seguridad y privacidad
 
 - **No deja nada en el equipo.** Lo que guarda (ajustes, revisiones, registros y descargas) va en una carpeta oculta
-  `datos` del propio USB.
+  `datos` del propio USB, en pocos archivos, que no se estropean si se quita el USB o se va la luz mientras guarda.
 - **Solo descarga de fuentes oficiales** y comprueba cada descarga con su huella SHA-256 o su firma digital antes de usarla.
 - **Se actualiza de forma segura:** cada versión nueva va firmada y, si la firma no cuadra, no se instala.
 - **Nunca toca tus discos internos** al preparar un USB, y pide confirmación antes de borrar nada.
@@ -136,7 +136,7 @@ Al abrirlo mira si hay una versión nueva en GitHub y te avisa en la barra infer
 
 ## 🗺️ Hoja de ruta
 
-Ya está: Inicio, Equipo, Apps, Actualizar, Red e IoT, Ebook, Preparar USB y Ajustes. En marcha: **Mantenimiento**.
+Ya está: Inicio, Equipo, Apps, Actualizar, Mantenimiento, Red e IoT, Ebook, Preparar USB y Ajustes, todo revisado a fondo.
 Próximamente: **Copia de seguridad** (0.5), que además clonará un disco en otro exactamente igual (eliges el de origen y
 el de destino), y el **Modo automático** (1.0), un solo botón que deja el equipo listo después de formatear.
 

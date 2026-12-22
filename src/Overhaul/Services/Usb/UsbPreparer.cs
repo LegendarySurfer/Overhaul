@@ -430,9 +430,9 @@ public static class UsbPreparer
     private const string VentoyIgnore = ".ventoyignore";
 
     /// <summary>
-    /// Ventoy busca imágenes de arranque (.iso, .img, .wim…) en todas las carpetas del USB, también en la de Overhaul, y
-    /// datos\descargas\ventoy trae un boot.img que saldría en su menú. Con un archivo .ventoyignore (oculto) se salta esa carpeta
-    /// y todo lo que tiene dentro.
+    /// Ventoy busca imágenes de arranque (.iso, .img, .wim…) en todas las carpetas del USB, también en la de Overhaul, que
+    /// solo tiene descargas y datos que no arrancan nada (y antes, con Ventoy descomprimido, un boot.img que salía en su
+    /// menú). Con un archivo .ventoyignore (oculto) se salta esa carpeta y todo lo que tiene dentro, y el menú sale antes.
     /// </summary>
     internal static void HideFromVentoy(string folder)
     {

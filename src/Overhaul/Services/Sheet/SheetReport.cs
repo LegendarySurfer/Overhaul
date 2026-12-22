@@ -24,9 +24,7 @@ internal static class SheetReport
         var now = DateTime.Now;
         var folder = AppPaths.Ensure(Folder(sheet.MachineId));
         var path = Path.Combine(folder, FileName);
-        var partial = path + ".part";
-        File.WriteAllText(partial, Render(sheet, health, now), new UTF8Encoding(false));
-        File.Move(partial, path, overwrite: true);
+        SafeFile.WriteAllText(path, Render(sheet, health, now), new UTF8Encoding(false));
 
         DeleteOldReports(folder);
         return path;

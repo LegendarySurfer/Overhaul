@@ -107,7 +107,7 @@ public sealed class DiskCheckState : INotifyPropertyChanged
     internal const string DateFormat = "d 'de' MMMM 'a las' HH:mm";
 
     /// <summary>El estado se guarda como texto: si cambia el orden de DiskCheckStatus, lo guardado sigue valiendo.</summary>
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
+    private static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() } };
 
     private Dictionary<string, SavedVolume> _saved = new(StringComparer.OrdinalIgnoreCase);
     private bool _savedRead;

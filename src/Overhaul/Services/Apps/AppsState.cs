@@ -200,7 +200,6 @@ public sealed class AppsState : INotifyPropertyChanged
 {
     public static AppsState Current { get; } = new();
 
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     private static readonly object SaveLock = new();
 
     private List<AppItem> _items = [];
@@ -446,7 +445,7 @@ public sealed class AppsState : INotifyPropertyChanged
     {
         try
         {
-            return Settings.Read<SavedSelection>(Settings.Apps, Json)?.Selected?.ToHashSet() ?? [];
+            return Settings.Read<SavedSelection>(Settings.Apps)?.Selected?.ToHashSet() ?? [];
         }
         catch (Exception ex)
         {
@@ -470,7 +469,7 @@ public sealed class AppsState : INotifyPropertyChanged
                 if (version != Volatile.Read(ref _saveVersion)) return;
                 try
                 {
-                    Settings.Write(Settings.Apps, new SavedSelection(ids), Json);
+                    Settings.Write(Settings.Apps, new SavedSelection(ids));
                 }
                 catch (Exception ex)
                 {

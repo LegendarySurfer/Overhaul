@@ -22,6 +22,7 @@ public static partial class AppPaths
     public static string OldSettings => Path.Combine(Data, "ajustes");
     public static string Tools => Path.Combine(Data, "descargas");
     public static string Machines => Path.Combine(Data, "equipos");
+    /// <summary>La carpeta backups de las primeras versiones, movida tal cual: Overhaul ya no la usa, pero no la borra.</summary>
     public static string Backups => Path.Combine(Data, "copias");
 
     /// <summary>La carpeta de un equipo: datos\equipos\&lt;ID del equipo&gt;.</summary>

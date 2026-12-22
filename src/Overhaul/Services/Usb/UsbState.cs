@@ -102,7 +102,7 @@ public sealed class UsbState : INotifyPropertyChanged
 
     public string LocalText => Local is null
         ? "Todavía no se ha descargado."
-        : $"Descargada: versión {Local.Version}, en datos\\descargas\\ventoy.";
+        : $"Descargada: versión {Local.Version}, en datos\\descargas.";
 
     public bool CanDownload => Latest is not null && (Local is null || VentoyDownloads.IsNewer(Latest.Version, Local.Version));
     public string DownloadText => Latest is null ? "Descargar Ventoy" : $"Descargar Ventoy {Latest.Version}";

@@ -9,23 +9,36 @@ namespace Overhaul.Services;
 /// <summary>
 /// Al arrancar, en segundo plano: lo que las versiones anteriores guardaban en datos con más archivos y carpetas pasa al
 /// formato de ahora de una vez, también lo de los otros equipos que hay en el USB, sin esperar a que se use cada sección.
-/// (Los ajustes, el equipo.json y el registro de este equipo ya se pasan al leerlos, al arrancar.)
+/// (Los ajustes, el equipo.json y el registro de este equipo ya se pasan al leerlos, al arrancar: aquí solo su ficha.)
 /// </summary>
 internal static class OldDataCleanup
 {
-    public static void Run()
+    public static void Run(string thisMachine)
     {
-        Try("los registros, el historial y las fichas de cada equipo", () =>
+        IEnumerable<string> folders;
+        try
         {
-            if (!Directory.Exists(AppPaths.Machines)) return;
-            foreach (var folder in Directory.EnumerateDirectories(AppPaths.Machines))
+            folders = Directory.Exists(AppPaths.Machines) ? Directory.EnumerateDirectories(AppPaths.Machines).ToList() : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Debug($"No se ha podido mirar la carpeta de los equipos: {ex.Message}");
+            folders = [];
+        }
+        // Uno a uno: si falla uno, los demás se pasan igual.
+        foreach (var folder in folders)
+        {
+            var machineId = Path.GetFileName(folder);
+            Try($"lo del equipo {machineId}", () =>
             {
-                var machineId = Path.GetFileName(folder);
-                Log.MigrateOldLogs(folder);
-                MachineData.Migrate(machineId);
+                if (!machineId.Equals(thisMachine, StringComparison.OrdinalIgnoreCase))
+                {
+                    Log.MigrateOldLogs(folder);
+                    MachineData.Migrate(machineId);
+                }
                 SheetReport.MigrateOldReports(folder);
-            }
-        });
+            });
+        }
         Try("los logos", AppIcons.DeleteConvertedWebp);
         Try("HP Image Assistant", HpImageAssistant.MigrateOldFolder);
         Try("Ventoy", VentoyDownloads.MigrateOldFolder);
@@ -37,9 +50,10 @@ internal static class OldDataCleanup
         {
             migrate();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex)
         {
-            Log.Debug($"No se ha podido pasar al formato nuevo {what}: {ex.Message}");
+            // En segundo plano nadie espera esta tarea: lo que falle se apunta aquí y no se pierde.
+            Log.Debug($"No se ha podido pasar al formato nuevo {what}: {ex}");
         }
     }
 }

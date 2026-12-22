@@ -1,5 +1,4 @@
 using System.IO;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -29,8 +28,6 @@ public static class CheckResults
 
     private static readonly JsonSerializerOptions Json = new()
     {
-        WriteIndented = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // Tildes legibles en el archivo.
         Converters = { new JsonStringEnumConverter() },
     };
 

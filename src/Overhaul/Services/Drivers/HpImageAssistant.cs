@@ -7,7 +7,7 @@ namespace Overhaul.Services.Drivers;
 
 /// <summary>
 /// HP Image Assistant (HPIA), la herramienta de HP para los drivers, la BIOS y el firmware de sus equipos profesionales.
-/// Es portátil: la primera vez se descarga de HP y se guarda en datos\descargas\HPIA, desde donde sirve para cualquier otro
+/// Es portátil: la primera vez se descarga de HP y se guarda en datos\descargas (hp-hpia-versión.exe), desde donde sirve para cualquier otro
 /// HP; antes de cada uso se comprueba su firma y se descomprime en una carpeta protegida (ver EnsureAsync). Se maneja con su línea de comandos (guía de usuario de HPIA, capítulo 6):
 /// - Buscar: /Operation:Analyze /Action:List /Silent /ReportFolder:… deja un informe con lo que recomienda.
 /// - Instalar: /Action:Install /SPList:archivo instala solo las SoftPaq de la lista (una por línea, sin «sp»).
@@ -148,7 +148,7 @@ internal sealed partial class HpImageAssistant : IOemTool
 
     /// <summary>
     /// Prepara HP Image Assistant para usarlo una vez: lo descomprime en una carpeta de trabajo protegida y devuelve su
-    /// programa y esa carpeta (hay que borrarla al acabar). En datos\descargas\HPIA se guarda la SoftPaq tal como la
+    /// programa y esa carpeta (hay que borrarla al acabar). En datos\descargas se guarda la SoftPaq tal como la
     /// publica HP, firmada: como Overhaul va en un USB, lo que hay ahí lo puede cambiar cualquiera, así que su firma se
     /// comprueba cada vez y el programa (con sus DLL) solo se ejecuta desde la copia descomprimida en la carpeta protegida.
     /// Si no está, no es de HP o HP tiene una versión más nueva, se descarga. Si la web de HP no responde o la descarga de
@@ -367,7 +367,7 @@ internal sealed partial class HpImageAssistant : IOemTool
             "HP Image Assistant no tiene este modelo en su lista: es para los HP profesionales. Para este equipo, instala " +
             "HP Support Assistant desde Apps › Drivers y hardware."),
         9527 => new InvalidOperationException("HP Image Assistant necesita que Overhaul se ejecute como administrador"),
-        4097 => new InvalidOperationException("HP Image Assistant no ha entendido la orden (código 4097): borra la carpeta datos\\descargas\\HPIA para que se descargue otra vez"),
+        4097 => new InvalidOperationException("HP Image Assistant no ha entendido la orden (código 4097): borra los hp-hpia-*.exe de datos\\descargas para que se descargue otra vez"),
         4098 => new InvalidOperationException("HP Image Assistant no llega a internet (código 4098)"),
         4099 => new InvalidOperationException("HP ya no tiene alguna de las SoftPaq de la lista (código 4099): busca otra vez"),
         4102 => new InvalidOperationException("Windows no tiene activado TLS 1.2, que HP necesita para conectarse (código 4102)"),

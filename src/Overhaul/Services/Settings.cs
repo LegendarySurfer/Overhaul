@@ -45,7 +45,7 @@ public static class Settings
         if (!Directory.Exists(folder)) return old;
         JsonSections.MoveOldFiles(root, OldFiles.Select(f => (f.Section, Path.Combine(folder, f.File))), old);
 
-        // La carpeta se borra entera si no queda nada más que los restos (a medias o apartados) de esos archivos.
+        // La carpeta se borra entera si no queda nada más que esos archivos (y el .part de alguno que se guardó a medias).
         var known = OldFiles.Select(f => f.File).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var rest = Directory.EnumerateFileSystemEntries(folder).Select(Path.GetFileName)
             .Where(name => !known.Contains(name!) && !name!.EndsWith(".part", StringComparison.OrdinalIgnoreCase))

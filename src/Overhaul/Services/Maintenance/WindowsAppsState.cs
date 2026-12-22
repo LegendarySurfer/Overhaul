@@ -63,7 +63,6 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
 {
     public static WindowsAppsState Current { get; } = new();
 
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     private List<WindowsAppItem> _items = [];
     private Dictionary<string, bool>? _choices;
     private bool _scanning;
@@ -402,7 +401,7 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
         var choices = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            var saved = Settings.Read<SavedChoices>(Settings.WindowsApps, Json);
+            var saved = Settings.Read<SavedChoices>(Settings.WindowsApps);
             foreach (var id in saved?.Remove ?? []) choices[id] = true;
             foreach (var id in saved?.Keep ?? []) choices[id] = false;
         }
@@ -427,7 +426,7 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
         {
             try
             {
-                Settings.Write(Settings.WindowsApps, saved, Json);
+                Settings.Write(Settings.WindowsApps, saved);
             }
             catch (Exception ex)
             {

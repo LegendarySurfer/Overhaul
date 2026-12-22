@@ -16,7 +16,6 @@ public sealed class Preferences : INotifyPropertyChanged
 {
     private static readonly JsonSerializerOptions Json = new()
     {
-        WriteIndented = true,
         Converters = { new JsonStringEnumConverter() },
     };
 

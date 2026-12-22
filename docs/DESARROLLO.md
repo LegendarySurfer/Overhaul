@@ -86,11 +86,17 @@ ocultos*):
   - `registro.log`: todas las sesiones seguidas, con lo que dejan los instaladores; al pasar de 1 MB se quitan las más
     antiguas.
 
-  Los archivos sueltos de antes (`comprobaciones.json`, `estado\`, `registros\`…) se pasan solos a estos dos.
+  Los archivos sueltos de antes (`comprobaciones.json`, `estado\`, `registros\`…) se pasan solos a estos dos: los de este
+  equipo al arrancar y los de los demás equipos del USB en segundo plano, en la limpieza de `Services\OldDataCleanup.cs`.
+  Todo se guarda con `Services\SafeFile.cs` (un archivo aparte, forzado al disco, que luego sustituye al bueno); un
+  `.json` estropeado se aparta como `.dañado.json` y uno que solo está ocupado no se pisa.
 - `descargas`: lo que Overhaul descarga y puede volver a descargar: los logos de las apps (`iconos`), el zip de Ventoy y
   el instalador de HP Image Assistant, que se descomprimen en la carpeta temporal de Windows solo al usarlos.
 
-Las carpetas de versiones anteriores (`config`, `logs`, `informes` y `tools`) pasan solas a `datos` la primera vez que se abre.
+- `copias`: solo existe si venías de una versión muy antigua: es su carpeta `backups`, que se movió aquí tal cual.
+  Overhaul ya no la usa, pero no la borra por si tiene algo tuyo; si no la necesitas, la puedes borrar a mano.
+
+Las carpetas de versiones anteriores (`config`, `logs`, `informes`, `tools` y `backups`) pasan solas a `datos` la primera vez que se abre.
 
 ## Estructura del código
 

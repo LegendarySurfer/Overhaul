@@ -49,7 +49,7 @@ public static partial class Log
     /// <summary>Líneas del panel. Solo se modifica en el hilo de la interfaz.</summary>
     public static ObservableCollection<LogEntry> Entries { get; } = [];
 
-    /// <summary>Archivo de log de la sesión, o null si aún no se ha creado.</summary>
+    /// <summary>El registro de este equipo (registro.log), o null si aún no se ha abierto.</summary>
     public static string? FilePath { get; private set; }
 
     public static void Debug(string message) => Write(LogLevel.Debug, message);
@@ -162,12 +162,12 @@ public static partial class Log
             var file = new FileInfo(path);
             if (!file.Exists || file.Length <= MaxFileSize) return;
             var text = File.ReadAllText(path);
-            var start = text.Length - TrimmedSize;
+            // Se dejan unos TrimmedSize caracteres, y como mucho la mitad: con muchos caracteres de varios bytes, un mega
+            // puede tener menos de TrimmedSize caracteres.
+            var start = Math.Max(text.Length - TrimmedSize, text.Length / 2);
             var session = text.IndexOf("\n" + SessionMark, start, StringComparison.Ordinal);
             var cut = session >= 0 ? session + 1 : text.IndexOf('\n', start) + 1;
-            var partial = path + ".part";
-            File.WriteAllText(partial, text[cut..], new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-            File.Move(partial, path, overwrite: true);
+            SafeFile.WriteAllText(path, text[cut..], new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -177,45 +177,67 @@ public static partial class Log
 
     /// <summary>
     /// Hasta ahora cada sesión tenía su archivo, en la carpeta registros (con los de los instaladores): se pasan al
-    /// registro (como mucho el último mega, que es lo que se guarda) y se borra la carpeta.
+    /// registro (como mucho el último mega, que es lo que se guarda) y se borra la carpeta. Si alguno no se puede borrar,
+    /// se apunta en «registros\.pasados» para no volver a pasarlo (y repetir sesiones) la próxima vez. Se usa al abrir el
+    /// registro de este equipo y, en la limpieza de fondo (OldDataCleanup), para los demás equipos del USB.
     /// </summary>
-    /// <summary>Lo mismo para la carpeta de otro equipo (los que hay en el USB), sin abrir su registro.</summary>
     public static void MigrateOldLogs(string machineFolder) => MigrateOldLogs(machineFolder, Path.Combine(machineFolder, FileName));
+
+    /// <summary>En la carpeta registros, los archivos ya pasados al registro que no se pudieron borrar.</summary>
+    private const string MigratedList = ".pasados";
 
     private static void MigrateOldLogs(string machineFolder, string path)
     {
         var folder = new DirectoryInfo(Path.Combine(machineFolder, "registros"));
         if (!folder.Exists) return;
+        var migratedList = Path.Combine(folder.FullName, MigratedList);
         try
         {
-            var entries = folder.EnumerateFileSystemInfos()
-                .Select(entry => (Entry: entry, Time: SessionStart(entry.Name) ?? entry.LastWriteTime))
-                .OrderByDescending(e => e.Time)
+            var migrated = File.Exists(migratedList)
+                ? File.ReadAllLines(migratedList).ToHashSet(StringComparer.OrdinalIgnoreCase)
+                : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string Name(FileInfo file) => Path.GetRelativePath(folder.FullName, file.FullName);
+            var files = folder.EnumerateFiles("*", SearchOption.AllDirectories)
+                .Where(file => !file.FullName.Equals(migratedList, StringComparison.OrdinalIgnoreCase))
                 .ToList();
+
+            // Del más reciente al más antiguo, hasta tener un mega (lo de antes no se guardaría).
             var blocks = new List<string>();
             var size = 0L;
-            foreach (var (entry, time) in entries)
+            foreach (var file in files.Where(file => !migrated.Contains(Name(file)))
+                         .OrderByDescending(file => SessionStart(file.Name) ?? file.LastWriteTime))
             {
-                var files = entry is DirectoryInfo directory
-                    ? directory.EnumerateFiles("*", SearchOption.AllDirectories).ToList()
-                    : [(FileInfo)entry];
-                foreach (var file in files)
-                {
-                    var block = SessionStart(file.Name) is { } start
-                        ? SessionHeader(start) + Environment.NewLine + string.Join(Environment.NewLine, ReadAllLines(file.FullName)) + Environment.NewLine
-                        : ToolBlock(Path.GetRelativePath(folder.FullName, file.FullName), ReadAllLines(file.FullName), null);
-                    blocks.Add(block);
-                    size += block.Length;
-                }
+                var block = SessionStart(file.Name) is { } start
+                    ? SessionHeader(start) + Environment.NewLine + string.Join(Environment.NewLine, ReadAllLines(file.FullName)) + Environment.NewLine
+                    : ToolBlock(Name(file), ReadAllLines(file.FullName), null);
+                blocks.Add(block);
+                size += block.Length;
                 if (size > MaxFileSize) break;
             }
-            blocks.Reverse();
-            var previous = File.Exists(path) ? File.ReadAllText(path) : "";
-            var partial = path + ".part";
-            File.WriteAllText(partial, string.Join(Environment.NewLine, blocks) + previous, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-            File.Move(partial, path, overwrite: true);
-            folder.Delete(recursive: true);
-            Debug($"Los registros sueltos de {folder.FullName} se han pasado a {FileName}.");
+            if (blocks.Count > 0)
+            {
+                blocks.Reverse();
+                var previous = File.Exists(path) ? File.ReadAllText(path) : "";
+                SafeFile.WriteAllText(path, string.Join(Environment.NewLine, blocks) + previous, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            }
+
+            // Ya está todo en el registro: se borra, y lo que no se deje borrar se apunta para no pasarlo otra vez.
+            var left = new List<string>();
+            foreach (var file in files)
+            {
+                try
+                {
+                    file.Delete();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    left.Add(Name(file));
+                }
+            }
+            if (left.Count == 0) folder.Delete(recursive: true);
+            else File.WriteAllLines(migratedList, left);
+            Debug($"Los registros sueltos de {folder.FullName} se han pasado a {FileName}" +
+                  (left.Count == 0 ? "." : $" ({left.Count} no se han podido borrar: se borrarán otro día)."));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

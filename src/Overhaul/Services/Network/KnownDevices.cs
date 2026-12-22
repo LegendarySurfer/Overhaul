@@ -1,10 +1,8 @@
 using System.IO;
 using System.Net;
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.Unicode;
 
 namespace Overhaul.Services.Network;
 
@@ -122,8 +120,6 @@ internal static class KnownDevices
     /// <summary>Las IP que se recuerdan de cada aparato.</summary>
     private const int MaxIps = 20;
 
-    /// <summary>Con las tildes tal cual («Salón» y no «Sal\u00f3n»), por si alguien abre el archivo.</summary>
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Encoder = JavaScriptEncoder.Create(UnicodeRanges.All) };
     private static readonly object Sync = new();
 
 
@@ -132,7 +128,7 @@ internal static class KnownDevices
     {
         lock (Sync)
         {
-            var saved = Load();
+            var saved = Load(out var readable);
             var network = saved.Networks.FirstOrDefault(n => n.Id == networkId);
             var isFirstScan = network is null;
             if (network is null)
@@ -178,7 +174,8 @@ internal static class KnownDevices
                 NewMacs = newMacs.ToList(),
                 Devices = devices.Select(ScannedDevice.From).ToList(),
             };
-            Save(saved);
+            // Si la lista no se ha podido leer, no se guarda: se quedaría solo con este escaneo.
+            if (readable) Save(saved);
             return MemoryOf(network, isFirstScan, newMacs, online);
         }
     }
@@ -188,7 +185,7 @@ internal static class KnownDevices
     {
         lock (Sync)
         {
-            var network = Load().Networks.FirstOrDefault(n => n.Id == networkId);
+            var network = Load(out _).Networks.FirstOrDefault(n => n.Id == networkId);
             if (network?.LastResult is not { Devices.Count: > 0 } last) return null;
             var devices = last.Devices.Select(d => d.ToDevice()).ToList();
             var online = devices.Where(d => d.Mac.Length > 0).Select(d => d.Mac).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -230,7 +227,7 @@ internal static class KnownDevices
     {
         lock (Sync)
         {
-            var saved = Load();
+            var saved = Load(out var readable);
             var network = saved.Networks.FirstOrDefault(n => n.Id == networkId);
             if (network is null)
             {
@@ -244,7 +241,7 @@ internal static class KnownDevices
                 network.Devices.Add(device);
             }
             device.Name = name;
-            return Save(saved);
+            return readable && Save(saved);
         }
     }
 
@@ -255,11 +252,13 @@ internal static class KnownDevices
 
     private const string DamagedSection = Settings.Network + "-dañado";
 
-    private static SavedNetworks Load()
+    /// <summary>La lista de aparatos; <paramref name="readable"/> es false si no se ha podido leer (y entonces no se guarda).</summary>
+    private static SavedNetworks Load(out bool readable)
     {
+        readable = true;
         try
         {
-            return Settings.Read<SavedNetworks>(Settings.Network, Json) ?? new SavedNetworks();
+            return Settings.Read<SavedNetworks>(Settings.Network) ?? new SavedNetworks();
         }
         catch (JsonException ex)
         {
@@ -279,6 +278,7 @@ internal static class KnownDevices
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.Warning($"No se ha podido leer la lista de aparatos de la red: {ex.Message}");
+            readable = false;
             return new SavedNetworks();
         }
     }
@@ -287,7 +287,7 @@ internal static class KnownDevices
     {
         try
         {
-            Settings.Write(Settings.Network, saved, Json);
+            Settings.Write(Settings.Network, saved);
             return true;
         }
         catch (Exception ex)

@@ -85,7 +85,7 @@ public sealed class RepairState : INotifyPropertyChanged
     public static RepairState Current { get; } = new();
 
     /// <summary>El estado de cada paso se guarda como texto («Repaired»): no depende del orden del enum. Los números de antes se siguen leyendo.</summary>
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
+    private static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() } };
     private bool _loaded;
 
     private RepairState()

@@ -31,7 +31,7 @@ del README (`docs/capturas`) llevan datos de ejemplo, nunca los del equipo o la 
 - **Listas largas**: cada fila va en un `Border` con el estilo `ListRow` (o `ListCell` si la lista va a
   varias columnas), que pone una raya gris fina entre filas para seguir con la vista cuál es cuál.
 
-## Estado actual (21/12/2026)
+## Estado actual (22/12/2026)
 
 La referencia es `main` en GitHub: antes de empezar, haz `git pull` (se trabaja desde más de un
 equipo). Si esta sección no cuadra con `git log`, manda `git log`.
@@ -41,9 +41,9 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
   hasta que el usuario elija):
   - Hechos: Inicio, Ajustes (con Preparar USB), Ebook, Red e IoT (también lo nuevo de Red del 15/12:
     ping continuo, diagnóstico, vigilar, UPnP, avisos, ficha y tráfico), Apps, Equipo, Actualizar y
-    Mantenimiento (todas sus pestañas).
-  - Código añadido después de auditar su módulo, sin auditar todavía: la reorganización de la
-    carpeta `datos` (`JsonSections`, `Log`, `MachineData`, `Settings`, `OldDataCleanup`).
+    Mantenimiento (todas sus pestañas), y la reorganización de la carpeta `datos` (`JsonSections`,
+    `SafeFile`, `Log`, `MachineData`, `Settings`, `OldDataCleanup`).
+  - No queda ninguna sin hacer: lo que se añada a partir de ahora se audita al terminarlo.
 - **Lo pendiente está en [docs/HOJA-DE-RUTA.md](docs/HOJA-DE-RUTA.md):** las casillas sin marcar.
   Red está terminada; de IoT queda grabar firmware en un ESP32 con esptool.
 - **Falta probar** (como administrador o con el aparato real):

@@ -202,7 +202,6 @@ public sealed class FreeSpaceState : INotifyPropertyChanged
     public static FreeSpaceState Current { get; } = new();
 
     private const string ScanTask = "Calcular el espacio que se puede liberar";
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     private List<FreeSpaceItem> _items = [];
     private Dictionary<string, bool>? _choices;
 
@@ -480,7 +479,7 @@ public sealed class FreeSpaceState : INotifyPropertyChanged
         var choices = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            var saved = Settings.Read<SavedChoices>(Settings.FreeSpace, Json);
+            var saved = Settings.Read<SavedChoices>(Settings.FreeSpace);
             foreach (var id in saved?.Clean ?? []) choices[id] = true;
             foreach (var id in saved?.Keep ?? []) choices[id] = false;
         }
@@ -499,7 +498,7 @@ public sealed class FreeSpaceState : INotifyPropertyChanged
             var saved = new SavedChoices(
                 _choices.Where(c => c.Value).Select(c => c.Key).Order(StringComparer.Ordinal).ToList(),
                 _choices.Where(c => !c.Value).Select(c => c.Key).Order(StringComparer.Ordinal).ToList());
-            Settings.Write(Settings.FreeSpace, saved, Json);
+            Settings.Write(Settings.FreeSpace, saved);
         }
         catch (Exception ex)
         {
