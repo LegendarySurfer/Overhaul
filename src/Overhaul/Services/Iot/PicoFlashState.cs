@@ -57,13 +57,15 @@ public sealed class PicoFlashState : INotifyPropertyChanged
     public string DriveText => _drive?.Text ?? "";
 
     /// <summary>Los modelos con el chip de la Pico enchufada (sin Pico, todos).</summary>
-    public IReadOnlyList<PicoModel> Models => _drive is { } drive ? AllModels.Where(m => m.Chip == drive.Chip).ToList() : AllModels;
+    public IReadOnlyList<PicoModel> Models { get; private set; } = AllModels;
 
     public PicoModel? SelectedModel
     {
         get => _model;
         set
         {
+            // Al cambiar la lista, el ComboBox puede mandar null un momento: se ignora para no quedarse sin modelo.
+            if (value is null || value == _model) return;
             _model = value;
             Notify();
             Notify(nameof(CanFlash));
@@ -113,9 +115,16 @@ public sealed class PicoFlashState : INotifyPropertyChanged
     public void Refresh()
     {
         var drive = Find();
-        if (drive == _drive) return;
+        if (drive != _drive) SetDrive(drive);
+    }
+
+    /// <summary>La Pico enchufada (o ninguna): los modelos pasan a ser los de su chip.</summary>
+    internal void SetDrive(PicoDrive? drive)
+    {
         _drive = drive;
-        if (_model is null || (drive is not null && _model.Chip != drive.Chip)) _model = Models.FirstOrDefault();
+        Models = drive is not null ? AllModels.Where(m => m.Chip == drive.Chip).ToList() : AllModels;
+        if (_model is null || !Models.Contains(_model)) _model = Models.FirstOrDefault();
+        Notify(nameof(Models), nameof(SelectedModel));
         if (drive is not null) Log.Info($"Raspberry Pi Pico en modo de carga en {drive.Root} ({drive.Chip}).");
         NotifyAll();
     }
@@ -200,6 +209,10 @@ public sealed class PicoFlashState : INotifyPropertyChanged
             {
                 _error = custom is null && !NetworkStatus.Current.HasInternet ? "Hace falta internet para descargar MicroPython." : "Hay otra tarea en marcha: espera a que termine.";
             }
+            else if (outcome == TaskOutcome.Cancelled)
+            {
+                _error = "Cancelado. Si ya había empezado a copiar, vuelve a grabarla (la Pico sigue en modo de carga).";
+            }
         }
         finally
         {
@@ -228,8 +241,13 @@ public sealed class PicoFlashState : INotifyPropertyChanged
         {
             return;
         }
-        // La Pico tarda un momento en reiniciarse: se espera a que desaparezca la unidad para dar el resultado.
-        for (var i = 0; i < 20 && Directory.Exists(drive.Root) && Find() is not null; i++) await Task.Delay(250, token);
+        // La Pico tarda un momento en reiniciarse: se espera a que desaparezca la unidad para dar el resultado. Si sigue ahí,
+        // no ha aceptado el archivo (un .uf2 de otro chip, o algo que no es un .uf2) y lo ha ignorado.
+        for (var i = 0; i < 40 && Directory.Exists(drive.Root) && Find() is not null; i++) await Task.Delay(250, token);
+        if (Directory.Exists(drive.Root) && Find() is not null)
+        {
+            throw new InvalidOperationException($"La Pico no ha aceptado el archivo y sigue esperando: ¿es un .uf2 para otro chip? Esta es una {drive.Chip}.");
+        }
     }
 
     private void NotifyAll() => Notify("");

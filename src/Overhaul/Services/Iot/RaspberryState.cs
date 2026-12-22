@@ -21,6 +21,7 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
     private bool _loading;
     private bool _loaded;
     private bool _busy;
+    private WritePhase _phase;
     private string _error = "";
     private string _result = "";
     private IReadOnlyList<PiImage> _allImages = [];
@@ -161,14 +162,20 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
                 if (!HostnameRule().IsMatch(_hostname)) return "El nombre del equipo solo puede llevar letras sin acentos, números y guiones (sin empezar por guion).";
                 if (!UserRule().IsMatch(_user) || _user == "root") return "El usuario va en minúsculas, sin espacios ni acentos, y empieza por una letra.";
                 if (Password.Length == 0) return "Escribe una contraseña para el usuario.";
-                if (_wifiName.Length > 0 && !CountryRule().IsMatch(_wifiCountry)) return "El país del Wi-Fi son dos letras (ES para España).";
-                if (WifiPassword.Length is > 0 and < 8) return "La contraseña del Wi-Fi tiene al menos 8 caracteres.";
+                if (_wifiName.Trim().Length > 0)
+                {
+                    if (_wifiName.Any(char.IsControl) || System.Text.Encoding.UTF8.GetByteCount(_wifiName.Trim()) > 32)
+                        return "El nombre del Wi-Fi tiene como mucho 32 caracteres.";
+                    if (!CountryRule().IsMatch(_wifiCountry)) return "El país del Wi-Fi son dos letras (ES para España).";
+                    if (WifiPassword.Length > 0 && !PiCustomization.IsValidWifiPassword(WifiPassword))
+                        return "La contraseña del Wi-Fi tiene de 8 a 63 caracteres, sin acentos ni eñes.";
+                }
             }
             return "";
         }
     }
 
-    public bool CanWrite => !_busy && IsAdministrator && HasBoth && MissingText.Length == 0 &&
+    public bool CanWrite => !_busy && !_loading && IsAdministrator && HasBoth && MissingText.Length == 0 &&
                             string.Equals(_confirm.Trim(), "BORRAR", StringComparison.Ordinal);
 
     /// <summary>La vista avisa de que ha cambiado una contraseña, para recalcular lo que falta.</summary>
@@ -186,10 +193,19 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
             var listTask = RaspberryImages.LoadAsync(CancellationToken.None);
             var disksTask = Task.Run(BackupDisks.Detect);
             var (models, images) = await listTask;
-            _disks = await disksTask;
+            try
+            {
+                _disks = await disksTask;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Log.Warning($"Raspberry Pi: no se han podido leer los discos: {ex.Message}");
+                _disks = [];
+                _error = "No se han podido leer las tarjetas conectadas: pulsa «Volver a mirar» en «2. Tarjeta».";
+            }
             _allImages = images;
             Models = models;
-            _model = models.FirstOrDefault(m => m.Tags.Count > 0) ?? models.FirstOrDefault();
+            _model = models.FirstOrDefault(m => m.Name == _model?.Name) ?? models.FirstOrDefault(m => m.Tags.Count > 0) ?? models.FirstOrDefault();
             _loaded = true;
             Log.Info($"Raspberry Pi: {images.Count} sistemas en la lista oficial, {Candidates().Count()} tarjetas o USB conectados.");
             RebuildCategories();
@@ -216,6 +232,7 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
         try
         {
             _disks = await Task.Run(BackupDisks.Detect);
+            if (_error.StartsWith("No se han podido leer las tarjetas", StringComparison.Ordinal)) _error = "";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -287,7 +304,11 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
         var keep = _card is null ? null : Cards.FirstOrDefault(c => c.CanSelect && c.Source is BackupDisk d && SameDisk(d, _card));
         _card = null;
         if (keep is not null) keep.IsSelected = true;
-        else if (Cards.Count(c => c.CanSelect) == 1) Cards.First(c => c.CanSelect).IsSelected = true;
+        else if (Cards.Count(c => c.CanSelect) == 1 && Cards.First(c => c.CanSelect).Source is BackupDisk { Partitions.Count: 0 })
+        {
+            // Solo se elige sola si está vacía: una con datos la tiene que elegir el usuario, como en Raspberry Pi Imager.
+            Cards.First(c => c.CanSelect).IsSelected = true;
+        }
         Notify(nameof(Cards), nameof(HasCards), nameof(NoCards));
         NotifyChoice();
     }
@@ -303,7 +324,10 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
         NotifyChoice();
     }
 
-    private static bool SameDisk(BackupDisk a, BackupDisk b) => a.Number == b.Number && a.Name == b.Name && a.Size == b.Size;
+    /// <summary>El mismo disco y sin cambios: misma serie, misma tabla de particiones y mismas particiones.</summary>
+    private static bool SameDisk(BackupDisk a, BackupDisk b) => a.Number == b.Number && a.Identity == b.Identity;
+
+    private enum WritePhase { Download, Write, Customize }
 
     /// <summary>Descarga el sistema, lo graba en la tarjeta, lo comprueba y, si se ha pedido, lo deja configurado.</summary>
     public async Task WriteAsync()
@@ -318,6 +342,7 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
         Save();
 
         _busy = true;
+        _phase = WritePhase.Download;
         _error = "";
         _result = "";
         ConfirmText = "";
@@ -342,7 +367,12 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
             }
             else if (outcome == TaskOutcome.Cancelled)
             {
-                _error = "Cancelado. La tarjeta se ha quedado a medias: vuelve a grabarla antes de usarla.";
+                _error = _phase switch
+                {
+                    WritePhase.Download => "Cancelado. La tarjeta no se ha tocado; lo descargado se aprovecha la próxima vez.",
+                    WritePhase.Write => "Cancelado. La tarjeta se ha quedado a medias: vuelve a grabarla antes de usarla.",
+                    _ => "Cancelado. El sistema está grabado y comprobado, pero sin configurar: se configurará en su primer arranque, con pantalla y teclado.",
+                };
             }
         }
         finally
@@ -356,16 +386,22 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
     {
         var file = await DownloadAsync(image, context);
 
-        // La tarjeta puede haber cambiado desde que se eligió (otra en el mismo lector): se comprueba otra vez.
+        // La tarjeta puede haber cambiado desde que se eligió (otra igual en el mismo lector, o alguien la ha tocado): se
+        // comprueba otra vez su serie y sus particiones, y si algo no cuadra no se toca.
         context.Report("Comprobando la tarjeta…");
-        var now = (await Task.Run(BackupDisks.Detect)).FirstOrDefault(d => SameDisk(d, card));
-        if (now is null) throw new InvalidOperationException("La tarjeta elegida ya no está (o ha cambiado): vuelve a elegirla.");
-        if (now.HostsOverhaul || now.HasWindows) throw new InvalidOperationException("Ese disco no se puede borrar.");
+        var now = (await Task.Run(BackupDisks.Detect)).FirstOrDefault(d => d.Number == card.Number);
+        if (now is null || !SameDisk(now, card))
+        {
+            throw new InvalidOperationException("La tarjeta ha cambiado desde que la elegiste (otra tarjeta, o la han sacado o tocado): no se ha borrado nada. Pulsa «Volver a mirar» y vuelve a elegirla.");
+        }
+        if (now.HostsOverhaul || now.HasWindows || now.Bus is not ("USB" or "tarjeta SD" or "tarjeta MMC")) throw new InvalidOperationException("Ese disco no se puede borrar.");
+        if (now.IsReadOnly) throw new InvalidOperationException("La tarjeta está protegida contra escritura: mira la pestañita del lateral de la tarjeta o del adaptador.");
 
         Log.Info($"Grabando {image.Name} en el disco {card.Number} ({card.Name}, {ByteSize.Amount(card.Size)})…");
+        _phase = WritePhase.Write;
         try
         {
-            await Task.Run(() => SdCardWriter.Write(card.Number, card.Size, file, image.ExtractSha256,
+            await Task.Run(() => SdCardWriter.Write(now.Number, now.Size, file, image.ExtractSha256,
                 (text, percent) => context.Report(text, percent), context.Token), context.Token);
         }
         catch (InvalidDataException)
@@ -376,6 +412,7 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
         }
 
         var configured = false;
+        _phase = WritePhase.Customize;
         if (settings is not null)
         {
             context.Report("Dejando puesto el usuario y el Wi-Fi…");
@@ -399,21 +436,21 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
     /// </summary>
     private static async Task<string> DownloadAsync(PiImage image, TaskContext context)
     {
-        var folder = Path.Combine(AppPaths.Tools, "raspberry");
-        if (!HasRoom(AppPaths.Data, image.DownloadSize, folder, image.FileName))
-        {
-            folder = Path.Combine(Path.GetTempPath(), "Overhaul", "raspberry");
-            if (!HasRoom(Path.GetTempPath(), image.DownloadSize, folder, image.FileName))
-            {
-                throw new IOException($"No hay sitio para descargar el sistema ({ByteSize.Amount(image.DownloadSize)}), ni junto a Overhaul ni en este equipo.");
-            }
-        }
+        var local = Path.Combine(AppPaths.Tools, "raspberry");
+        var temp = Path.Combine(Path.GetTempPath(), "Overhaul", "raspberry");
+
+        // Primero se borran los sistemas de antes (en las dos carpetas), para que no quiten el sitio al nuevo.
+        DeleteOthers(local, image.FileName);
+        DeleteOthers(temp, image.FileName);
+
+        // Junto a Overhaul si cabe; si no, en la carpeta temporal. Si ya estaba (entera o a medias) en la temporal, se sigue ahí.
+        (string Folder, string Drive)[] places = File.Exists(Path.Combine(temp, image.FileName)) && !File.Exists(Path.Combine(local, image.FileName))
+            ? [(temp, Path.GetTempPath()), (local, AppPaths.Data)]
+            : [(local, AppPaths.Data), (temp, Path.GetTempPath())];
+        var folder = places.FirstOrDefault(p => HasRoom(p.Drive, image.DownloadSize, p.Folder, image.FileName)).Folder
+                     ?? throw new IOException($"No hay sitio para descargar el sistema ({ByteSize.Amount(image.DownloadSize)}), ni junto a Overhaul ni en este equipo.");
+        DeleteOthers(folder == local ? temp : local, "");
         Directory.CreateDirectory(folder);
-        foreach (var old in Directory.EnumerateFiles(folder).Where(f => !Path.GetFileName(f).Equals(image.FileName, StringComparison.OrdinalIgnoreCase)))
-        {
-            try { File.Delete(old); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Debug($"No se ha podido borrar {old}: {ex.Message}"); }
-        }
 
         var file = Path.Combine(folder, image.FileName);
         Log.Info($"Descargando {image.FileName} ({ByteSize.Amount(image.DownloadSize)})…");
@@ -429,6 +466,17 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
         }
         Log.Info(image.DownloadSha256 is not null ? "Descarga comprobada con su huella oficial." : "Descarga terminada (esta imagen no publica huella de la descarga; se comprueba lo descomprimido).");
         return file;
+    }
+
+    /// <summary>Borra lo que haya en la carpeta menos el archivo que se va a usar (vacío: todo).</summary>
+    private static void DeleteOthers(string folder, string keep)
+    {
+        if (!Directory.Exists(folder)) return;
+        foreach (var old in Directory.EnumerateFiles(folder).Where(f => keep.Length == 0 || !Path.GetFileName(f).Equals(keep, StringComparison.OrdinalIgnoreCase)))
+        {
+            try { File.Delete(old); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Debug($"No se ha podido borrar {old}: {ex.Message}"); }
+        }
     }
 
     private static bool HasRoom(string path, long size, string folder, string fileName)

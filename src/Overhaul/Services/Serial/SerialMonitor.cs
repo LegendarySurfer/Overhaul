@@ -240,6 +240,21 @@ public sealed class SerialMonitor : INotifyPropertyChanged
 
     public void Disconnect() => Close($"Desconectado de {_connection?.PortName}.", logIt: true);
 
+    /// <summary>
+    /// Suelta el puerto para que lo use otro (esptool al grabar la placa): se desconecta si lo tenía y deja de esperar a
+    /// que vuelva, para no reconectarse cuando la placa se reinicie a mitad de grabar.
+    /// </summary>
+    public void Release(string port)
+    {
+        if (IsConnected && _connection?.PortName == port) Close($"Desconectado de {port}: se está grabando la placa.", logIt: true);
+        if (_reconnectPort == port)
+        {
+            _reconnectPort = "";
+            Status = $"Desconectado de {port}: se está grabando la placa.";
+            NotifyConnection();
+        }
+    }
+
     /// <summary>Al cerrar Overhaul.</summary>
     public static void Shutdown() => _current?.Close("", logIt: false);
 

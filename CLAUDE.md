@@ -46,7 +46,7 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
   - No queda ninguna sin hacer: lo que se añada a partir de ahora se audita al terminarlo.
 - **Lo pendiente está en [docs/HOJA-DE-RUTA.md](docs/HOJA-DE-RUTA.md):** las casillas sin marcar.
   Red e IoT están terminadas: grabar placas (ESP32 con esptool y Raspberry Pi Pico) y grabar la tarjeta de
-  una Raspberry Pi, sin auditar todavía y sin probar con aparatos reales.
+  una Raspberry Pi, revisadas por un agente (y corregido lo que encontró), sin probar con aparatos reales.
 - **Backup:** de momento solo la interfaz (pestañas *Imagen del sistema* y *Clonar disco*; leen los
   discos sin cambiar nada, y «Crear imagen» y «Clonar» no se activan). El plan aprobado de la imagen
   está en la hoja de ruta; no lo implementes sin que el usuario lo pida.

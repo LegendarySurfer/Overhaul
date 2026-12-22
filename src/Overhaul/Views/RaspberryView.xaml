@@ -97,7 +97,7 @@
             <StackPanel>
                 <TextBlock Text="3. Configuración" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <CheckBox Content="Dejar puestos el usuario, el Wi-Fi y el SSH antes del primer arranque (recomendado)" Margin="0,8,0,0"
-                          IsChecked="{Binding Customize}" IsEnabled="{Binding CanCustomize}"
+                          IsChecked="{Binding Customize}" IsEnabled="{Binding IsIdle}"
                           Visibility="{Binding CanCustomize, Converter={StaticResource BoolToVisibility}}" />
                 <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Style="{StaticResource SecondaryText}"
                            Visibility="{Binding CannotCustomize, Converter={StaticResource BoolToVisibility}}"
@@ -148,7 +148,7 @@
                     </WrapPanel>
                     <CheckBox Content="Activar SSH, para entrar desde otro equipo con el usuario y la contraseña" IsChecked="{Binding Ssh}" />
                     <TextBlock Style="{StaticResource SecondaryText}" Margin="0,10,0,0" TextWrapping="Wrap"
-                               Text="Overhaul recuerda estos datos para la próxima tarjeta, pero nunca las contraseñas. En la tarjeta, la del usuario va cifrada; la del Wi-Fi va tal cual, como la necesita la Raspberry para conectarse." />
+                               Text="Overhaul recuerda estos datos para la próxima tarjeta, pero nunca las contraseñas. En la tarjeta, la del usuario va cifrada; la del Wi-Fi va como la necesita la Raspberry para conectarse (quien tenga la tarjeta la puede leer)." />
                 </StackPanel>
             </StackPanel>
         </Border>
@@ -172,7 +172,7 @@
                 <TextBlock Text="Para confirmar que la tarjeta se puede borrar, escribe BORRAR:" Margin="0,12,0,0" TextWrapping="Wrap" />
                 <DockPanel Margin="0,6,0,0">
                     <Button DockPanel.Dock="Right" Content="Grabar" Style="{StaticResource AccentButtonStyle}" MinWidth="120"
-                            Click="Write_Click" IsEnabled="{Binding CanWrite}" />
+                            Click="Write_Click" IsEnabled="{Binding CanWrite}" AutomationProperties.Name="Grabar la tarjeta" />
                     <TextBox Text="{Binding ConfirmText, UpdateSourceTrigger=PropertyChanged}" Width="200" HorizontalAlignment="Left"
                              IsEnabled="{Binding IsIdle}" AutomationProperties.Name="Escribe BORRAR para confirmar" />
                 </DockPanel>

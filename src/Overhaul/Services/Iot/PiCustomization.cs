@@ -6,7 +6,15 @@ namespace Overhaul.Services.Iot;
 
 /// <summary>Lo que se deja puesto en la Raspberry antes de su primer arranque. Lo vacío no se toca.</summary>
 public sealed record PiSettings(string Hostname, string User, string Password, string WifiName, string WifiPassword,
-    string WifiCountry, bool Ssh, string TimeZone, string Keyboard);
+    string WifiCountry, bool Ssh, string TimeZone, string Keyboard)
+{
+    /// <summary>Sin las contraseñas: así no salen nunca si alguien escribe estos datos en el registro.</summary>
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append($"Hostname = {Hostname}, User = {User}, WifiName = {WifiName}, WifiCountry = {WifiCountry}, Ssh = {Ssh}, TimeZone = {TimeZone}, Keyboard = {Keyboard}");
+        return true;
+    }
+}
 
 /// <summary>
 /// Configura un sistema recién grabado antes de su primer arranque, como Raspberry Pi Imager: escribe en la partición de
@@ -19,8 +27,18 @@ internal static class PiCustomization
     {
         var cmdlineFile = Path.Combine(bootFolder, "cmdline.txt");
         if (!File.Exists(cmdlineFile)) throw new FileNotFoundException("La partición de arranque no tiene cmdline.txt: este sistema no se puede configurar así.");
+        if (settings.WifiName.Any(char.IsControl) || settings.WifiPassword.Any(char.IsControl))
+        {
+            throw new ArgumentException("El nombre o la contraseña del Wi-Fi llevan caracteres que no valen.");
+        }
         var cmdline = File.ReadAllText(cmdlineFile).Trim();
         var hash = settings.Password.Length > 0 ? ShaCrypt.Sha512(settings.Password) : "";
+
+        // Sin país, Raspberry Pi OS deja el Wi-Fi bloqueado: Raspberry Pi Imager lo pone siempre también en cmdline.txt.
+        if (settings.WifiName.Length > 0 && settings.WifiCountry.Length == 2)
+        {
+            cmdline += $" cfg80211.ieee80211_regdom={settings.WifiCountry.ToUpperInvariant()}";
+        }
 
         if (initFormat == "systemd")
         {
@@ -104,11 +122,18 @@ internal static class PiCustomization
         }
         if (s.WifiName.Length > 0)
         {
-            sh.Append($"if [ -f {custom} ]; then\n   {custom} set_wlan -p {Shell(s.WifiName)} {Shell(s.WifiPassword)} {Shell(s.WifiCountry.ToUpperInvariant())}\nelse\n");
+            // La contraseña va ya convertida en su clave (PSK, 64 cifras hexadecimales), como hace Raspberry Pi Imager: sin
+            // «-p», imager_custom la usa tal cual. El nombre, en hexadecimal en wpa_supplicant.conf: así ninguna comilla ni
+            // carácter raro rompe el archivo.
+            var psk = s.WifiPassword.Length > 0 ? WifiPsk(s.WifiName, s.WifiPassword) : "";
+            var country = s.WifiCountry.ToUpperInvariant();
+            sh.Append(psk.Length > 0
+                ? $"if [ -f {custom} ]; then\n   {custom} set_wlan {Shell(s.WifiName)} {psk} {Shell(country)}\nelse\n"
+                : $"if [ -f {custom} ]; then\n   {custom} set_wlan -p {Shell(s.WifiName)} '' {Shell(country)}\nelse\n");
             sh.Append("cat >/etc/wpa_supplicant/wpa_supplicant.conf <<'WPAEOF'\n");
-            sh.Append($"country={s.WifiCountry.ToUpperInvariant()}\nctrl_interface=DIR=/var/run/wpa_supplicant GROUP=netdev\nap_scan=1\n\nupdate_config=1\nnetwork={{\n");
-            sh.Append($"\tssid=\"{s.WifiName.Replace("\"", "\\\"")}\"\n");
-            sh.Append(s.WifiPassword.Length > 0 ? $"\tpsk=\"{s.WifiPassword.Replace("\"", "\\\"")}\"\n" : "\tkey_mgmt=NONE\n");
+            sh.Append($"country={country}\nctrl_interface=DIR=/var/run/wpa_supplicant GROUP=netdev\nap_scan=1\n\nupdate_config=1\nnetwork={{\n");
+            sh.Append($"\tssid={Convert.ToHexStringLower(Encoding.UTF8.GetBytes(s.WifiName))}\n");
+            sh.Append(psk.Length > 0 ? $"\tpsk={psk}\n" : "\tkey_mgmt=NONE\n");
             sh.Append("}\nWPAEOF\n   chmod 600 /etc/wpa_supplicant/wpa_supplicant.conf\n   rfkill unblock wifi\n");
             sh.Append("   for filename in /var/lib/systemd/rfkill/*:wlan ; do\n       echo 0 > $filename\n   done\nfi\n");
         }
@@ -122,6 +147,18 @@ internal static class PiCustomization
         sh.Append("rm -f /boot/firstrun.sh\nsed -i 's| systemd.run.*||g' /boot/cmdline.txt\nexit 0\n");
         return sh.ToString();
     }
+
+    /// <summary>Una contraseña de Wi-Fi WPA: de 8 a 63 caracteres ASCII imprimibles, o la clave ya hecha (64 hexadecimales).</summary>
+    public static bool IsValidWifiPassword(string password) =>
+        password.Length is >= 8 and <= 63 && password.All(c => c is >= ' ' and <= '~') || IsHexPsk(password);
+
+    private static bool IsHexPsk(string value) => value.Length == 64 && value.All(char.IsAsciiHexDigit);
+
+    /// <summary>La clave WPA (PSK) de una red: PBKDF2-HMAC-SHA1 de la contraseña con el nombre de la red, 4096 vueltas.</summary>
+    internal static string WifiPsk(string ssid, string password) =>
+        IsHexPsk(password)
+            ? password.ToLowerInvariant()
+            : Convert.ToHexStringLower(Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password), Encoding.UTF8.GetBytes(ssid), 4096, HashAlgorithmName.SHA1, 32));
 
     /// <summary>Entre comillas dobles de YAML, con las barras, comillas y caracteres de control escapados.</summary>
     internal static string Quote(string value)

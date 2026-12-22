@@ -79,7 +79,14 @@ public sealed class EspFlashState : INotifyPropertyChanged
         set
         {
             _customOffset = value ?? "0x0";
+            // Solo la aplicación: borrar toda la memoria dejaría la placa sin arranque. Se desmarca (y se avisa si se vuelve a marcar).
+            if (TryParseOffset(_customOffset, out var offset) && offset >= 0x10000 && _eraseAll)
+            {
+                _eraseAll = false;
+                Notify(nameof(EraseAll));
+            }
             Notify();
+            Notify(nameof(CanRun), nameof(MissingText), nameof(HasMissing), nameof(EraseWarning), nameof(HasEraseWarning));
         }
     }
 
@@ -90,13 +97,29 @@ public sealed class EspFlashState : INotifyPropertyChanged
         {
             _eraseAll = value;
             Notify();
+            Notify(nameof(EraseWarning), nameof(HasEraseWarning));
         }
     }
+
+    /// <summary>
+    /// Con un .bin propio en la dirección de la aplicación (0x10000 o más), borrar toda la memoria quita también el arranque
+    /// y la tabla de particiones, y la placa no arranca: se avisa.
+    /// </summary>
+    public string EraseWarning => IsCustom && _eraseAll && TryParseOffset(_customOffset, out var offset) && offset >= 0x10000
+        ? "Con esta dirección solo grabas la aplicación: si borras toda la memoria, la placa se queda sin su arranque y no funciona. Desmarca «Borrar antes» o usa la imagen completa (factory o merged) en 0x0."
+        : "";
+    public bool HasEraseWarning => EraseWarning.Length > 0;
+
+    /// <summary>Lo que falta para poder grabar el archivo propio, o vacío.</summary>
+    public string MissingText => IsCustom && !TryParseOffset(_customOffset, out _)
+        ? "La dirección va en hexadecimal y es múltiplo de 0x1000 (por ejemplo 0x0, 0x1000 o 0x10000)."
+        : "";
+    public bool HasMissing => MissingText.Length > 0;
 
     public bool IsBusy => _busy;
     public bool IsIdle => !_busy;
     public bool CanDetect => !_busy && _port.Length > 0;
-    public bool CanRun => !_busy && _port.Length > 0 && (!IsCustom || _customFile.Length > 0) && SelectedSupported;
+    public bool CanRun => !_busy && _port.Length > 0 && (!IsCustom || _customFile.Length > 0 && MissingText.Length == 0) && SelectedSupported;
 
     /// <summary>Lo que se sabe de la placa del puerto elegido (si se ha preguntado a esa).</summary>
     public bool HasChip => _chip is not null && _chipPort == _port;
@@ -148,7 +171,7 @@ public sealed class EspFlashState : INotifyPropertyChanged
         var port = _port;
         var kind = _kind;
         var customFile = _customFile;
-        var offset = ParseOffset(_customOffset);
+        TryParseOffset(_customOffset, out var offset);
         var eraseAll = _eraseAll;
         var online = kind != EspFirmwareKind.Custom || EspTool.FindLocal() is null;
         var work = Path.Combine(Path.GetTempPath(), "Overhaul", "firmware");
@@ -204,15 +227,9 @@ public sealed class EspFlashState : INotifyPropertyChanged
         return parts;
     }
 
-    /// <summary>Si el monitor serie tiene abierto ese puerto, lo suelta: esptool lo necesita para él solo.</summary>
-    private static void FreePort(string port)
-    {
-        System.Windows.Application.Current.Dispatcher.Invoke(() =>
-        {
-            var monitor = SerialMonitor.Current;
-            if (monitor.IsConnected && monitor.SelectedPort == port) monitor.Disconnect();
-        });
-    }
+    /// <summary>Si el monitor serie tiene ese puerto (o espera a que vuelva), lo suelta: esptool lo necesita para él solo.</summary>
+    private static void FreePort(string port) =>
+        System.Windows.Application.Current.Dispatcher.Invoke(() => SerialMonitor.Current.Release(port));
 
     private async Task RunAsync(string name, bool needsInternet, Func<TaskContext, Task> work)
     {
@@ -230,6 +247,12 @@ public sealed class EspFlashState : INotifyPropertyChanged
                 _error = needsInternet && !NetworkStatus.Current.HasInternet
                     ? "Hace falta internet para descargar esptool y el firmware."
                     : "Hay otra tarea en marcha: espera a que termine.";
+            }
+            else if (outcome == TaskOutcome.Cancelled)
+            {
+                _error = name.StartsWith("Grabar", StringComparison.Ordinal)
+                    ? "Cancelado. Si ya había empezado a grabar, la placa se ha quedado a medias: vuelve a grabarla."
+                    : "Cancelado.";
             }
         }
         finally
@@ -284,7 +307,7 @@ public sealed class EspFlashState : INotifyPropertyChanged
     {
         _kind = (EspFirmwareKind)choice.Source;
         foreach (var other in Firmwares.Where(f => f != choice)) other.IsSelected = false;
-        Notify(nameof(IsCustom), nameof(CanRun));
+        Notify(nameof(IsCustom), nameof(CanRun), nameof(MissingText), nameof(HasMissing), nameof(EraseWarning), nameof(HasEraseWarning));
     }
 
     private static string Title(EspFirmwareKind kind) => kind switch
@@ -303,12 +326,13 @@ public sealed class EspFlashState : INotifyPropertyChanged
         _ => "Un firmware que ya tengas (el que genera Arduino IDE o PlatformIO, por ejemplo).",
     };
 
-    private static long ParseOffset(string text)
+    /// <summary>Una dirección de la memoria: en hexadecimal (con o sin 0x), múltiplo de 0x1000 y como mucho 128 MB.</summary>
+    internal static bool TryParseOffset(string text, out long offset)
     {
         var value = text.Trim();
-        return value.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
-            ? Convert.ToInt64(value[2..], 16)
-            : long.TryParse(value, out var number) ? number : 0;
+        if (value.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) value = value[2..];
+        return long.TryParse(value, System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out offset)
+               && offset is >= 0 and < 0x8000000 && offset % 0x1000 == 0;
     }
 
     private static void TryDeleteFolder(string folder)

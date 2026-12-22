@@ -25,8 +25,12 @@ public sealed record BackupPartition(char? Letter, string Label, string FileSyst
 /// <param name="Bus">NVMe, SATA, USB, tarjeta SD…</param>
 /// <param name="HasWindows">Si tiene el Windows que está en marcha (o su arranque).</param>
 /// <param name="HostsOverhaul">Si es el disco desde el que se ejecuta Overhaul.</param>
+/// <param name="Identity">
+/// Lo que distingue a este disco de otro igual en el mismo lector: su identificador y número de serie, la firma de su
+/// tabla de particiones y dónde empieza y cuánto ocupa cada partición. Si cambia, es otra tarjeta (o la han tocado).
+/// </param>
 public sealed record BackupDisk(int Number, string Name, string Bus, long Size, string PartitionStyle, bool HasWindows,
-    bool HostsOverhaul, bool IsReadOnly, IReadOnlyList<BackupPartition> Partitions)
+    bool HostsOverhaul, bool IsReadOnly, IReadOnlyList<BackupPartition> Partitions, string Identity = "")
 {
     public long UsedBytes => Partitions.Sum(p => p.UsedBytes);
 }
@@ -43,18 +47,21 @@ internal static class BackupDisks
     {
         var overhaulLetter = Path.GetPathRoot(AppPaths.Root) is [var root, ':', ..] && char.IsLetter(root) ? char.ToUpperInvariant(root) : (char?)null;
         var volumes = Wmi.Query("SELECT Path, FileSystemLabel, FileSystem, SizeRemaining FROM MSFT_Volume", StorageScope);
-        var partitions = Wmi.Query("SELECT DiskNumber, PartitionNumber, Size, DriveLetter, AccessPaths, GptType, MbrType FROM MSFT_Partition", StorageScope);
+        var partitions = Wmi.Query("SELECT DiskNumber, PartitionNumber, Offset, Size, DriveLetter, AccessPaths, GptType, MbrType FROM MSFT_Partition", StorageScope);
 
         var disks = new List<BackupDisk>();
-        foreach (var disk in Wmi.Query("SELECT Number, FriendlyName, Size, PartitionStyle, BusType, IsBoot, IsSystem, IsReadOnly, IsOffline FROM MSFT_Disk", StorageScope))
+        foreach (var disk in Wmi.Query("SELECT Number, FriendlyName, Size, PartitionStyle, BusType, IsBoot, IsSystem, IsReadOnly, IsOffline, " +
+                                       "UniqueId, SerialNumber, Guid, Signature FROM MSFT_Disk", StorageScope))
         {
             if (disk.Value("IsOffline") is true) continue;
             var number = (int)disk.Number("Number");
-            var parts = partitions
+            var rows = partitions
                 .Where(p => (int)p.Number("DiskNumber") == number)
                 .OrderBy(p => p.Number("PartitionNumber"))
-                .Select(p => ToPartition(p, volumes))
                 .ToList();
+            var parts = rows.Select(p => ToPartition(p, volumes)).ToList();
+            var identity = string.Join("|", disk.Text("UniqueId"), disk.Text("SerialNumber").Trim(), disk.Text("Guid"), disk.Number("Signature"),
+                disk.Number("Size"), string.Join(",", rows.Select(p => $"{p.Number("Offset")}+{p.Number("Size")}")));
             disks.Add(new BackupDisk(
                 Number: number,
                 Name: MachineInfo.CleanDeviceName(disk.Text("FriendlyName")) is { Length: > 0 } name ? name : $"Disco {number}",
@@ -64,7 +71,8 @@ internal static class BackupDisks
                 HasWindows: disk.Value("IsBoot") is true || disk.Value("IsSystem") is true,
                 HostsOverhaul: overhaulLetter is { } letter && parts.Any(p => p.Letter == letter),
                 IsReadOnly: disk.Value("IsReadOnly") is true,
-                Partitions: parts));
+                Partitions: parts,
+                Identity: identity));
         }
         Log.Debug($"Backup: {disks.Count} discos ({string.Join(", ", disks.Select(d => $"{d.Number} {d.Bus} {ByteSize.Amount(d.Size)}"))}).");
         return disks.OrderBy(d => d.Number).ToList();

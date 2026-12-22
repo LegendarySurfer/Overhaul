@@ -59,7 +59,21 @@ internal static partial class EspTool
     /// <summary>El esptool descargado o, si no hay ninguno, descarga el último de GitHub. Devuelve la ruta del programa.</summary>
     public static async Task<string> EnsureAsync(TaskContext context)
     {
-        if (FindLocal() is { } local) return local.Path;
+        // El de la carpeta datos se comprueba cada vez antes de ejecutarlo: está en el USB, donde cualquiera puede dejar
+        // otro programa con ese nombre, y Overhaul suele ir como administrador.
+        while (FindLocal() is { } local)
+        {
+            if (Authenticode.IsSignedBy(local.Path, Signer, out var localDetail)) return local.Path;
+            Log.Warning($"El esptool de la carpeta datos no está firmado por Espressif ({localDetail}): se borra y se descarga otra vez.");
+            try
+            {
+                File.Delete(local.Path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new InvalidOperationException($"El esptool de la carpeta datos no es el de Espressif y no se ha podido borrar: bórralo a mano ({local.Path}).");
+            }
+        }
 
         context.Report("Buscando la última versión de esptool…");
         var release = await GitHubReleases.LatestAsync(Repository, context.Token)
@@ -163,9 +177,10 @@ internal static partial class EspTool
         Action<string, double?> progress, CancellationToken token)
     {
         var (code, output) = await WriteAsync(exe, port, parts, eraseAll, FastBaud, progress, token);
-        if (code != 0 && !CouldNotConnect(output))
+        if (code != 0 && FailedMidway(output))
         {
-            // Si ha llegado a hablar con la placa y ha fallado a mitad, suele ser la velocidad: se repite más despacio.
+            // Si ha llegado a hablar con la placa y se ha cortado la comunicación a mitad, suele ser la velocidad (cables
+            // largos, chips CH340 baratos): se repite más despacio. Otros fallos (no cabe, archivo malo) no se repiten.
             Log.Warning($"esptool ha fallado grabando a {FastBaud} baudios: se repite a {SafeBaud}.");
             (code, output) = await WriteAsync(exe, port, parts, eraseAll, SafeBaud, progress, token);
         }
@@ -202,6 +217,13 @@ internal static partial class EspTool
         }, token, TimeSpan.FromMinutes(10));
     }
 
+    /// <summary>Si la comunicación con la placa se ha cortado o ha llegado mal a mitad de grabar.</summary>
+    private static bool FailedMidway(string output) =>
+        !CouldNotConnect(output) &&
+        new[] { "Timed out", "Packet content transfer stopped", "Invalid head of packet", "MD5 of file does not match",
+                "Serial data stream stopped", "returned no data", "SerialException" }
+            .Any(text => output.Contains(text, StringComparison.OrdinalIgnoreCase));
+
     private static bool CouldNotConnect(string output) =>
         output.Contains("Failed to connect", StringComparison.OrdinalIgnoreCase) ||
         output.Contains("could not open port", StringComparison.OrdinalIgnoreCase) ||
@@ -219,7 +241,8 @@ internal static partial class EspTool
         {
             return "La placa no contesta. Mantén pulsado su botón BOOT (o IO0) mientras pulsas el botón otra vez, y suéltalo cuando empiece. Si sigue igual, prueba con otro cable USB: algunos solo cargan.";
         }
-        if (output.Contains("does not fit", StringComparison.OrdinalIgnoreCase) ||
+        if (output.Contains("will not fit", StringComparison.OrdinalIgnoreCase) ||
+            output.Contains("does not fit", StringComparison.OrdinalIgnoreCase) ||
             output.Contains("exceeds", StringComparison.OrdinalIgnoreCase))
         {
             return "El firmware no cabe en la memoria de esta placa.";

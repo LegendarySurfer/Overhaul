@@ -61,24 +61,31 @@
                 <!-- Un archivo propio -->
                 <StackPanel Margin="32,4,0,0" Visibility="{Binding IsCustom, Converter={StaticResource BoolToVisibility}}">
                     <WrapPanel>
-                        <Button Content="Elegir archivo…" Click="EspChooseFile_Click" Margin="0,0,12,8" />
+                        <Button Content="Elegir archivo…" Click="EspChooseFile_Click" Margin="0,0,12,8" IsEnabled="{Binding IsIdle}"
+                                AutomationProperties.Name="Elegir el archivo .bin para el ESP32" />
                         <TextBlock Text="{Binding CustomFileText}" VerticalAlignment="Center" Margin="0,0,0,8" TextTrimming="CharacterEllipsis" />
                     </WrapPanel>
                     <WrapPanel>
                         <TextBlock Text="Dirección" VerticalAlignment="Center" Margin="0,0,8,8" />
                         <ComboBox ItemsSource="{x:Static iot:EspFlashState.Offsets}" Text="{Binding CustomOffset, UpdateSourceTrigger=PropertyChanged}"
-                                  IsEditable="True" Width="120" Margin="0,0,12,8" AutomationProperties.Name="Dirección de la memoria" />
+                                  IsEditable="True" Width="120" Margin="0,0,12,8" AutomationProperties.Name="Dirección de la memoria"
+                                  IsEnabled="{Binding IsIdle}" />
                         <TextBlock Style="{StaticResource SecondaryText}" VerticalAlignment="Center" Margin="0,0,0,8" TextWrapping="Wrap"
                                    Text="0x0 para una imagen completa (factory o merged); 0x10000 solo para la aplicación." />
                     </WrapPanel>
+                    <TextBlock Text="{Binding MissingText}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                               Visibility="{Binding HasMissing, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
 
                 <CheckBox Content="Borrar antes toda la memoria de la placa (recomendado al cambiar de firmware)" Margin="0,10,0,0"
                           IsChecked="{Binding EraseAll}" IsEnabled="{Binding IsIdle}" />
+                <TextBlock Text="{Binding EraseWarning}" Margin="28,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                           Visibility="{Binding HasEraseWarning, Converter={StaticResource BoolToVisibility}}" />
 
                 <DockPanel Margin="0,14,0,0">
                     <Button DockPanel.Dock="Right" Content="Grabar" Style="{StaticResource AccentButtonStyle}" MinWidth="120"
-                            VerticalAlignment="Top" Click="EspFlash_Click" IsEnabled="{Binding CanRun}" />
+                            VerticalAlignment="Top" Click="EspFlash_Click" IsEnabled="{Binding CanRun}"
+                            AutomationProperties.Name="Grabar el ESP32" />
                     <TextBlock Style="{StaticResource SecondaryText}" Margin="0,0,16,0" TextWrapping="Wrap" VerticalAlignment="Center"
                                Text="Si la placa no contesta, mantén pulsado su botón BOOT (o IO0) al pulsar «Grabar» y suéltalo cuando empiece." />
                 </DockPanel>
@@ -143,17 +150,20 @@
                           HorizontalAlignment="Left" AutomationProperties.Name="Modelo de Pico"
                           IsEnabled="{Binding IsIdle}" />
 
-                <RadioButton GroupName="PicoFirmware" Margin="0,12,0,0" IsChecked="{Binding UseMicroPython}"
+                <RadioButton GroupName="PicoFirmware" Margin="0,12,0,0" IsChecked="{Binding UseMicroPython}" IsEnabled="{Binding IsIdle}"
                              Content="MicroPython (la última versión estable, de micropython.org)" />
-                <RadioButton GroupName="PicoFirmware" Margin="0,6,0,0" IsChecked="{Binding UseCustom}" Content="Un archivo .uf2 tuyo" />
+                <RadioButton GroupName="PicoFirmware" Margin="0,6,0,0" IsChecked="{Binding UseCustom}" IsEnabled="{Binding IsIdle}"
+                             Content="Un archivo .uf2 tuyo" />
                 <WrapPanel Margin="32,6,0,0" Visibility="{Binding UseCustom, Converter={StaticResource BoolToVisibility}}">
-                    <Button Content="Elegir archivo…" Click="PicoChooseFile_Click" Margin="0,0,12,0" />
+                    <Button Content="Elegir archivo…" Click="PicoChooseFile_Click" Margin="0,0,12,0" IsEnabled="{Binding IsIdle}"
+                            AutomationProperties.Name="Elegir el archivo .uf2 para la Pico" />
                     <TextBlock Text="{Binding CustomFileText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 </WrapPanel>
 
                 <DockPanel Margin="0,14,0,0">
                     <Button DockPanel.Dock="Right" Content="Grabar" Style="{StaticResource AccentButtonStyle}" MinWidth="120"
-                            VerticalAlignment="Top" Click="PicoFlash_Click" IsEnabled="{Binding CanFlash}" />
+                            VerticalAlignment="Top" Click="PicoFlash_Click" IsEnabled="{Binding CanFlash}"
+                            AutomationProperties.Name="Grabar la Pico" />
                     <TextBlock Style="{StaticResource SecondaryText}" Margin="0,0,16,0" TextWrapping="Wrap" VerticalAlignment="Center"
                                Text="Al terminar, la Pico se reinicia sola y la unidad desaparece: es lo normal." />
                 </DockPanel>

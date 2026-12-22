@@ -19,7 +19,12 @@ namespace Overhaul.Services.Iot;
 internal static class SdCardWriter
 {
     private const int ChunkSize = 4 << 20;
-    private const int SectorSize = 512;
+
+    /// <summary>
+    /// Lo que se escribe y se lee de una vez va en múltiplos de 4 KB: vale para las tarjetas (sectores de 512 bytes) y para
+    /// los discos USB de sectores de 4 KB.
+    /// </summary>
+    private const int SectorSize = 4096;
 
     /// <summary>
     /// El primer mega (la tabla de particiones) se graba al final: hasta entonces queda a ceros y Windows no ve particiones
@@ -32,14 +37,36 @@ internal static class SdCardWriter
     public static long Write(int diskNumber, long diskSize, string imageFile, string? expectedSha256,
         Action<string, double?> progress, CancellationToken token)
     {
+        var path = $@"\\.\PhysicalDrive{diskNumber}";
         var locks = LockVolumes(diskNumber);
         try
         {
-            using var device = Open($@"\\.\PhysicalDrive{diskNumber}", GenericRead | GenericWrite, FileFlagWriteThrough);
-            var written = WriteTo(device, diskSize, imageFile, expectedSha256, progress, token);
-            UpdateDiskProperties(device);
+            long written;
+            string hash;
+            using (var device = Open(path, GenericRead | GenericWrite, FileFlagWriteThrough))
+            {
+                (written, hash) = WriteTo(device, diskSize, imageFile, expectedSha256, progress, token);
+            }
+            // Se comprueba con un acceso nuevo, para leer de la tarjeta y no de lo que acaba de pasar por el mismo.
+            using (var device = Open(path, GenericRead | GenericWrite, 0))
+            {
+                Verify(device, written, diskSize, hash, progress, token);
+                UpdateDiskProperties(device);
+            }
             Log.Info($"Grabado y comprobado el disco {diskNumber}.");
             return written;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            throw new IOException("Windows no ha dejado escribir en la tarjeta: cierra las ventanas del Explorador y los programas que la estén usando, y vuelve a intentarlo.");
+        }
+        catch (IOException ex) when ((ex.HResult & 0xFFFF) == ErrorWriteProtect)
+        {
+            throw new IOException("La tarjeta está protegida contra escritura: mira la pestañita del lateral de la tarjeta o del adaptador.");
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorWriteProtect)
+        {
+            throw new IOException("La tarjeta está protegida contra escritura: mira la pestañita del lateral de la tarjeta o del adaptador.");
         }
         finally
         {
@@ -47,14 +74,20 @@ internal static class SdCardWriter
         }
     }
 
-    /// <summary>Graba y comprueba en un disco ya abierto (o en un archivo, para las pruebas). Devuelve los bytes grabados.</summary>
-    internal static long WriteTo(SafeFileHandle device, long diskSize, string imageFile, string? expectedSha256,
+    /// <summary>
+    /// Graba en un disco ya abierto (o en un archivo, para el arnés de pruebas). Devuelve los bytes grabados y la huella de
+    /// la imagen, para comprobarla después con <see cref="Verify"/>.
+    /// </summary>
+    internal static (long Written, string Hash) WriteTo(SafeFileHandle device, long diskSize, string imageFile, string? expectedSha256,
         Action<string, double?> progress, CancellationToken token)
     {
         using var source = new FileStream(imageFile, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20);
         using var image = Decompress(source, imageFile);
 
+        // Fuera la tabla de particiones de antes, la del principio y la copia que GPT guarda al final: hasta que se
+        // escriba la nueva, Windows no ve nada que montar.
         RandomAccess.Write(device, new byte[HeadSize], 0);
+        if (diskSize >= 2 * HeadSize) RandomAccess.Write(device, new byte[HeadSize], diskSize / SectorSize * SectorSize - HeadSize);
 
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var head = new byte[HeadSize];
@@ -79,7 +112,8 @@ internal static class SdCardWriter
             var rest = read - skip;
             if (rest > 0)
             {
-                var padded = Align(rest);
+                // Hasta el siguiente múltiplo de 4 KB, sin pasarse del final del disco.
+                var padded = (int)Math.Min(Align(rest), diskSize - (written + skip));
                 Array.Clear(buffer, skip + rest, padded - rest);
                 RandomAccess.Write(device, new ReadOnlySpan<byte>(buffer, skip, padded), written + skip);
             }
@@ -94,22 +128,23 @@ internal static class SdCardWriter
         }
         if (written == 0) throw new InvalidDataException("La imagen está vacía.");
 
-        RandomAccess.Write(device, new ReadOnlySpan<byte>(head, 0, Align((int)Math.Min(written, HeadSize))), 0);
-        FlushFileBuffers(device);
-
+        // La huella se mira antes de escribir el principio: si no coincide, la tarjeta se queda sin tabla de particiones
+        // (en blanco) en vez de parecer un sistema completo que no lo es.
         var hash = Convert.ToHexStringLower(sha.GetHashAndReset());
         if (expectedSha256 is not null && hash != expectedSha256)
         {
-            throw new InvalidDataException("La imagen descomprimida no coincide con su huella oficial: la descarga está dañada. Vuelve a intentarlo (se descargará otra vez).");
+            FlushFileBuffers(device);
+            throw new InvalidDataException("La imagen descomprimida no coincide con su huella oficial: la descarga está dañada. La tarjeta se ha quedado en blanco; vuelve a intentarlo (se descargará otra vez).");
         }
-        Log.Info($"Grabados {ByteSize.Amount(written)} en {watch.Elapsed:mm\\:ss}{(expectedSha256 is not null ? "; la imagen coincide con su huella oficial" : "")}.");
 
-        Verify(device, written, hash, progress, token);
-        return written;
+        RandomAccess.Write(device, new ReadOnlySpan<byte>(head, 0, Align((int)Math.Min(written, HeadSize))), 0);
+        FlushFileBuffers(device);
+        Log.Info($"Grabados {ByteSize.Amount(written)} en {watch.Elapsed:mm\\:ss}{(expectedSha256 is not null ? "; la imagen coincide con su huella oficial" : "")}.");
+        return (written, hash);
     }
 
     /// <summary>Lee lo grabado y lo compara con la huella de la imagen: así se ve si la tarjeta falla (o es falsa).</summary>
-    private static void Verify(SafeFileHandle device, long length, string expected, Action<string, double?> progress, CancellationToken token)
+    internal static void Verify(SafeFileHandle device, long length, long diskSize, string expected, Action<string, double?> progress, CancellationToken token)
     {
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var buffer = new byte[ChunkSize];
@@ -119,7 +154,7 @@ internal static class SdCardWriter
         while (done < length)
         {
             token.ThrowIfCancellationRequested();
-            var want = (int)Math.Min(ChunkSize, Align64(length - done));
+            var want = (int)Math.Min(ChunkSize, Math.Min(Align64(length - done), diskSize - done));
             var read = RandomAccess.Read(device, new Span<byte>(buffer, 0, want), done);
             if (read <= 0) throw new IOException("No se ha podido leer la tarjeta para comprobarla.");
             sha.AppendData(buffer, 0, (int)Math.Min(read, length - done));
@@ -175,44 +210,104 @@ internal static class SdCardWriter
         elapsed.TotalSeconds >= 2 ? $" ({ByteSize.Amount((long)(bytes / elapsed.TotalSeconds))}/s)" : "";
 
     /// <summary>
-    /// Bloquea y desmonta los volúmenes del disco, para que Windows (o el Explorador) no los toque mientras se graba.
-    /// Los bloqueos duran hasta cerrar los handles. Si alguno no se deja bloquear (un archivo abierto), se desmonta igual:
-    /// todo lo del disco se va a borrar.
+    /// Bloquea y desmonta los volúmenes del disco, para que Windows (o el Explorador) no los toque mientras se graba: sin
+    /// eso, Windows no deja escribir en ellos. Los bloqueos duran hasta cerrar los handles. Si alguno no se deja bloquear
+    /// (algo lo tiene abierto), se para antes de tocar nada.
     /// </summary>
     private static List<SafeFileHandle> LockVolumes(int diskNumber)
     {
         var handles = new List<SafeFileHandle>();
+        try
+        {
+            foreach (var volume in VolumesOf(diskNumber))
+            {
+                SafeFileHandle handle;
+                try
+                {
+                    handle = Open(volume, GenericRead | GenericWrite, 0);
+                }
+                catch (Win32Exception ex) when (ex.NativeErrorCode is 2 or 3)
+                {
+                    continue; // Ya no está (lo ha desmontado Windows).
+                }
+                handles.Add(handle);
+                var locked = false;
+                for (var i = 0; i < 10 && !(locked = DeviceIoControl(handle, FsctlLockVolume, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero)); i++)
+                {
+                    Thread.Sleep(300);
+                }
+                if (!locked)
+                {
+                    Log.Warning($"El volumen {volume} no se deja bloquear: algo lo tiene abierto.");
+                    throw new IOException("Hay algo abierto en la tarjeta (una ventana del Explorador, un archivo o el antivirus): ciérralo y vuelve a intentarlo. No se ha borrado nada.");
+                }
+                if (!DeviceIoControl(handle, FsctlDismountVolume, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero))
+                {
+                    Log.Debug($"No se ha podido desmontar {volume}: {new Win32Exception(Marshal.GetLastWin32Error()).Message}");
+                }
+            }
+            return handles;
+        }
+        catch
+        {
+            foreach (var handle in handles) handle.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Los volúmenes que están en el disco: los de sus particiones y, recorriendo todos los volúmenes del equipo, los que
+    /// no tienen partición (una tarjeta formateada sin tabla de particiones).
+    /// </summary>
+    private static List<string> VolumesOf(int diskNumber)
+    {
         var volumes = Wmi.Query($"SELECT AccessPaths FROM MSFT_Partition WHERE DiskNumber = {diskNumber}", @"root\Microsoft\Windows\Storage")
             .SelectMany(p => p.Value("AccessPaths") as string[] ?? [])
             .Where(p => p.StartsWith(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase))
             .Select(p => @"\\.\" + p[4..].TrimEnd('\\'))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
-        foreach (var volume in volumes)
+
+        var name = new char[64];
+        var find = FindFirstVolumeW(name, name.Length);
+        if (find != new IntPtr(-1))
         {
-            SafeFileHandle handle;
             try
             {
-                handle = Open(volume, GenericRead | GenericWrite, 0);
+                do
+                {
+                    var path = @"\\.\" + new string(name, 0, Array.IndexOf(name, '\0'))[4..].TrimEnd('\\');
+                    if (IsOnDisk(path, diskNumber)) volumes.Add(path);
+                } while (FindNextVolumeW(find, name, name.Length));
             }
-            catch (Win32Exception ex)
+            finally
             {
-                Log.Debug($"No se ha podido abrir el volumen {volume} para bloquearlo: {ex.Message}");
-                continue;
+                FindVolumeClose(find);
             }
-            var locked = false;
-            for (var i = 0; i < 10 && !(locked = DeviceIoControl(handle, FsctlLockVolume, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero)); i++)
-            {
-                Thread.Sleep(300);
-            }
-            if (!locked) Log.Debug($"El volumen {volume} no se deja bloquear (algo lo tiene abierto): se desmonta igual.");
-            if (!DeviceIoControl(handle, FsctlDismountVolume, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero))
-            {
-                Log.Debug($"No se ha podido desmontar {volume}: {new Win32Exception(Marshal.GetLastWin32Error()).Message}");
-            }
-            handles.Add(handle);
         }
-        return handles;
+        return volumes.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>Si el volumen está en ese disco (IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS).</summary>
+    private static bool IsOnDisk(string volume, int diskNumber)
+    {
+        using var handle = CreateFileW(volume, 0, FileShareRead | FileShareWrite, IntPtr.Zero, OpenExisting, 0, IntPtr.Zero);
+        if (handle.IsInvalid) return false;
+        const int size = 8 + 24 * 32;
+        var buffer = Marshal.AllocHGlobal(size);
+        try
+        {
+            if (!DeviceIoControl(handle, IoctlVolumeGetVolumeDiskExtents, IntPtr.Zero, 0, buffer, size, out _, IntPtr.Zero)) return false;
+            var count = Math.Min(Marshal.ReadInt32(buffer), 32);
+            for (var i = 0; i < count; i++)
+            {
+                if (Marshal.ReadInt32(buffer, 8 + 24 * i) == diskNumber) return true;
+            }
+            return false;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
     }
 
     /// <summary>Vacía la caché de escritura de un volumen («E:\»), para que lo escrito esté ya en la tarjeta al quitarla.</summary>
@@ -245,6 +340,7 @@ internal static class SdCardWriter
         return handle;
     }
 
+    private const int ErrorWriteProtect = 19;
     private const uint GenericRead = 0x80000000;
     private const uint GenericWrite = 0x40000000;
     private const uint FileShareRead = 1;
@@ -254,6 +350,18 @@ internal static class SdCardWriter
     private const uint FsctlLockVolume = 0x00090018;
     private const uint FsctlDismountVolume = 0x00090020;
     private const uint IoctlDiskUpdateProperties = 0x00070140;
+    private const uint IoctlVolumeGetVolumeDiskExtents = 0x00560000;
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindFirstVolumeW([Out] char[] volumeName, int length);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool FindNextVolumeW(IntPtr find, [Out] char[] volumeName, int length);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool FindVolumeClose(IntPtr find);
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     private static extern SafeFileHandle CreateFileW(string fileName, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr template);
