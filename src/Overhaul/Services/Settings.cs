@@ -20,6 +20,8 @@ public static class Settings
     public const string Kindles = "kindles";
     public const string KindleVersions = "kindle-versiones";
     public const string Updates = "actualizaciones";
+    /// <summary>Lo que se deja puesto al grabar una Raspberry Pi (nunca las contraseñas).</summary>
+    public const string Raspberry = "raspberry-pi";
 
     /// <summary>El archivo de cada sección en la carpeta de antes.</summary>
     private static readonly (string Section, string File)[] OldFiles =

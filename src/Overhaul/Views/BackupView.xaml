@@ -4,37 +4,6 @@
              xmlns:backup="clr-namespace:Overhaul.Services.Backup">
 
     <UserControl.Resources>
-        <!-- Una opción que se elige (dónde guardar la imagen, el disco de origen o el de destino), con su nota -->
-        <DataTemplate x:Key="ChoiceTemplate">
-            <Border Style="{StaticResource ListRow}" Padding="0,10">
-                <RadioButton IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect}" VerticalContentAlignment="Top"
-                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                             AutomationProperties.Name="{Binding SpokenName}">
-                    <StackPanel>
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding Tags}" FontSize="12" FontWeight="SemiBold" Margin="12,1,0,0"
-                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                                       Visibility="{Binding HasTags, Converter={StaticResource BoolToVisibility}}" />
-                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
-                        </DockPanel>
-                        <TextBlock Text="{Binding Detail}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                        <TextBlock x:Name="Note" Text="{Binding Note}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                   Visibility="{Binding HasNote, Converter={StaticResource BoolToVisibility}}" />
-                    </StackPanel>
-                </RadioButton>
-            </Border>
-            <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding NoteKind}" Value="Warning">
-                    <Setter TargetName="Note" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding NoteKind}" Value="Danger">
-                    <Setter TargetName="Note" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
-                </DataTrigger>
-            </DataTemplate.Triggers>
-        </DataTemplate>
-
         <!-- Un aviso -->
         <DataTemplate x:Key="NoteTemplate">
             <DockPanel Margin="0,6,0,0">

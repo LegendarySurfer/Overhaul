@@ -20,8 +20,8 @@ public sealed class DiskCloneState : INotifyPropertyChanged
     private bool _loaded;
     private string _error = "";
     private List<BackupDisk> _disks = [];
-    private BackupChoice? _source;
-    private BackupChoice? _destination;
+    private Choice? _source;
+    private Choice? _destination;
     private bool _expandLargestPartition = true;
     private string _confirmText = "";
 
@@ -37,9 +37,9 @@ public sealed class DiskCloneState : INotifyPropertyChanged
     public string Error => _error;
     public bool HasError => _error.Length > 0;
 
-    public IReadOnlyList<BackupChoice> Sources { get; private set; } = [];
+    public IReadOnlyList<Choice> Sources { get; private set; } = [];
     public bool HasSources => Sources.Count > 0;
-    public IReadOnlyList<BackupChoice> Destinations { get; private set; } = [];
+    public IReadOnlyList<Choice> Destinations { get; private set; } = [];
     public bool HasDestinations => Destinations.Count > 0;
 
     /// <summary>Hasta elegir el origen, el paso 2 solo dice que falta.</summary>
@@ -123,14 +123,14 @@ public sealed class DiskCloneState : INotifyPropertyChanged
         NotifyAll();
     }
 
-    private BackupChoice SourceChoice(BackupDisk disk)
+    private Choice SourceChoice(BackupDisk disk)
     {
         var empty = disk.Partitions.Count == 0;
-        return new BackupChoice($"Disco {disk.Number} · {disk.Name}", Detail(disk), Tags(disk),
+        return new Choice($"Disco {disk.Number} · {disk.Name}", Detail(disk), Tags(disk),
             empty ? "Está vacío: no tiene nada que copiar." : Partitions(disk), NoteKind.Info, !empty, disk, SourceSelected);
     }
 
-    private void SourceSelected(BackupChoice choice)
+    private void SourceSelected(Choice choice)
     {
         _source = choice;
         foreach (var other in Sources.Where(s => s != choice)) other.IsSelected = false;
@@ -141,7 +141,7 @@ public sealed class DiskCloneState : INotifyPropertyChanged
         NotifyAll();
     }
 
-    private BackupChoice DestinationChoice(BackupDisk source, BackupDisk disk)
+    private Choice DestinationChoice(BackupDisk source, BackupDisk disk)
     {
         var needed = (long)(source.UsedBytes * SpareRatio) + SpareBytes;
         var (note, kind, canSelect) =
@@ -151,13 +151,13 @@ public sealed class DiskCloneState : INotifyPropertyChanged
             : disk.Size < needed ? ($"No cabe: el de origen tiene {ByteSize.Amount(source.UsedBytes)} usados.", NoteKind.Danger, false)
             : disk.Partitions.Count > 0 ? ($"Se borrará entero. Ahora tiene: {Partitions(disk)}{Smaller(source, disk, " ")}", NoteKind.Warning, true)
             : ($"Está vacío.{Smaller(source, disk, " ")}", NoteKind.Info, true);
-        return new BackupChoice($"Disco {disk.Number} · {disk.Name}", Detail(disk), Tags(disk), note, kind, canSelect, disk, DestinationSelected);
+        return new Choice($"Disco {disk.Number} · {disk.Name}", Detail(disk), Tags(disk), note, kind, canSelect, disk, DestinationSelected);
     }
 
     private static string Smaller(BackupDisk source, BackupDisk disk, string before) =>
         disk.Size < source.Size ? before + "Es más pequeño que el de origen: la partición más grande se reduce para que quepa." : "";
 
-    private void DestinationSelected(BackupChoice choice)
+    private void DestinationSelected(Choice choice)
     {
         _destination = choice;
         foreach (var other in Destinations.Where(d => d != choice)) other.IsSelected = false;

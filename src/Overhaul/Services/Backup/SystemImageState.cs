@@ -22,7 +22,7 @@ public sealed class SystemImageState : INotifyPropertyChanged
     private bool _loading;
     private bool _loaded;
     private string _error = "";
-    private BackupChoice? _selected;
+    private Choice? _selected;
 
     private SystemImageState()
     {
@@ -42,7 +42,7 @@ public sealed class SystemImageState : INotifyPropertyChanged
     public IReadOnlyList<string> Notes { get; private set; } = [];
     public bool HasNotes => Notes.Count > 0;
 
-    public IReadOnlyList<BackupChoice> Destinations { get; private set; } = [];
+    public IReadOnlyList<Choice> Destinations { get; private set; } = [];
     public bool HasDestinations => Destinations.Count > 0;
     public bool NoDestinations => _loaded && Destinations.Count == 0;
 
@@ -107,7 +107,7 @@ public sealed class SystemImageState : INotifyPropertyChanged
             .ToList();
     }
 
-    private BackupChoice Destination(BackupDisk disk, BackupPartition partition, long needed, long systemFree)
+    private Choice Destination(BackupDisk disk, BackupPartition partition, long needed, long systemFree)
     {
         var detail = MachineInfo.JoinParts(disk.Name, disk.Bus, partition.FileSystem,
             $"{ByteSize.Amount(partition.FreeBytes)} libres de {ByteSize.Amount(partition.Size)}");
@@ -122,11 +122,11 @@ public sealed class SystemImageState : INotifyPropertyChanged
             : fat32 ? ("Es FAT32, que no admite archivos de más de 4 GB: la imagen se guarda en trozos de 3,8 GB y el script los junta al restaurarla.", NoteKind.Info, true)
             : disk.HostsOverhaul ? ("Te llevas el USB al otro PC y la restauras desde él.", NoteKind.Info, true)
             : ("", NoteKind.Info, true);
-        return new BackupChoice($"{partition.Letter}: {(partition.Label.Length > 0 ? partition.Label : "sin nombre")}", detail, tags, note, kind,
+        return new Choice($"{partition.Letter}: {(partition.Label.Length > 0 ? partition.Label : "sin nombre")}", detail, tags, note, kind,
             canSelect, partition, Selected);
     }
 
-    private void Selected(BackupChoice choice)
+    private void Selected(Choice choice)
     {
         _selected = choice;
         foreach (var other in Destinations.Where(d => d != choice)) other.IsSelected = false;

@@ -45,7 +45,8 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
     `SafeFile`, `Log`, `MachineData`, `Settings`, `OldDataCleanup`).
   - No queda ninguna sin hacer: lo que se añada a partir de ahora se audita al terminarlo.
 - **Lo pendiente está en [docs/HOJA-DE-RUTA.md](docs/HOJA-DE-RUTA.md):** las casillas sin marcar.
-  Red está terminada; de IoT queda grabar firmware en un ESP32 con esptool.
+  Red e IoT están terminadas: grabar placas (ESP32 con esptool y Raspberry Pi Pico) y grabar la tarjeta de
+  una Raspberry Pi, sin auditar todavía y sin probar con aparatos reales.
 - **Backup:** de momento solo la interfaz (pestañas *Imagen del sistema* y *Clonar disco*; leen los
   discos sin cambiar nada, y «Crear imagen» y «Clonar» no se activan). El plan aprobado de la imagen
   está en la hoja de ruta; no lo implementes sin que el usuario lo pida.
@@ -64,6 +65,9 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
     reinicio pendiente, cancelar a mitad de SFC y un CBS.log real con archivos reparados).
   - Red e IoT: una placa USB real, Wake-on-LAN despertando un PC, grabar el tráfico con pktmon como
     administrador, y los avisos «sin contraseña» con servidores reales de MQTT, Node-RED, VNC y Redis.
+    Grabar placas y Raspberry Pi: un ESP32 y un ESP8266 de verdad (salida de esptool 5 con barra de
+    progreso, BOOT, reintento lento), una Pico en modo de carga, y una microSD grabada y arrancada en una
+    Raspberry (cloud-init y firstrun.sh).
   - Ebook: un Kindle de 2024 o posterior (MTP).
 
 ## Datos personales

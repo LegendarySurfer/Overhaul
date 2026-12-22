@@ -14,7 +14,7 @@ public sealed record BackupPartition(char? Letter, string Label, string FileSyst
     {
         get
         {
-            var name = Label.Length > 0 ? Label : Kind.Length > 0 ? Kind : FileSystem.Length > 0 ? "sin nombre" : "Reservada";
+            var name = Label.Length > 0 ? Label : Kind.Length > 0 ? Kind : FileSystem.Length > 0 ? "sin nombre" : "de otro sistema";
             var head = Letter is { } letter ? $"{letter}: {name}" : name;
             return FileSystem.Length > 0 ? $"{head} ({FileSystem})" : head;
         }
@@ -93,6 +93,8 @@ internal static class BackupDisks
         "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" => "EFI",
         "e3c9e316-0b5c-4db8-817d-f92df00215ae" => "Reservada de Microsoft",
         "de94bba4-06d1-4d40-a16a-bfd50179d6ac" => "Recuperación",
-        _ => partition.Number("MbrType") switch { 0xEF => "EFI", 0x27 => "Recuperación", _ => "" },
+        "0fc63daf-8483-4772-8e79-3d69d8477de4" => "Linux",
+        "0657fd6d-a4ab-43c4-84e5-0933c84b4f4f" => "Linux (intercambio)",
+        _ => partition.Number("MbrType") switch { 0xEF => "EFI", 0x27 => "Recuperación", 0x83 => "Linux", 0x82 => "Linux (intercambio)", _ => "" },
     };
 }

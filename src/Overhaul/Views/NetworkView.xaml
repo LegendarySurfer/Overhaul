@@ -97,14 +97,18 @@
 
     <StackPanel>
         <!-- Pestañas -->
-        <StackPanel Orientation="Horizontal" Margin="0,-6,0,10">
+        <WrapPanel Margin="0,-6,0,10">
             <RadioButton x:Name="ScannerTab" Style="{StaticResource PivotTab}" GroupName="NetworkTabs" IsChecked="True"
                          Content="Escáner de red" />
             <RadioButton x:Name="DiagnosticsTab" Style="{StaticResource PivotTab}" GroupName="NetworkTabs"
                          Content="Diagnóstico" />
             <RadioButton x:Name="BoardsTab" Style="{StaticResource PivotTab}" GroupName="NetworkTabs"
                          Content="Placas USB" />
-        </StackPanel>
+            <RadioButton x:Name="FlashTab" Style="{StaticResource PivotTab}" GroupName="NetworkTabs"
+                         Content="Grabar placas" />
+            <RadioButton x:Name="RaspberryTab" Style="{StaticResource PivotTab}" GroupName="NetworkTabs"
+                         Content="Raspberry Pi" />
+        </WrapPanel>
 
         <!-- ===== Escáner de red ===== -->
         <StackPanel DataContext="{x:Static network:NetworkState.Current}"
@@ -543,5 +547,11 @@
 
         <!-- ===== Placas USB y monitor serie ===== -->
         <views:BoardsView Visibility="{Binding IsChecked, ElementName=BoardsTab, Converter={StaticResource BoolToVisibility}}" />
+
+        <!-- ===== Grabar placas (ESP32 y Raspberry Pi Pico) ===== -->
+        <views:FlashView Visibility="{Binding IsChecked, ElementName=FlashTab, Converter={StaticResource BoolToVisibility}}" />
+
+        <!-- ===== Raspberry Pi (grabar la tarjeta) ===== -->
+        <views:RaspberryView Visibility="{Binding IsChecked, ElementName=RaspberryTab, Converter={StaticResource BoolToVisibility}}" />
     </StackPanel>
 </UserControl>

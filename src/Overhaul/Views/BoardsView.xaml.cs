@@ -40,7 +40,7 @@ public partial class BoardsView : UserControl
         Monitor.TextAppended -= Monitor_TextAppended;
         Monitor.TextReset -= Monitor_TextReset;
         Monitor.TextTrimmed -= Monitor_TextTrimmed;
-        BoardsState.Current.IsShown = false;
+        BoardsState.Current.SetShown(this, false);
     }
 
     /// <summary>
@@ -49,7 +49,7 @@ public partial class BoardsView : UserControl
     /// </summary>
     private async void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
-        BoardsState.Current.IsShown = IsVisible;
+        BoardsState.Current.SetShown(this, IsVisible);
         if (IsVisible) await BoardsState.Current.RefreshAsync();
     }
 

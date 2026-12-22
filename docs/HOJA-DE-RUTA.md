@@ -164,10 +164,26 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 - [ ] Grabar el tráfico con pktmon de verdad (hace falta abrir Overhaul como administrador) y abrir el `.pcapng` en Wireshark
 - [ ] Los avisos de «deja entrar sin contraseña» con servidores reales de MQTT, Node-RED, VNC y Redis (el de FTP ya se ha visto)
 
-**IoT (pendiente):**
+**IoT:**
 
 - [x] Placas conectadas por USB (ESP32, Arduino…) y su monitor serie
-- [ ] Grabar en un ESP32 un firmware ya hecho (WLED, Tasmota, ESPHome…) con esptool, la herramienta oficial de Espressif, portable en `datos\descargas`
+- [x] *Grabar placas*: un firmware ya hecho en un ESP32 o ESP8266 con esptool, la herramienta oficial de Espressif (se
+  descarga la primera vez, comprobada con su huella y la firma de Espressif, en `datos\descargas`). Mira el chip de la
+  placa y graba la última versión estable de **Tasmota** (en español en el ESP32 y el ESP8266), **ESPHome** (su firmware
+  inicial, con huella) o **MicroPython**, o un `.bin` tuyo en la dirección que elijas. Borra antes la memoria si se
+  quiere, y si falla a mitad repite más despacio. Suelta el puerto si lo tenía el monitor serie
+- [x] *Grabar placas*: MicroPython (o un `.uf2` tuyo) en una Raspberry Pi Pico, Pico W, Pico 2 o Pico 2 W en modo de carga
+  (enchufada con BOOTSEL pulsado), que Overhaul ve sola
+- [x] *Raspberry Pi*: grabar el sistema en una tarjeta microSD, como Raspberry Pi Imager, con la misma lista oficial
+  (Raspberry Pi OS, Ubuntu, Home Assistant, LibreELEC…) filtrada por modelo. Descarga reanudable y comprobada con su
+  huella (se guarda la última en `datos\descargas\raspberry` para grabar más tarjetas), descomprime al vuelo, graba,
+  comprueba leyendo la tarjeta entera y, si el sistema lo admite, deja puestos el nombre, el usuario (contraseña cifrada),
+  el Wi-Fi, el SSH, la zona horaria y el teclado. Nunca ofrece el disco de Windows ni el USB de Overhaul, avisa de los
+  discos grandes y pide escribir BORRAR. Necesita abrir Overhaul como administrador
+- [ ] WLED: no publica una imagen completa (solo la aplicación; su instalador web monta el arranque según la memoria de
+  cada placa). Se podría añadir montando esas piezas como su instalador
+- [ ] Probar con aparatos reales: grabar un ESP32 y un ESP8266 (los tres firmwares y un `.bin`), una Pico en modo de
+  carga, y una microSD de verdad en una Raspberry (Raspberry Pi OS con cloud-init y uno «Legacy» con firstrun.sh)
 - [ ] Probar el monitor serie con una placa USB real
 - [ ] Probar Wake-on-LAN despertando un PC de verdad
 

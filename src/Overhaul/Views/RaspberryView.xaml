@@ -1,0 +1,189 @@
+<UserControl x:Class="Overhaul.Views.RaspberryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:iot="clr-namespace:Overhaul.Services.Iot">
+
+    <UserControl.Resources>
+        <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+        <Style x:Key="Field" TargetType="StackPanel">
+            <Setter Property="Width" Value="230" />
+            <Setter Property="Margin" Value="0,0,16,12" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel DataContext="{x:Static iot:RaspberryState.Current}">
+        <!-- Cabecera -->
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button Content="Ver los sistemas" Style="{StaticResource AccentButtonStyle}" Click="Load_Click"
+                            ToolTip="Descarga la lista oficial de sistemas y mira las tarjetas conectadas. No cambia nada."
+                            Visibility="{Binding NeedsLoad, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="Volver a mirar" Click="Load_Click" IsEnabled="{Binding IsIdle}"
+                            AutomationProperties.Name="Volver a mirar los sistemas y las tarjetas"
+                            Visibility="{Binding IsLoaded, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+                <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                    <Border Style="{StaticResource IconBackdrop}" />
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE7F1;" HorizontalAlignment="Center"
+                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                </Grid>
+                <StackPanel Margin="12,0,16,0">
+                    <TextBlock Text="Grabar una tarjeta para Raspberry Pi" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
+                               Text="Graba el sistema en una tarjeta microSD (o un USB), como Raspberry Pi Imager: Raspberry Pi OS, Ubuntu, Home Assistant, LibreELEC… de la lista oficial. Puede dejar puestos el usuario, el Wi-Fi y el SSH para usarla sin pantalla." />
+                    <TextBlock Text="Pulsa «Ver los sistemas» para elegir." Margin="0,8,0,0" TextWrapping="Wrap"
+                               Visibility="{Binding NeedsLoad, Converter={StaticResource BoolToVisibility}}" />
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}">
+                        <ProgressBar IsIndeterminate="True" Width="120" VerticalAlignment="Center" />
+                        <TextBlock Text="Leyendo la lista oficial y las tarjetas…" Style="{StaticResource SecondaryText}" Margin="12,0,0,0" />
+                    </StackPanel>
+                    <TextBlock Text="Para grabar tarjetas hay que abrir Overhaul como administrador." Margin="0,8,0,0" TextWrapping="Wrap"
+                               Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                               Visibility="{Binding NotAdministrator, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 1. Modelo y sistema -->
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="20,16,20,8"
+                Visibility="{Binding IsLoaded, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <TextBlock Text="1. Sistema" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <WrapPanel Margin="0,10,0,4">
+                    <StackPanel Style="{StaticResource Field}" Width="280">
+                        <TextBlock Text="Modelo de Raspberry Pi" Style="{StaticResource FieldLabel}" />
+                        <ComboBox ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel}" DisplayMemberPath="Name"
+                                  IsEnabled="{Binding IsIdle}" AutomationProperties.Name="Modelo de Raspberry Pi" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Field}" Width="280">
+                        <TextBlock Text="Tipo de sistema" Style="{StaticResource FieldLabel}" />
+                        <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}"
+                                  IsEnabled="{Binding IsIdle}" AutomationProperties.Name="Tipo de sistema" />
+                    </StackPanel>
+                </WrapPanel>
+                <ScrollViewer MaxHeight="460" VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <ItemsControl ItemsSource="{Binding Images}" ItemTemplate="{StaticResource ChoiceTemplate}" Focusable="False"
+                                  IsEnabled="{Binding IsIdle}" Margin="0,0,20,0" />
+                </ScrollViewer>
+            </StackPanel>
+        </Border>
+
+        <!-- 2. Tarjeta -->
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="20,16,20,8"
+                Visibility="{Binding IsLoaded, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Volver a mirar" Click="RefreshCards_Click" IsEnabled="{Binding IsIdle}"
+                            AutomationProperties.Name="Volver a mirar las tarjetas" VerticalAlignment="Top" />
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="2. Tarjeta" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="La microSD (en un lector) o un USB. Se borra entera." Style="{StaticResource SecondaryText}" Margin="0,2,0,4" />
+                    </StackPanel>
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource ChoiceTemplate}" Focusable="False"
+                              IsEnabled="{Binding IsIdle}" />
+                <TextBlock Text="No hay ninguna tarjeta ni USB conectado: mete la tarjeta en el lector y pulsa «Volver a mirar»." Margin="0,6,0,8"
+                           TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                           Visibility="{Binding NoCards, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+        </Border>
+
+        <!-- 3. Configuración -->
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding HasImage, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <TextBlock Text="3. Configuración" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <CheckBox Content="Dejar puestos el usuario, el Wi-Fi y el SSH antes del primer arranque (recomendado)" Margin="0,8,0,0"
+                          IsChecked="{Binding Customize}" IsEnabled="{Binding CanCustomize}"
+                          Visibility="{Binding CanCustomize, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Style="{StaticResource SecondaryText}"
+                           Visibility="{Binding CannotCustomize, Converter={StaticResource BoolToVisibility}}"
+                           Text="Este sistema no se puede configurar desde aquí: se configura en su primer arranque (con pantalla y teclado, o desde su web)." />
+
+                <StackPanel Margin="0,14,0,0" Visibility="{Binding ShowSettings, Converter={StaticResource BoolToVisibility}}"
+                            IsEnabled="{Binding IsIdle}">
+                    <WrapPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Nombre del equipo" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Hostname, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nombre del equipo" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Usuario" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding User, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Usuario" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Contraseña" Style="{StaticResource FieldLabel}" />
+                            <PasswordBox x:Name="UserPassword" PasswordChanged="UserPassword_Changed" AutomationProperties.Name="Contraseña del usuario" />
+                        </StackPanel>
+                    </WrapPanel>
+                    <WrapPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Wi-Fi (déjalo vacío si va por cable)" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding WifiName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nombre del Wi-Fi" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Contraseña del Wi-Fi" Style="{StaticResource FieldLabel}" />
+                            <PasswordBox x:Name="WifiPassword" PasswordChanged="WifiPassword_Changed" AutomationProperties.Name="Contraseña del Wi-Fi" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}" Width="110">
+                            <TextBlock Text="País del Wi-Fi" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding WifiCountry, UpdateSourceTrigger=PropertyChanged}" MaxLength="2" CharacterCasing="Upper"
+                                     AutomationProperties.Name="País del Wi-Fi" ToolTip="Dos letras: ES para España." />
+                        </StackPanel>
+                    </WrapPanel>
+                    <WrapPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Zona horaria" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding TimeZone, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Zona horaria"
+                                     ToolTip="Como la nombra Linux: Europe/Madrid, Atlantic/Canary…" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}" Width="110">
+                            <TextBlock Text="Teclado" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Keyboard, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Teclado"
+                                     ToolTip="La distribución del teclado: es para español." />
+                        </StackPanel>
+                    </WrapPanel>
+                    <CheckBox Content="Activar SSH, para entrar desde otro equipo con el usuario y la contraseña" IsChecked="{Binding Ssh}" />
+                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,10,0,0" TextWrapping="Wrap"
+                               Text="Overhaul recuerda estos datos para la próxima tarjeta, pero nunca las contraseñas. En la tarjeta, la del usuario va cifrada; la del Wi-Fi va tal cual, como la necesita la Raspberry para conectarse." />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- 4. Grabar -->
+        <Border Style="{StaticResource Card}" Margin="0,12,0,12" Visibility="{Binding HasBoth, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <TextBlock Text="4. Grabar" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="{Binding SummaryText}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding MissingText}" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding MissingText}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock Text="Para confirmar que la tarjeta se puede borrar, escribe BORRAR:" Margin="0,12,0,0" TextWrapping="Wrap" />
+                <DockPanel Margin="0,6,0,0">
+                    <Button DockPanel.Dock="Right" Content="Grabar" Style="{StaticResource AccentButtonStyle}" MinWidth="120"
+                            Click="Write_Click" IsEnabled="{Binding CanWrite}" />
+                    <TextBox Text="{Binding ConfirmText, UpdateSourceTrigger=PropertyChanged}" Width="200" HorizontalAlignment="Left"
+                             IsEnabled="{Binding IsIdle}" AutomationProperties.Name="Escribe BORRAR para confirmar" />
+                </DockPanel>
+                <TextBlock Text="{Binding Error}" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                           Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
+                <DockPanel Margin="0,10,0,0" Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE73E;" Margin="0,2,8,0" VerticalAlignment="Top"
+                               Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
+                    <TextBlock Text="{Binding ResultText}" TextWrapping="Wrap" />
+                </DockPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

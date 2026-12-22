@@ -91,7 +91,8 @@ ocultos*):
   Todo se guarda con `Services\SafeFile.cs` (un archivo aparte, forzado al disco, que luego sustituye al bueno); un
   `.json` estropeado se aparta como `.dañado.json` y uno que solo está ocupado no se pisa.
 - `descargas`: lo que Overhaul descarga y puede volver a descargar: los logos de las apps (`iconos`), el zip de Ventoy y
-  el instalador de HP Image Assistant, que se descomprimen en la carpeta temporal de Windows solo al usarlos.
+  el instalador de HP Image Assistant, que se descomprimen en la carpeta temporal de Windows solo al usarlos, esptool
+  (`esptool-vX.Y.Z.exe`, para grabar los ESP32) y, en `raspberry`, el último sistema de Raspberry Pi descargado.
 
 - `copias`: solo existe si venías de una versión muy antigua: es su carpeta `backups`, que se movió aquí tal cual.
   Overhaul ya no la usa, pero no la borra por si tiene algo tuyo; si no la necesitas, la puedes borrar a mano.

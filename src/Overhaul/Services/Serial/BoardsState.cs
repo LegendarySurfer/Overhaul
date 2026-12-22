@@ -28,8 +28,20 @@ public sealed class BoardsState : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    /// <summary>La pestaña Placas USB está a la vista (solo entonces se buscan placas a cada cambio).</summary>
-    public bool IsShown { get; set; }
+    private readonly HashSet<object> _shownBy = [];
+
+    /// <summary>
+    /// Alguna pestaña que usa las placas está a la vista (Placas USB o Grabar placas): solo entonces se buscan a cada
+    /// cambio.
+    /// </summary>
+    public bool IsShown => _shownBy.Count > 0;
+
+    /// <summary>Cada vista dice si está a la vista; se sigue buscando mientras se vea alguna.</summary>
+    public void SetShown(object view, bool shown)
+    {
+        if (shown) _shownBy.Add(view);
+        else _shownBy.Remove(view);
+    }
 
     /// <summary>
     /// Windows avisa de que se ha conectado o quitado algo (MainWindow.DevicesChanged). Se busca si se ve la pestaña o si

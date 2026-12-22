@@ -1,0 +1,309 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using Microsoft.Win32.SafeHandles;
+using SharpCompress.Compressors.BZip2;
+using SharpCompress.Compressors.Xz;
+using ZstdDecompressionStream = SharpCompress.Compressors.ZStandard.DecompressionStream;
+
+namespace Overhaul.Services.Iot;
+
+/// <summary>
+/// Graba una imagen de disco (la de una Raspberry Pi) en una tarjeta o un USB, byte a byte, como Raspberry Pi Imager:
+/// descomprime al vuelo (xz, gz, bz2, zst o zip), comprueba la huella de lo descomprimido y, al terminar, lee la tarjeta
+/// entera para comprobar que se ha grabado bien. Necesita administrador. Borra todo lo que hubiera en la tarjeta.
+/// </summary>
+internal static class SdCardWriter
+{
+    private const int ChunkSize = 4 << 20;
+    private const int SectorSize = 512;
+
+    /// <summary>
+    /// El primer mega (la tabla de particiones) se graba al final: hasta entonces queda a ceros y Windows no ve particiones
+    /// que montar a medio grabar.
+    /// </summary>
+    private const int HeadSize = 1 << 20;
+
+    /// <summary>Graba la imagen en el disco. Devuelve los bytes grabados.</summary>
+    /// <param name="progress">Texto y porcentaje (0-100) de cada fase: grabar y comprobar.</param>
+    public static long Write(int diskNumber, long diskSize, string imageFile, string? expectedSha256,
+        Action<string, double?> progress, CancellationToken token)
+    {
+        var locks = LockVolumes(diskNumber);
+        try
+        {
+            using var device = Open($@"\\.\PhysicalDrive{diskNumber}", GenericRead | GenericWrite, FileFlagWriteThrough);
+            var written = WriteTo(device, diskSize, imageFile, expectedSha256, progress, token);
+            UpdateDiskProperties(device);
+            Log.Info($"Grabado y comprobado el disco {diskNumber}.");
+            return written;
+        }
+        finally
+        {
+            foreach (var handle in locks) handle.Dispose();
+        }
+    }
+
+    /// <summary>Graba y comprueba en un disco ya abierto (o en un archivo, para las pruebas). Devuelve los bytes grabados.</summary>
+    internal static long WriteTo(SafeFileHandle device, long diskSize, string imageFile, string? expectedSha256,
+        Action<string, double?> progress, CancellationToken token)
+    {
+        using var source = new FileStream(imageFile, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20);
+        using var image = Decompress(source, imageFile);
+
+        RandomAccess.Write(device, new byte[HeadSize], 0);
+
+        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var head = new byte[HeadSize];
+        var buffer = new byte[ChunkSize + SectorSize];
+        long written = 0;
+        var watch = Stopwatch.StartNew();
+        var lastReport = TimeSpan.Zero;
+        while (true)
+        {
+            token.ThrowIfCancellationRequested();
+            var read = ReadFull(image, buffer, ChunkSize);
+            if (read == 0) break;
+            sha.AppendData(buffer, 0, read);
+            if (written + read > diskSize) throw new IOException("La imagen no cabe en la tarjeta.");
+
+            var skip = 0;
+            if (written < HeadSize)
+            {
+                skip = (int)Math.Min(HeadSize - written, read);
+                Buffer.BlockCopy(buffer, 0, head, (int)written, skip);
+            }
+            var rest = read - skip;
+            if (rest > 0)
+            {
+                var padded = Align(rest);
+                Array.Clear(buffer, skip + rest, padded - rest);
+                RandomAccess.Write(device, new ReadOnlySpan<byte>(buffer, skip, padded), written + skip);
+            }
+            written += read;
+
+            if (watch.Elapsed - lastReport > TimeSpan.FromMilliseconds(400))
+            {
+                lastReport = watch.Elapsed;
+                var percent = source.Length > 0 ? source.Position * 100.0 / source.Length : (double?)null;
+                progress($"Grabando la tarjeta… {ByteSize.Amount(written)}{Speed(written, watch.Elapsed)}", percent);
+            }
+        }
+        if (written == 0) throw new InvalidDataException("La imagen está vacía.");
+
+        RandomAccess.Write(device, new ReadOnlySpan<byte>(head, 0, Align((int)Math.Min(written, HeadSize))), 0);
+        FlushFileBuffers(device);
+
+        var hash = Convert.ToHexStringLower(sha.GetHashAndReset());
+        if (expectedSha256 is not null && hash != expectedSha256)
+        {
+            throw new InvalidDataException("La imagen descomprimida no coincide con su huella oficial: la descarga está dañada. Vuelve a intentarlo (se descargará otra vez).");
+        }
+        Log.Info($"Grabados {ByteSize.Amount(written)} en {watch.Elapsed:mm\\:ss}{(expectedSha256 is not null ? "; la imagen coincide con su huella oficial" : "")}.");
+
+        Verify(device, written, hash, progress, token);
+        return written;
+    }
+
+    /// <summary>Lee lo grabado y lo compara con la huella de la imagen: así se ve si la tarjeta falla (o es falsa).</summary>
+    private static void Verify(SafeFileHandle device, long length, string expected, Action<string, double?> progress, CancellationToken token)
+    {
+        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[ChunkSize];
+        long done = 0;
+        var watch = Stopwatch.StartNew();
+        var lastReport = TimeSpan.Zero;
+        while (done < length)
+        {
+            token.ThrowIfCancellationRequested();
+            var want = (int)Math.Min(ChunkSize, Align64(length - done));
+            var read = RandomAccess.Read(device, new Span<byte>(buffer, 0, want), done);
+            if (read <= 0) throw new IOException("No se ha podido leer la tarjeta para comprobarla.");
+            sha.AppendData(buffer, 0, (int)Math.Min(read, length - done));
+            done += read;
+            if (watch.Elapsed - lastReport > TimeSpan.FromMilliseconds(400))
+            {
+                lastReport = watch.Elapsed;
+                progress($"Comprobando lo grabado… {ByteSize.Amount(Math.Min(done, length))}{Speed(done, watch.Elapsed)}", Math.Min(done, length) * 100.0 / length);
+            }
+        }
+        if (Convert.ToHexStringLower(sha.GetHashAndReset()) != expected)
+        {
+            throw new IOException("Lo grabado no coincide con la imagen: la tarjeta falla o no tiene la capacidad que dice. Prueba con otra tarjeta.");
+        }
+        Log.Info($"Comprobado: lo que hay en la tarjeta coincide con la imagen ({watch.Elapsed:mm\\:ss}).");
+    }
+
+    /// <summary>Abre la imagen descomprimiendo según su extensión.</summary>
+    private static Stream Decompress(Stream source, string file)
+    {
+        var name = file.ToLowerInvariant();
+        if (name.EndsWith(".xz")) return new XZStream(source);
+        if (name.EndsWith(".gz")) return new GZipStream(source, CompressionMode.Decompress, leaveOpen: true);
+        if (name.EndsWith(".bz2")) return BZip2Stream.Create(source, SharpCompress.Compressors.CompressionMode.Decompress, true, true, false);
+        if (name.EndsWith(".zst")) return new ZstdDecompressionStream(source, 1 << 20, true, true);
+        if (name.EndsWith(".zip"))
+        {
+            var archive = new ZipArchive(source, ZipArchiveMode.Read, leaveOpen: true);
+            var entry = archive.Entries.Where(e => e.Length > 0).OrderByDescending(e => e.Length).FirstOrDefault()
+                        ?? throw new InvalidDataException("El zip no trae ninguna imagen.");
+            return new ZipEntryStream(archive, entry.Open());
+        }
+        return new NonClosingStream(source);
+    }
+
+    /// <summary>Lee hasta llenar count bytes o llegar al final (los descompresores devuelven trozos de cualquier tamaño).</summary>
+    private static int ReadFull(Stream stream, byte[] buffer, int count)
+    {
+        var total = 0;
+        while (total < count)
+        {
+            var read = stream.Read(buffer, total, count - total);
+            if (read == 0) break;
+            total += read;
+        }
+        return total;
+    }
+
+    private static int Align(int count) => (count + SectorSize - 1) / SectorSize * SectorSize;
+    private static long Align64(long count) => (count + SectorSize - 1) / SectorSize * SectorSize;
+
+    private static string Speed(long bytes, TimeSpan elapsed) =>
+        elapsed.TotalSeconds >= 2 ? $" ({ByteSize.Amount((long)(bytes / elapsed.TotalSeconds))}/s)" : "";
+
+    /// <summary>
+    /// Bloquea y desmonta los volúmenes del disco, para que Windows (o el Explorador) no los toque mientras se graba.
+    /// Los bloqueos duran hasta cerrar los handles. Si alguno no se deja bloquear (un archivo abierto), se desmonta igual:
+    /// todo lo del disco se va a borrar.
+    /// </summary>
+    private static List<SafeFileHandle> LockVolumes(int diskNumber)
+    {
+        var handles = new List<SafeFileHandle>();
+        var volumes = Wmi.Query($"SELECT AccessPaths FROM MSFT_Partition WHERE DiskNumber = {diskNumber}", @"root\Microsoft\Windows\Storage")
+            .SelectMany(p => p.Value("AccessPaths") as string[] ?? [])
+            .Where(p => p.StartsWith(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase))
+            .Select(p => @"\\.\" + p[4..].TrimEnd('\\'))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        foreach (var volume in volumes)
+        {
+            SafeFileHandle handle;
+            try
+            {
+                handle = Open(volume, GenericRead | GenericWrite, 0);
+            }
+            catch (Win32Exception ex)
+            {
+                Log.Debug($"No se ha podido abrir el volumen {volume} para bloquearlo: {ex.Message}");
+                continue;
+            }
+            var locked = false;
+            for (var i = 0; i < 10 && !(locked = DeviceIoControl(handle, FsctlLockVolume, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero)); i++)
+            {
+                Thread.Sleep(300);
+            }
+            if (!locked) Log.Debug($"El volumen {volume} no se deja bloquear (algo lo tiene abierto): se desmonta igual.");
+            if (!DeviceIoControl(handle, FsctlDismountVolume, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero))
+            {
+                Log.Debug($"No se ha podido desmontar {volume}: {new Win32Exception(Marshal.GetLastWin32Error()).Message}");
+            }
+            handles.Add(handle);
+        }
+        return handles;
+    }
+
+    /// <summary>Vacía la caché de escritura de un volumen («E:\»), para que lo escrito esté ya en la tarjeta al quitarla.</summary>
+    public static void FlushVolume(string root)
+    {
+        using var volume = Open($@"\\.\{root.TrimEnd('\\')}", GenericRead | GenericWrite, 0);
+        if (!FlushFileBuffers(volume)) throw new Win32Exception(Marshal.GetLastWin32Error());
+    }
+
+    /// <summary>Pide a Windows que vuelva a leer la tabla de particiones (para que monte la partición de arranque).</summary>
+    private static void UpdateDiskProperties(SafeFileHandle device)
+    {
+        if (!DeviceIoControl(device, IoctlDiskUpdateProperties, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero))
+        {
+            Log.Debug($"Windows no ha releído las particiones de la tarjeta: {new Win32Exception(Marshal.GetLastWin32Error()).Message}");
+        }
+    }
+
+    private static SafeFileHandle Open(string path, uint access, uint flags)
+    {
+        var handle = CreateFileW(path, access, FileShareRead | FileShareWrite, IntPtr.Zero, OpenExisting, flags, IntPtr.Zero);
+        if (handle.IsInvalid)
+        {
+            var error = Marshal.GetLastWin32Error();
+            handle.Dispose();
+            throw error == 5
+                ? new Win32Exception(error, "Windows no deja grabar la tarjeta: abre Overhaul como administrador.")
+                : new Win32Exception(error);
+        }
+        return handle;
+    }
+
+    private const uint GenericRead = 0x80000000;
+    private const uint GenericWrite = 0x40000000;
+    private const uint FileShareRead = 1;
+    private const uint FileShareWrite = 2;
+    private const uint OpenExisting = 3;
+    private const uint FileFlagWriteThrough = 0x80000000;
+    private const uint FsctlLockVolume = 0x00090018;
+    private const uint FsctlDismountVolume = 0x00090020;
+    private const uint IoctlDiskUpdateProperties = 0x00070140;
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern SafeFileHandle CreateFileW(string fileName, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr template);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeviceIoControl(SafeFileHandle device, uint code, IntPtr input, int inputSize, IntPtr output, int outputSize,
+        out int returned, IntPtr overlapped);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool FlushFileBuffers(SafeFileHandle file);
+
+    /// <summary>La entrada de un zip, que al cerrarse cierra también el zip.</summary>
+    private sealed class ZipEntryStream(ZipArchive archive, Stream inner) : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                inner.Dispose();
+                archive.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+    }
+
+    /// <summary>Una imagen sin comprimir: se lee tal cual, y quien la abrió la cierra.</summary>
+    private sealed class NonClosingStream(Stream inner) : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+}
