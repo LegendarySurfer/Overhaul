@@ -6,7 +6,7 @@ namespace Overhaul.Views;
 
 /// <summary>
 /// La sección Backup: Imagen del sistema y Clonar disco. No lee nada al abrirla: los discos se leen al pulsar
-/// «Preparar» o «Ver los discos». De momento solo está la pantalla: crear la imagen y clonar todavía no están hechos.
+/// «Preparar» o «Ver los discos». Clonar disco de momento solo tiene la pantalla: «Clonar» no se activa todavía.
 /// </summary>
 public partial class BackupView : UserControl
 {
@@ -17,6 +17,10 @@ public partial class BackupView : UserControl
     }
 
     private async void ImageLoad_Click(object sender, RoutedEventArgs e) => await SystemImageState.Current.LoadAsync();
+
+    private async void ImageCreate_Click(object sender, RoutedEventArgs e) => await SystemImageState.Current.CreateAsync();
+
+    private void ImageOpenFolder_Click(object sender, RoutedEventArgs e) => SystemImageState.Current.OpenResultFolder();
 
     private async void CloneLoad_Click(object sender, RoutedEventArgs e) => await DiskCloneState.Current.LoadAsync();
 }

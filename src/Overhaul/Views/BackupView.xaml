@@ -39,7 +39,7 @@
                         <Button Content="Preparar" Style="{StaticResource AccentButtonStyle}" MinWidth="100" Click="ImageLoad_Click"
                                 ToolTip="Mira este Windows y los discos donde se puede guardar la imagen. No cambia nada."
                                 Visibility="{Binding NeedsLoad, Converter={StaticResource BoolToVisibility}}" />
-                        <Button Content="Volver a mirar" Click="ImageLoad_Click"
+                        <Button Content="Volver a mirar" Click="ImageLoad_Click" IsEnabled="{Binding IsIdle}"
                                 AutomationProperties.Name="Volver a mirar los discos para la imagen"
                                 Visibility="{Binding IsLoaded, Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>
@@ -91,11 +91,19 @@
                                Text="No hay ningún otro disco donde guardarla: conecta un disco externo o el USB de Overhaul y pulsa «Volver a mirar»." />
                     <DockPanel Margin="0,12,0,0">
                         <Button DockPanel.Dock="Right" Content="Crear imagen" Style="{StaticResource AccentButtonStyle}" MinWidth="120"
-                                IsEnabled="{Binding CanCreate}" VerticalAlignment="Top" />
+                                IsEnabled="{Binding CanCreate}" VerticalAlignment="Top" Click="ImageCreate_Click" />
                         <TextBlock Text="{Binding SelectionText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
                     </DockPanel>
-                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,8,0,0"
-                               Text="Crear la imagen aún no está terminado: de momento solo está la pantalla." />
+                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,8,0,0" TextWrapping="Wrap"
+                               Text="Puedes seguir usando el PC mientras tanto: se copia una foto de cómo estaba C: al empezar. El progreso sale en la barra de abajo, y se puede cancelar." />
+                    <TextBlock Text="{Binding CreateError}" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                               Visibility="{Binding HasCreateError, Converter={StaticResource BoolToVisibility}}" />
+                    <DockPanel Margin="0,10,0,0" Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE73E;" Margin="0,2,8,0" VerticalAlignment="Top"
+                                   Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
+                        <Button DockPanel.Dock="Right" Content="Abrir la carpeta" Click="ImageOpenFolder_Click" VerticalAlignment="Top" Margin="12,0,0,0" />
+                        <TextBlock Text="{Binding ResultText}" TextWrapping="Wrap" />
+                    </DockPanel>
                 </StackPanel>
             </Border>
 
@@ -105,7 +113,7 @@
                     <TextBlock Text="Cómo ponerla en otro PC" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <DockPanel Margin="0,8,0,0">
                         <TextBlock Text="1" Style="{StaticResource StepNumber}" />
-                        <TextBlock TextWrapping="Wrap" Text="Ten el USB de Overhaul preparado con Ventoy y la ISO de Windows (Ajustes › Preparar USB)." />
+                        <TextBlock TextWrapping="Wrap" Text="Ten el USB de Overhaul preparado con Ventoy y la ISO de Windows (Ajustes › Preparar USB). La imagen puede ir en ese USB o en otro disco que conectes al PC." />
                     </DockPanel>
                     <DockPanel Margin="0,6,0,0">
                         <TextBlock Text="2" Style="{StaticResource StepNumber}" />
@@ -113,7 +121,7 @@
                     </DockPanel>
                     <DockPanel Margin="0,6,0,0">
                         <TextBlock Text="3" Style="{StaticResource StepNumber}" />
-                        <TextBlock TextWrapping="Wrap" Text="En la primera pantalla del instalador, pulsa Mayús+F10 y escribe D:\RESTAURAR (si no es D:, prueba con E:)." />
+                        <TextBlock TextWrapping="Wrap" Text="En la primera pantalla del instalador, pulsa Mayús+F10 y escribe la letra del disco con la imagen y \RESTAURAR: por ejemplo D:\RESTAURAR (si no es D:, prueba con E: o F:)." />
                     </DockPanel>
                     <DockPanel Margin="0,6,0,0">
                         <TextBlock Text="4" Style="{StaticResource StepNumber}" />

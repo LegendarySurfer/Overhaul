@@ -16,7 +16,7 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 | 🖥️ | Ficha del equipo | Informe completo del ordenador, listo para guardar o imprimir | 0.3 | ✅ |
 | 🔄 | Actualizar | Poner al día Windows y todas las aplicaciones | 0.4 | ✅ |
 | 📡 | Red e IoT | Encontrar los aparatos de tu red (sensores, cámaras, placas ESP32…) y hablar con tus placas por USB, sin instalar nada | 0.4 | ✅ |
-| 🗄️ | Backup | Una imagen de este Windows para ponerla en otro PC sin sistema, clonar un disco en otro, y guardar tus cosas antes de formatear | 0.5 | 🔨 |
+| 🗄️ | Backup | Una copia de este Windows para ponerla en otro PC sin sistema, y clonar un disco en otro | 0.5 | 🔨 |
 | 🧹 | Mantenimiento | Limpiar, reparar y acelerar Windows | 0.6 | 🧪 |
 | 📚 | Libros electrónicos | Ver los libros de tu Kindle, Kobo o PocketBook y añadir nuevos, convertidos para que se lean bien y con su portada | 0.7 | ✅ |
 | ⚙️ | Ajustes | Preferencias de Overhaul: siempre visible, transparencia y tema | 1.0 | ✅ |
@@ -197,31 +197,40 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 
 ## 🗄️ Backup · versión 0.5
 
-- [x] La pantalla, con dos pestañas: *Imagen del sistema* y *Clonar disco*. De momento es solo la interfaz: lee este
-  Windows y los discos (sin cambiar nada) y deja elegir, pero los botones «Crear imagen» y «Clonar» no se activan todavía
-- [ ] Imagen del sistema: copiar este Windows entero (programas, usuarios, archivos y ajustes) en un archivo, para
-  ponerlo en otro PC sin sistema. El plan:
-  - Captura con una instantánea (VSS) y `DISM /Capture-Image` (compresión rápida y comprobación), sin el archivo de
-    paginación, la hibernación ni los temporales. En un disco FAT32, se captura en C: y se parte en trozos de 3,8 GB
+- [x] La pantalla, con dos pestañas: *Imagen del sistema* y *Clonar disco*. Leen este Windows y los discos (sin
+  cambiar nada) al pulsar «Preparar» o «Ver los discos»
+- [x] Imagen del sistema: copiar este Windows entero (programas, usuarios, archivos y ajustes) en un archivo, para
+  ponerlo en otro PC sin sistema:
+  - Una instantánea (VSS) de C:, que se copia con wimgapi (el motor de DISM) en un `.wim` comprimido (XPRESS) y
+    comprobado, con el progreso en la barra de abajo y cancelable. Se puede seguir usando el PC mientras tanto
+  - Fuera: el archivo de paginación, la hibernación, `Windows.old`, la papelera, las instantáneas y lo de dentro de las
+    carpetas temporales y de las descargas de Windows Update. Un archivo tuyo que no se pueda leer se salta y se apunta;
+    si es de Windows o de los programas, si son más de 100, si el disco se llena o si Windows borra la instantánea a
+    mitad, se para y se borra lo hecho. Al terminar, la imagen se vuelve a abrir para comprobarla
+  - Lo que ocupará se calcula sin el archivo de paginación ni la hibernación; si el destino va justo (muchas fotos o
+    vídeos no se comprimen), avisa. Solo se copia C:; la pantalla y el `LEEME.txt` avisan de OneDrive, del PIN de Windows
+    Hello y de que el PC nuevo tendrá el mismo nombre
+  - En un disco FAT32 se crea antes en C: y se parte en trozos de 3,8 GB (`imagen.swm`, `imagen2.swm`…); un archivo de
+    más de 3,9 GB lo para al momento
   - Se guarda en `Imágenes del sistema\<equipo> <fecha>\`, con `imagen.wim` (o `.swm`), `imagen.json`, `RESTAURAR.cmd`
-    y `LEEME.txt`
-  - `RESTAURAR.cmd` se abre desde el instalador de Windows (Mayús+F10): detecta UEFI o BIOS, lista los discos (sin el USB
-    ni los que no caben), pide escribir BORRAR, crea las particiones (GPT o MBR), aplica la imagen, deja activos los
-    drivers de disco genéricos (AHCI y NVMe) para que arranque en otro hardware y crea el arranque con `bcdboot`.
-    Con `/simular` dice lo que haría sin tocar nada
+    y `LEEME.txt`, y un `RESTAURAR.cmd` en la raíz del disco que busca las imágenes
+  - `RESTAURAR.cmd` se abre desde el instalador de Windows (Mayús+F10): detecta UEFI o BIOS, lista los discos (no deja
+    elegir el de la imagen, el USB de Ventoy ni los que no caben; si no sabe cuál es el de la imagen, no sigue), pide
+    escribir BORRAR, crea las particiones (GPT o MBR) con letras que nadie usa, aplica la imagen con DISM, deja activos
+    los drivers de disco genéricos (AHCI y NVMe) y borra las letras del PC de origen para que arranque en otro hardware
+    como C:, y crea el arranque con `bcdboot`. Con `/simular` (en una consola de administrador) dice lo que haría sin
+    tocar nada (probado con un diskpart de ejemplo)
   - Sin sysprep: es el mismo Windows, y después se ponen los drivers del PC nuevo con *Actualizar › Drivers*
-  - Se prueba en Hyper-V (generación 1 y 2) antes de darlo por bueno
-  - Más adelante: que el USB de Ventoy lo abra solo, copiar también la partición de recuperación y un aviso en Inicio
-    después de restaurar
+- [ ] Probar la imagen como administrador: crearla de verdad (en NTFS, exFAT y FAT32), cancelarla a mitad, y
+  restaurarla en Hyper-V (generación 1 y 2) y en otro PC
+- [ ] Más adelante: que el USB de Ventoy lo abra solo, copiar también la partición de recuperación y un aviso en
+  Inicio después de restaurar
 - [ ] Clonar un disco en otro de verdad (la pantalla ya está): copiar el de origen en el de destino exactamente igual,
   reduciendo o ampliando la partición más grande si el destino es de otro tamaño. Nunca deja elegir como destino el
   disco del Windows en marcha ni el de Overhaul, avisa de que el destino se borra entero y pide escribir BORRAR
-- [ ] Copiar tus carpetas personales (Documentos, Escritorio, Imágenes…) al disco que elijas
-- [ ] Guardar la lista de aplicaciones instaladas
-- [ ] Guardar las redes Wi-Fi y sus contraseñas
-- [ ] Guardar la clave de Windows que trae la placa
-- [ ] Guardar los marcadores de los navegadores
-- [ ] Restaurarlo todo después de formatear
+
+> Backup se queda en estas dos cosas: copiar este Windows y clonar un disco. Guardar carpetas, apps, Wi-Fi, clave y
+> marcadores por separado queda fuera.
 
 ## 🧹 Mantenimiento · versión 0.6
 
@@ -324,7 +333,7 @@ Así, la carpeta `datos` queda en `ajustes.json`, `descargas` (los logos, el zip
 
 ## 🪄 Modo automático y versión 1.0
 
-- [ ] Un asistente que, tras formatear, actualiza Windows, instala tus apps y restaura tu copia de seguridad, en orden y sin vigilarlo
+- [ ] Un asistente que, tras formatear, actualiza Windows e instala tus apps y sus drivers, en orden y sin vigilarlo
 - [x] Versiones listas para descargar desde GitHub, sin tener que generarlas
 - [ ] Repaso final de diseño, textos y ayuda
 
