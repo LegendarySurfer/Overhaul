@@ -285,7 +285,9 @@ internal static partial class ServiceScanner
 
     /// <summary>
     /// Para leer las páginas y las fichas UPnP de los aparatos de casa: sin proxy y aceptando sus certificados, que casi
-    /// siempre son caseros (solo se lee, no se envía nada).
+    /// siempre son caseros (solo se lee, no se envía nada). Las redirecciones no se siguen solas (TitleAsync las sigue
+    /// dentro del mismo aparato), para que un aparato no pueda mandar a Overhaul a ninguna web de fuera, y ninguna
+    /// respuesta guardada entera pasa de 1 MB.
     /// </summary>
     internal static readonly HttpClient Lan = CreateLanClient();
 
@@ -294,13 +296,12 @@ internal static partial class ServiceScanner
         var handler = new SocketsHttpHandler
         {
             ConnectTimeout = TimeSpan.FromSeconds(2),
-            AllowAutoRedirect = true,
-            MaxAutomaticRedirections = 3,
+            AllowAutoRedirect = false,
             UseProxy = false,
             UseCookies = false,
             SslOptions = new SslClientAuthenticationOptions { RemoteCertificateValidationCallback = (_, _, _, _) => true },
         };
-        var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan, MaxResponseContentBufferSize = 1024 * 1024 };
         client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Mozilla", "5.0"));
         client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Overhaul", AppInfo.Version));
         return client;
@@ -439,16 +440,14 @@ internal static partial class ServiceScanner
     private static DeviceService? DescribeUpnp(UpnpInfo upnp)
     {
         var source = upnp.FriendlyName.Length > 0 ? $"Se anuncia por UPnP como «{upnp.FriendlyName}»" : "Se anuncia por UPnP";
-        var type = upnp.DeviceType;
-        var (label, description) =
-            type.Contains(":MediaRenderer:", StringComparison.OrdinalIgnoreCase)
-                ? ("DLNA", "Reproductor DLNA: se le puede enviar música, fotos o vídeo desde el móvil o el PC.")
-            : type.Contains(":MediaServer:", StringComparison.OrdinalIgnoreCase)
-                ? ("DLNA", "Servidor multimedia DLNA: comparte música, fotos o vídeo con las teles y reproductores de la red.")
-            : type.Contains(":InternetGatewayDevice:", StringComparison.OrdinalIgnoreCase)
-                ? ("UPnP", "El router deja que los aparatos de la red le pidan abrir puertos hacia internet (UPnP). Es cómodo para " +
-                           "consolas y videollamadas, pero un aparato infectado también podría abrirlos.")
-            : ("", "");
+        var (label, description) = upnp.Type switch
+        {
+            UpnpType.MediaRenderer => ("DLNA", "Reproductor DLNA: se le puede enviar música, fotos o vídeo desde el móvil o el PC."),
+            UpnpType.MediaServer => ("DLNA", "Servidor multimedia DLNA: comparte música, fotos o vídeo con las teles y reproductores de la red."),
+            UpnpType.Router => ("UPnP", "El router deja que los aparatos de la red le pidan abrir puertos hacia internet (UPnP). Es cómodo para " +
+                                        "consolas y videollamadas, pero un aparato infectado también podría abrirlos."),
+            _ => ("", ""),
+        };
         return label.Length > 0 ? new DeviceService(label, description, "") { Sources = [source] } : null;
     }
 
@@ -515,25 +514,42 @@ internal static partial class ServiceScanner
     [GeneratedRegex(@"^\d{3}\b")]
     private static partial Regex StatusTitle();
 
-    /// <summary>El título y si la página se ha abierto sin pedir usuario ni contraseña (respuesta 200).</summary>
+    /// <summary>
+    /// El título y si la página se ha abierto sin pedir usuario ni contraseña: respuesta 200 a la primera (sin mandar a
+    /// otra página, que suele ser la de entrar) y sin casilla de contraseña. Se siguen hasta tres redirecciones (de http a
+    /// https, a /index.html…), pero solo dentro del mismo aparato.
+    /// </summary>
     private static async Task<(string Title, bool Opened)> TitleAsync(string url, CancellationToken token)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TitleTimeout);
         try
         {
-            using var response = await Lan.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
-            await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
-            var buffer = new byte[64 * 1024];
-            var total = 0;
-            int read;
-            while (total < buffer.Length && (read = await stream.ReadAsync(buffer.AsMemory(total), timeout.Token)) > 0) total += read;
+            var target = new Uri(url);
+            for (var redirects = 0; ; redirects++)
+            {
+                using var response = await Lan.GetAsync(target, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+                if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location)
+                {
+                    var next = location.IsAbsoluteUri ? location : new Uri(target, location);
+                    if (redirects == 3 || next.Scheme is not ("http" or "https") ||
+                        !next.Host.Equals(target.Host, StringComparison.OrdinalIgnoreCase)) return ("", false);
+                    target = next;
+                    continue;
+                }
+                await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
+                var buffer = new byte[64 * 1024];
+                var total = 0;
+                int read;
+                while (total < buffer.Length && (read = await stream.ReadAsync(buffer.AsMemory(total), timeout.Token)) > 0) total += read;
 
-            var html = EncodingOf(response.Content.Headers.ContentType?.CharSet).GetString(buffer, 0, total);
-            var match = TitlePattern().Match(html);
-            if (!match.Success) return ("", false);
-            var title = WhiteSpace().Replace(WebUtility.HtmlDecode(match.Groups[1].Value), " ").Trim();
-            return (title.Length > 80 ? title[..79] + "…" : title, response.IsSuccessStatusCode);
+                var html = EncodingOf(response.Content.Headers.ContentType?.CharSet).GetString(buffer, 0, total);
+                var match = TitlePattern().Match(html);
+                if (!match.Success) return ("", false);
+                var title = WhiteSpace().Replace(WebUtility.HtmlDecode(match.Groups[1].Value), " ").Trim();
+                var opened = response.IsSuccessStatusCode && redirects == 0 && !PasswordField().IsMatch(html);
+                return (title.Length > 80 ? title[..79] + "…" : title, opened);
+            }
         }
         catch (Exception) when (!token.IsCancellationRequested)
         {
@@ -556,6 +572,10 @@ internal static partial class ServiceScanner
 
     [GeneratedRegex(@"<title[^>]*>(.*?)</title>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex TitlePattern();
+
+    /// <summary>Una casilla de contraseña: la página pide entrar aunque haya respondido 200.</summary>
+    [GeneratedRegex(@"<input[^>]+type\s*=\s*[""']?password", RegexOptions.IgnoreCase)]
+    private static partial Regex PasswordField();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex WhiteSpace();

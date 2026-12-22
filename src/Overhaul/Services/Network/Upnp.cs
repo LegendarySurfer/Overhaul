@@ -27,18 +27,33 @@ public sealed record UpnpInfo(string FriendlyName, string Manufacturer, string M
         }
     }
 
+    /// <summary>Qué es, según su tipo UPnP (urn:schemas-upnp-org:device:MediaRenderer:1…).</summary>
+    [JsonIgnore]
+    public UpnpType Type => DeviceType switch
+    {
+        var t when t.Contains(":InternetGatewayDevice:", StringComparison.OrdinalIgnoreCase) => UpnpType.Router,
+        var t when t.Contains(":MediaRenderer:", StringComparison.OrdinalIgnoreCase) => UpnpType.MediaRenderer,
+        var t when t.Contains(":MediaServer:", StringComparison.OrdinalIgnoreCase) => UpnpType.MediaServer,
+        var t when t.Contains(":Printer:", StringComparison.OrdinalIgnoreCase) => UpnpType.Printer,
+        var t when t.Contains(":WLANAccessPoint", StringComparison.OrdinalIgnoreCase) => UpnpType.AccessPoint,
+        _ => UpnpType.Other,
+    };
+
     /// <summary>El tipo, en cristiano: «router», «reproductor multimedia»… (vacío si no es uno conocido).</summary>
     [JsonIgnore]
-    public string Kind => DeviceType switch
+    public string Kind => Type switch
     {
-        var t when t.Contains(":InternetGatewayDevice:", StringComparison.OrdinalIgnoreCase) => "router",
-        var t when t.Contains(":MediaRenderer:", StringComparison.OrdinalIgnoreCase) => "reproductor multimedia (DLNA)",
-        var t when t.Contains(":MediaServer:", StringComparison.OrdinalIgnoreCase) => "servidor multimedia (DLNA)",
-        var t when t.Contains(":Printer:", StringComparison.OrdinalIgnoreCase) => "impresora",
-        var t when t.Contains(":WLANAccessPoint", StringComparison.OrdinalIgnoreCase) => "punto de acceso Wi-Fi",
+        UpnpType.Router => "router",
+        UpnpType.MediaRenderer => "reproductor multimedia (DLNA)",
+        UpnpType.MediaServer => "servidor multimedia (DLNA)",
+        UpnpType.Printer => "impresora",
+        UpnpType.AccessPoint => "punto de acceso Wi-Fi",
         _ => "",
     };
 }
+
+/// <summary>Los tipos de aparato UPnP que Overhaul reconoce.</summary>
+public enum UpnpType { Other, Router, MediaRenderer, MediaServer, Printer, AccessPoint }
 
 /// <summary>
 /// Pregunta por UPnP (SSDP) quién hay en la red: la pregunta va a todos a la vez (239.255.255.250, puerto 1900) y cada

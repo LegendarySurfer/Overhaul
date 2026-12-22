@@ -265,10 +265,8 @@ public sealed class DeviceView : INotifyPropertyChanged
     public string Response =>
         _liveText.Length > 0 ? _liveText
         : IsOffline ? "Desconectado"
-        : IsRestored ? Device.PingMs is { } then ? $"Estaba · {Milliseconds(then)}" : "Estaba · sin ping"
-        : Device.PingMs is { } ms ? Milliseconds(ms) : "Sin ping";
-
-    private static string Milliseconds(long ms) => ms < 1 ? "< 1 ms" : $"{ms} ms";
+        : IsRestored ? Device.PingMs is { } then ? $"Estaba · {PingCounter.ShortMs(then)}" : "Estaba · sin ping"
+        : Device.PingMs is { } ms ? PingCounter.ShortMs(ms) : "Sin ping";
 
     public string ResponseDetail =>
         _liveDetail.Length > 0 ? _liveDetail
@@ -277,7 +275,7 @@ public sealed class DeviceView : INotifyPropertyChanged
               : "No está en la red ahora mismo: apagado, dormido o fuera de casa."
         : IsRestored
             ? $"Estaba conectado en el último escaneo ({When(RestoredAt!.Value)})" +
-              (Device.PingMs is { } then ? $" y respondía al ping en {Milliseconds(then)}." : ", aunque no respondía al ping.") +
+              (Device.PingMs is { } then ? $" y respondía al ping en {PingCounter.ShortMs(then)}." : ", aunque no respondía al ping.") +
               " Puede que ahora no esté: vuelve a escanear o haz ping desde el botón ⋯ para saberlo."
         : Device.PingMs is null
             ? "No responde al ping, pero está conectado: ha contestado cuando la red ha preguntado por su dirección (ARP).\n" +
@@ -321,8 +319,6 @@ public sealed class DeviceView : INotifyPropertyChanged
     /// <summary>El ping continuo se puede empezar o parar mientras no haya uno suelto en marcha.</summary>
     public bool CanPingContinuously => CanPing && !IsPinging;
 
-    public bool IsPingingContinuously => _session is not null;
-
     public string ContinuousPingHeader => _session is null ? "Ping continuo" : "Parar el ping continuo";
 
     /// <summary>Se puede bloquear en el router si se conoce su MAC y no es este equipo ni el propio router.</summary>
@@ -356,24 +352,28 @@ public sealed class DeviceView : INotifyPropertyChanged
         ShowStatus("Haciendo ping…", $"Enviando pings a {ip}…");
         try
         {
-            var result = await NetworkScanner.PingManyAsync(ip, 4);
-            if (result.Received == 0)
+            // Cuatro pings, uno cada 0,6 s.
+            var counter = new PingCounter();
+            for (var i = 0; i < 4; i++)
+            {
+                if (i > 0) await Task.Delay(600);
+                counter.Add(await NetworkScanner.PingOnceAsync(ip, CancellationToken.None));
+            }
+            if (counter.Received == 0)
             {
                 ShowStatus("Sin respuesta",
-                    $"No ha respondido a ninguno de los {result.Sent} pings a {ip}. Puede estar apagado o dormido, o tener el " +
+                    $"No ha respondido a ninguno de los {counter.Sent} pings a {ip}. Puede estar apagado o dormido, o tener el " +
                     "cortafuegos bloqueando el ping (un PC con Windows, por ejemplo, aunque esté encendido).");
             }
             else
             {
-                var lost = result.Sent - result.Received;
-                ShowStatus(lost == 0 ? $"{result.AvgMs} ms" : $"{result.AvgMs} ms · {result.LostPercent} % perdido",
-                    $"Han respondido {result.Received} de {result.Sent} pings a {ip}" +
-                    (lost == 0 ? "" : $" ({result.LostPercent} % perdido)") +
-                    $". Mínimo {result.MinMs} ms, media {result.AvgMs} ms, máximo {result.MaxMs} ms.\n" +
+                var average = PingCounter.ShortMs(counter.Average);
+                ShowStatus(counter.Lost == 0 ? average : $"{average} · {counter.LostPercent} % perdido",
+                    $"Pings a {ip}: {counter.Long}\n" +
                     "Para vigilarlo un rato (si se corta, si va a tirones), usa ⋯ › Ping continuo.");
             }
-            Log.Info($"Ping a {ip}: {result.Received}/{result.Sent} respondieron" +
-                     (result.Received > 0 ? $" (media {result.AvgMs} ms)." : "."));
+            Log.Info($"Ping a {ip}: {counter.Received}/{counter.Sent} respondieron" +
+                     (counter.Received > 0 ? $" (media {PingCounter.Ms(counter.Average)})." : "."));
         }
         catch (Exception ex)
         {
@@ -407,7 +407,7 @@ public sealed class DeviceView : INotifyPropertyChanged
         session.Stop();
         _session = null;
         var counter = session.Counter;
-        ShowStatus(counter.Received == 0 ? "Sin respuesta" : $"{Milliseconds(counter.Average)} · {counter.LostPercent} % perdido",
+        ShowStatus(counter.Received == 0 ? "Sin respuesta" : $"{PingCounter.ShortMs(counter.Average)} · {counter.LostPercent} % perdido",
             $"Ping continuo a {session.Address} durante {session.Duration}, ya parado. {counter.Long}");
         NotifySession();
     }
@@ -433,14 +433,16 @@ public sealed class DeviceView : INotifyPropertyChanged
     {
         if (session.IsStopped) return;
         var counter = session.Counter;
-        var last = counter.Last is { } ms ? Milliseconds(ms) : "Sin respuesta";
-        ShowStatus($"{last} · ±{counter.Jitter} ms · {counter.LostPercent} % perdido",
+        var last = counter.Last is { } ms ? PingCounter.ShortMs(ms) : "Sin respuesta";
+        // La fluctuación solo si la hay: «±0 ms» no dice nada (el tooltip la da siempre).
+        var jitter = counter.Jitter >= 1 ? $" · ±{counter.Jitter} ms" : "";
+        ShowStatus($"{last}{jitter} · {counter.LostPercent} % perdido",
             $"Ping continuo a {session.Address}, uno por segundo, desde hace {session.Duration}. {counter.Long}\n" +
             "Para pararlo: ⋯ › Parar el ping continuo.");
     }
 
     private void NotifySession() =>
-        Notify(nameof(IsPingingContinuously), nameof(ContinuousPingHeader), nameof(CanPingOnce), nameof(CanPingContinuously));
+        Notify(nameof(ContinuousPingHeader), nameof(CanPingOnce), nameof(CanPingContinuously));
 
     // ---- Historial ----
 
@@ -528,7 +530,6 @@ public sealed class NetworkState : INotifyPropertyChanged
     /// <summary>Los que han salido como nuevos desde que se abrió Overhaul: siguen marcados en los escaneos siguientes.</summary>
     private readonly HashSet<string> _newThisSession = new(StringComparer.OrdinalIgnoreCase);
 
-    private readonly List<string> _changes = [];
     private string _search = "";
     private DeviceFilter _filter = DeviceFilter.All;
     private DeviceSort _sort = DeviceSort.Ip;
@@ -536,6 +537,9 @@ public sealed class NetworkState : INotifyPropertyChanged
     private bool _scanning;
     private DispatcherTimer? _watchTimer;
     private DateTime _nextWatch;
+
+    /// <summary>Por qué no se ha podido hacer el último escaneo de vigilancia (vacío si se hizo).</summary>
+    private string _watchProblem = "";
 
     private NetworkState()
     {
@@ -689,7 +693,8 @@ public sealed class NetworkState : INotifyPropertyChanged
             _ => _all,
         };
         var search = _search.Trim();
-        if (search.Length > 0) shown = shown.Where(d => d.Matches(search));
+        if (IsFullIp(search, out var ip)) shown = shown.Where(d => d.Device.Address.Equals(ip));
+        else if (search.Length > 0) shown = shown.Where(d => d.Matches(search));
         shown = _sort switch
         {
             DeviceSort.Name => shown.OrderBy(d => !d.HasName).ThenBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase),
@@ -702,6 +707,11 @@ public sealed class NetworkState : INotifyPropertyChanged
         Devices = shown.ToList();
         Notify(nameof(Devices), nameof(HasDevices), nameof(HasNoMatches), nameof(ShownText), nameof(HasShownText));
     }
+
+    /// <summary>Una IPv4 entera, con sus cuatro números (IPAddress.TryParse también da por buena «192.168.1»).</summary>
+    private static bool IsFullIp(string text, out IPAddress ip) =>
+        IPAddress.TryParse(text, out ip!) && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
+        text.Count(c => c == '.') == 3;
 
     // ---- Redes ----
 
@@ -779,10 +789,16 @@ public sealed class NetworkState : INotifyPropertyChanged
         TaskContext context, Stopwatch stopwatch)
     {
         var scan = await NetworkScanner.ScanAsync(network, context);
+        var (networkId, memory) = Remember(network, scan, stopwatch.Elapsed);
+        return (scan, networkId, memory);
+    }
+
+    /// <summary>Apunta el escaneo en los aparatos conocidos: desde aquí, los nuevos ya no cuentan como nuevos.</summary>
+    private static (string NetworkId, NetworkMemory Memory) Remember(LocalNetwork network, NetworkScan scan, TimeSpan duration)
+    {
         var networkId = NetworkScanner.NetworkId(network, scan.RouterMac);
         var description = $"{(network.Kind.Length > 0 ? network.Kind : network.AdapterName)} · {network.NetworkText}";
-        var memory = KnownDevices.Remember(networkId, description, scan.Devices, stopwatch.Elapsed);
-        return (scan, networkId, memory);
+        return (networkId, KnownDevices.Remember(networkId, description, scan.Devices, duration));
     }
 
     private void SetScanning(bool scanning)
@@ -801,7 +817,15 @@ public sealed class NetworkState : INotifyPropertyChanged
         _scanned = network;
         _networkId = networkId;
         _isLive = !restored;
-        if (!sameNetwork) _newThisSession.Clear();
+        if (!sameNetwork)
+        {
+            _newThisSession.Clear();
+            if (Changes.Count > 0)
+            {
+                Changes = [];
+                Notify(nameof(Changes), nameof(HasChanges));
+            }
+        }
         if (!restored) _newThisSession.UnionWith(memory.NewMacs);
 
         DateTime? restoredAt = restored ? scannedAt : null;
@@ -964,6 +988,7 @@ public sealed class NetworkState : INotifyPropertyChanged
     public string WatchText =>
         !_isWatching ? $"Vuelve a escanear cada {WatchInterval.TotalMinutes:0} minutos mientras Overhaul esté abierto y apunta quién entra y quién sale."
         : _scanning ? "Escaneando…"
+        : _watchProblem.Length > 0 ? $"{_watchProblem}: se vuelve a probar a las {_nextWatch:HH:mm}."
         : $"Próximo escaneo a las {_nextWatch:HH:mm}. Los que entran y salen aparecen aquí debajo y en el registro.";
 
     private async void WatchTimer_Tick(object? sender, EventArgs e)
@@ -973,7 +998,7 @@ public sealed class NetworkState : INotifyPropertyChanged
 
     /// <summary>
     /// Un escaneo en silencio (sin la barra de tareas, que queda libre para otras cosas). Si ya hay uno en marcha, o se
-    /// está escribiendo un nombre, se deja para dentro de un minuto.
+    /// está escribiendo un nombre, se deja para dentro de un minuto; sin red, se vuelve a probar al minuto.
     /// </summary>
     private async Task WatchScanAsync()
     {
@@ -983,16 +1008,28 @@ public sealed class NetworkState : INotifyPropertyChanged
             Notify(nameof(WatchText));
             return;
         }
-        LoadNetworks();
-        if (SelectedNetwork is not { } network) return;
         var stopwatch = Stopwatch.StartNew();
+        var next = WatchInterval;
+        _watchProblem = "";
         SetScanning(true);
         try
         {
+            LoadNetworks();
+            if (SelectedNetwork is not { } network)
+            {
+                _watchProblem = "No hay ninguna red";
+                next = TimeSpan.FromMinutes(1);
+                return;
+            }
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
             var context = new TaskContext(timeout.Token, new Silent());
-            var (scan, networkId, memory) = await Task.Run(() => ScanAndRememberAsync(network, context, stopwatch));
+            var scan = await Task.Run(() => NetworkScanner.ScanAsync(network, context));
+            // Si se está escribiendo un nombre, se espera a que acabe: rehacer la tabla se llevaría lo escrito.
+            while (_isWatching && _all.Any(d => d.IsEditing)) await Task.Delay(500);
+            // Si se ha dejado de vigilar o se ha cambiado de red, no se apunta nada: los aparatos nuevos quedarían como
+            // conocidos sin haberlos enseñado, y el siguiente escaneo ya no avisaría de ellos.
             if (!_isWatching || !Equals(SelectedNetwork, network)) return;
+            var (networkId, memory) = await Task.Run(() => Remember(network, scan, stopwatch.Elapsed));
             Show(network, networkId, scan.Devices, memory, DateTime.Now, stopwatch.Elapsed, restored: false);
         }
         catch (Exception ex)
@@ -1001,7 +1038,7 @@ public sealed class NetworkState : INotifyPropertyChanged
         }
         finally
         {
-            _nextWatch = DateTime.Now + WatchInterval;
+            _nextWatch = DateTime.Now + next;
             SetScanning(false);
         }
     }

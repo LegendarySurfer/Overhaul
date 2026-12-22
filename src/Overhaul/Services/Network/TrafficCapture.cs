@@ -7,7 +7,7 @@ using System.Text;
 namespace Overhaul.Services.Network;
 
 /// <summary>Un servidor (o aparato) con el que ha hablado un aparato de la red durante la grabación.</summary>
-public sealed record TrafficPeer(IPAddress Address, string Name, long Bytes, int Packets)
+public sealed record TrafficPeer(IPAddress Address, string Name, long Bytes)
 {
     public string Text => (Name.Length > 0 ? $"{Name} ({Address})" : Address.ToString()) + $" · {TrafficCapture.Size(Bytes)}";
 }
@@ -31,7 +31,13 @@ internal static class TrafficCapture
 
     public static bool IsRunning { get; private set; }
 
-    public static bool IsAvailable => File.Exists(Path.Combine(Environment.SystemDirectory, "PktMon.exe"));
+    /// <summary>
+    /// Siempre con su ruta completa: con el nombre solo, Windows lo buscaría antes en la carpeta de Overhaul (el USB), y
+    /// como administrador se ejecutaría cualquier pktmon.exe que alguien dejara ahí.
+    /// </summary>
+    private static string Pktmon => Path.Combine(Environment.SystemDirectory, "PktMon.exe");
+
+    public static bool IsAvailable => File.Exists(Pktmon);
 
     /// <summary>Empieza a grabar (solo en las tarjetas de red, para no repetir cada paquete en cada capa de Windows).</summary>
     public static async Task StartAsync(CancellationToken token)
@@ -53,7 +59,8 @@ internal static class TrafficCapture
     {
         try
         {
-            await PktmonAsync(CancellationToken.None, "stop");
+            var (stopped, why) = await PktmonAsync(CancellationToken.None, "stop");
+            if (stopped != 0) Log.Warning($"pktmon no ha confirmado que ha parado (código {stopped}): {why.Trim()}");
         }
         finally
         {
@@ -72,7 +79,7 @@ internal static class TrafficCapture
         if (!IsRunning) return;
         try
         {
-            using var process = Process.Start(new ProcessStartInfo("pktmon.exe", "stop") { UseShellExecute = false, CreateNoWindow = true });
+            using var process = Process.Start(new ProcessStartInfo(Pktmon, "stop") { UseShellExecute = false, CreateNoWindow = true });
             process?.WaitForExit(10_000);
         }
         catch (Exception ex)
@@ -85,7 +92,7 @@ internal static class TrafficCapture
 
     private static async Task<(int ExitCode, string Output)> PktmonAsync(CancellationToken token, params string[] arguments)
     {
-        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "PktMon.exe"));
+        var start = new ProcessStartInfo(Pktmon);
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         return await ProcessRunner.RunAsync(start, token, TimeSpan.FromMinutes(5), captureOutput: true);
     }
@@ -117,7 +124,7 @@ internal static class TrafficCapture
     public static IReadOnlyList<TrafficDevice> Summarize(string pcapng, LocalNetwork network, int peersPerDevice = 8)
     {
         var names = new Dictionary<IPAddress, string>();
-        var traffic = new Dictionary<IPAddress, Dictionary<IPAddress, (long Bytes, int Packets)>>();
+        var traffic = new Dictionary<IPAddress, Dictionary<IPAddress, long>>(); // Bytes de cada aparato con cada dirección de fuera.
         var recent = new Dictionary<(uint, uint, ushort, ushort), long>(); // Para no contar dos veces el mismo paquete.
 
         foreach (var (time, packet) in ReadPackets(pcapng))
@@ -137,15 +144,14 @@ internal static class TrafficCapture
                 : (null, null);
             if (local is null || remote is null) continue;
             if (!traffic.TryGetValue(local, out var peers)) traffic[local] = peers = [];
-            var current = peers.GetValueOrDefault(remote);
-            peers[remote] = (current.Bytes + ip.Length, current.Packets + 1);
+            peers[remote] = peers.GetValueOrDefault(remote) + ip.Length;
         }
 
         return traffic
-            .Select(device => new TrafficDevice(device.Key, device.Value.Values.Sum(v => v.Bytes), device.Value
-                .OrderByDescending(p => p.Value.Bytes)
+            .Select(device => new TrafficDevice(device.Key, device.Value.Values.Sum(), device.Value
+                .OrderByDescending(p => p.Value)
                 .Take(peersPerDevice)
-                .Select(p => new TrafficPeer(p.Key, names.GetValueOrDefault(p.Key, ""), p.Value.Bytes, p.Value.Packets))
+                .Select(p => new TrafficPeer(p.Key, names.GetValueOrDefault(p.Key, ""), p.Value))
                 .ToList()))
             .OrderByDescending(d => d.Bytes)
             .ToList();
@@ -186,7 +192,8 @@ internal static class TrafficCapture
         if (protocol == 17 && frame.Length >= transport + 8)
         {
             sourcePort = BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(transport));
-            payload = frame[(transport + 8)..];
+            // Solo hacen falta las respuestas DNS (para poner nombre a las direcciones): el resto no se copia.
+            if (sourcePort == 53) payload = frame[(transport + 8)..];
         }
         return new Ipv4Packet(source, destination, id, length, protocol, sourcePort, payload);
     }

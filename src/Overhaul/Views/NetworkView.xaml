@@ -84,7 +84,7 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
-        <!-- Una línea con icono: los avisos del escaneo y los cambios de la red -->
+        <!-- Una línea con icono: los avisos del escaneo -->
         <DataTemplate x:Key="NoteTemplate">
             <DockPanel Margin="0,6,0,0">
                 <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE946;" FontSize="14"
@@ -93,12 +93,6 @@
                 <TextBlock Text="{Binding}" TextWrapping="Wrap" />
             </DockPanel>
         </DataTemplate>
-
-        <!-- Título de un apartado dentro de una tarjeta -->
-        <Style x:Key="CardHeading" TargetType="TextBlock">
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="0,14,0,0" />
-        </Style>
     </UserControl.Resources>
 
     <StackPanel>
@@ -116,24 +110,36 @@
         <StackPanel DataContext="{x:Static network:NetworkState.Current}"
                     Visibility="{Binding IsChecked, ElementName=ScannerTab, Converter={StaticResource BoolToVisibility}}">
 
-            <!-- La red, el botón y el resumen -->
+            <!-- La red, el botón y el resumen: el título y los botones arriba, y lo demás debajo a todo el ancho (con la ventana
+                 estrecha, junto a los botones quedaría en una columna muy estrecha) -->
             <Border Style="{StaticResource Card}">
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" VerticalAlignment="Top" Orientation="Horizontal">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Top" Orientation="Horizontal">
                         <Button Content="Abrir el panel del router" Click="OpenRouter_Click" Margin="0,0,8,0"
                                 ToolTip="{Binding RouterTooltip}"
                                 Visibility="{Binding HasRouter, Converter={StaticResource BoolToVisibility}}" />
                         <Button Content="Escanear la red" Style="{StaticResource AccentButtonStyle}"
                                 Click="Scan_Click" IsEnabled="{Binding CanScan}" />
                     </StackPanel>
-                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                    <Grid Width="32" Height="32" VerticalAlignment="Top">
                         <Border Style="{StaticResource IconBackdrop}" />
                         <TextBlock Style="{StaticResource IconText}" Text="&#xE839;" HorizontalAlignment="Center"
                                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                     </Grid>
-                    <StackPanel Margin="12,0,16,0">
+                    <StackPanel Grid.Column="1" Margin="12,0,16,0">
                         <TextBlock Text="Escáner de red" Style="{StaticResource SubtitleTextBlockStyle}" />
                         <TextBlock Text="{Binding NetworkText}" Style="{StaticResource SecondaryText}" Margin="0,4,0,0" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="12,0,0,0">
                         <ComboBox ItemsSource="{Binding Networks}" SelectedItem="{Binding SelectedNetwork}" DisplayMemberPath="Description"
                                   Width="380" HorizontalAlignment="Left" Margin="0,10,0,0" AutomationProperties.Name="Red que se escanea"
                                   Visibility="{Binding HasManyNetworks, Converter={StaticResource BoolToVisibility}}" />
@@ -160,16 +166,19 @@
                                         Click="ClearChanges_Click" AutomationProperties.Name="Borrar la lista de cambios en la red" />
                                 <TextBlock Text="Cambios en la red" FontWeight="SemiBold" VerticalAlignment="Center" />
                             </DockPanel>
-                            <ItemsControl ItemsSource="{Binding Changes}" Focusable="False" AutomationProperties.Name="Cambios en la red">
+                            <ItemsControl ItemsSource="{Binding Changes}" Focusable="False" AutomationProperties.Name="Cambios en la red"
+                                          Margin="0,4,0,0">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                        <Border Style="{StaticResource ListRow}" Padding="0,5">
+                                            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                                        </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </StackPanel>
                     </StackPanel>
-                </DockPanel>
+                </Grid>
             </Border>
 
             <!-- Aparatos -->
@@ -438,7 +447,7 @@
                     <StackPanel Margin="12,0,16,0">
                         <TextBlock Text="¿Falla el Wi-Fi o falla internet?" Style="{StaticResource SubtitleTextBlockStyle}" />
                         <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                   Text="Hace 20 pings al router y a dos servidores de internet (Cloudflare y Google) y traduce dos nombres de webs. Así se sabe si el problema está en casa (el Wi-Fi o el cable), en el router o el operador, o en los DNS. Tarda unos 5 segundos." />
+                                   Text="Hace 20 pings al router y a dos servidores de internet (Cloudflare y Google) y traduce dos nombres de webs. Así se sabe si el problema está en casa (el Wi-Fi o el cable), en el router o el operador, o en los DNS. Tarda unos 5 segundos (hasta medio minuto si algo no responde)." />
                         <StackPanel Visibility="{Binding HasReport, Converter={StaticResource BoolToVisibility}}">
                             <DockPanel Margin="0,12,0,0">
                                 <TextBlock DockPanel.Dock="Left" FontSize="16" VerticalAlignment="Top" Margin="0,1,8,0">
@@ -507,21 +516,23 @@
                         <Button Content="Abrir la carpeta" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OpenCaptureFolder_Click"
                                 Visibility="{Binding HasSavedCapture, Converter={StaticResource BoolToVisibility}}"
                                 AutomationProperties.Name="Abrir la carpeta de la grabación" />
-                        <ItemsControl ItemsSource="{Binding Traffic}" Focusable="False"
+                        <ItemsControl ItemsSource="{Binding Traffic}" Focusable="False" Margin="0,4,0,0"
                                       Visibility="{Binding HasTraffic, Converter={StaticResource BoolToVisibility}}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <StackPanel Margin="0,14,0,0">
-                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource SecondaryText}" />
-                                        <ItemsControl ItemsSource="{Binding Peers}" Focusable="False" Margin="16,2,0,0">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
+                                    <Border Style="{StaticResource ListRow}" Padding="0,10">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource SecondaryText}" />
+                                            <ItemsControl ItemsSource="{Binding Peers}" Focusable="False" Margin="16,2,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

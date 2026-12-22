@@ -61,8 +61,6 @@ public sealed class DeviceSheet : INotifyPropertyChanged
     /// <summary>Se pueden buscar sus puertos si está conectado (o lo estaba en el último escaneo) y se sabe su IP.</summary>
     public bool CanScanPorts => Device.IsOnline && Device.CanPing && !_scanning;
 
-    public bool IsScanningPorts => _scanning;
-
     public string PortsText { get; private set; } =
         $"Al escanear solo se prueban los puertos habituales. Aquí se prueban {ServiceScanner.AllPortsCount}: del 1 al 1024 y otros " +
         "conocidos. Tarda unos segundos.";
@@ -74,7 +72,7 @@ public sealed class DeviceSheet : INotifyPropertyChanged
     {
         if (!CanScanPorts) return;
         _scanning = true;
-        Notify(nameof(CanScanPorts), nameof(IsScanningPorts));
+        Notify(nameof(CanScanPorts));
         var address = Device.Device.Address;
         try
         {
@@ -102,7 +100,7 @@ public sealed class DeviceSheet : INotifyPropertyChanged
         {
             _scanning = false;
         }
-        Notify(nameof(Ports), nameof(HasPorts), nameof(PortsText), nameof(CanScanPorts), nameof(IsScanningPorts));
+        Notify(nameof(Ports), nameof(HasPorts), nameof(PortsText), nameof(CanScanPorts));
     }
 
     /// <summary>Al cerrar la ficha: se deja de probar puertos.</summary>

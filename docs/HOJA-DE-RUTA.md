@@ -118,7 +118,7 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 - [x] El fabricante de cada aparato (Espressif, Raspberry Pi, TP-Link…) y avisar de las MAC privadas de los móviles
 - [x] Sus servicios (web, MQTT, escritorio remoto, cámaras…) con un botón para abrir su web
 - [x] Ponerles nombre, avisar de los aparatos nuevos y marcar cuál es este equipo y cuál el router
-- [x] Al abrir, enseñar el último escaneo guardado con su fecha, sin esperar a reescanear
+- [x] Al pulsar «Escanear la red», enseñar enseguida el último escaneo guardado con su fecha mientras se hace el nuevo
 
 **Gestionar la red:**
 

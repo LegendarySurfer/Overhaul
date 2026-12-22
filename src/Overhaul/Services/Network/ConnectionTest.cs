@@ -1,6 +1,7 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Net;
-using System.Net.Sockets;
+using System.Runtime.InteropServices;
 
 namespace Overhaul.Services.Network;
 
@@ -46,17 +47,16 @@ public sealed class PingCounter
         _previous = value;
     }
 
-    /// <summary>«4 ms · fluctúa 1 ms · 0 % perdido», o «sin respuesta».</summary>
-    public string Short => Received == 0 ? "sin respuesta"
-        : $"{Ms(Average)} · fluctúa {Ms(Jitter)} · {LostPercent} % perdido";
-
     /// <summary>«Han respondido 19 de 20 (5 % perdido). Mínimo 3 ms, media 4 ms, máximo 9 ms; fluctúa 1 ms.»</summary>
     public string Long => Received == 0 ? $"No ha respondido a ninguno de los {Sent} pings."
         : $"Han respondido {Received} de {Sent} ({LostPercent} % perdido). Mínimo {Ms(Min)}, media {Ms(Average)}, máximo {Ms(Max)}; " +
           $"fluctúa {Ms(Jitter)} de un ping a otro.";
 
-    /// <summary>«12 ms», o «menos de 1 ms» (Windows da 0 a lo que tarda menos de un milisegundo).</summary>
+    /// <summary>«12 ms», o «menos de 1 ms» (Windows da 0 a lo que tarda menos de un milisegundo). Para los textos largos.</summary>
     public static string Ms(long ms) => ms < 1 ? "menos de 1 ms" : $"{ms} ms";
+
+    /// <summary>Lo mismo en corto, para la columna Respuesta: «12 ms» o «&lt; 1 ms».</summary>
+    public static string ShortMs(long ms) => ms < 1 ? "< 1 ms" : $"{ms} ms";
 }
 
 /// <summary>Una línea de la prueba de conexión: qué se ha probado y cómo ha ido.</summary>
@@ -110,6 +110,10 @@ internal static class ConnectionTest
         }
 
         var (verdict, bad) = Diagnose(network, routerStats, outsideStats, resolved.All(r => r.Ok));
+        if (!bad && OddServer(outsideStats) is { } odd)
+        {
+            verdict += $" {PublicServers[odd].Name} no responde bien desde esta red, pero el otro sí: puede que tu red o tu operador lo bloqueen.";
+        }
         Log.Info($"Prueba de conexión: {verdict} " + string.Join(" ", checks.Select(c => $"{c.What}: {c.Result}")));
         return new ConnectionReport(checks, verdict, bad, DateTime.Now);
     }
@@ -127,37 +131,79 @@ internal static class ConnectionTest
         return counter;
     }
 
+    /// <summary>
+    /// Traduce el nombre preguntando a los servidores DNS, sin la caché de Windows: si no, una web visitada hace poco
+    /// saldría bien aunque el DNS estuviera caído.
+    /// </summary>
     private static async Task<(bool Ok, string Text)> ResolveAsync(string name, CancellationToken token)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(DnsTimeout);
         var watch = Stopwatch.StartNew();
+        var query = Task.Run(() => QueryWithoutCache(name));
+        var done = await Task.WhenAny(query, Task.Delay(DnsTimeout, token));
+        token.ThrowIfCancellationRequested();
+        if (done != query) return (false, $"No ha contestado en {DnsTimeout.TotalSeconds:0} segundos.");
+        var (address, error) = await query;
+        return address is not null
+            ? (true, $"Traducido en {watch.ElapsedMilliseconds} ms ({address}).")
+            : (false, $"No se ha podido traducir: {error}");
+    }
+
+    /// <summary>La primera dirección IPv4 del nombre (DnsQuery con DNS_QUERY_BYPASS_CACHE), o por qué no la hay.</summary>
+    private static (IPAddress? Address, string Error) QueryWithoutCache(string name)
+    {
+        var status = DnsQuery_W(name, DnsTypeA, DnsQueryBypassCache, IntPtr.Zero, out var records, IntPtr.Zero);
+        if (status != 0) return (null, new Win32Exception(status).Message);
         try
         {
-            var addresses = await Dns.GetHostAddressesAsync(name, AddressFamily.InterNetwork, timeout.Token);
-            return addresses.Length > 0
-                ? (true, $"Traducido en {watch.ElapsedMilliseconds} ms ({addresses[0]}).")
-                : (false, "No se ha podido traducir: no ha devuelto ninguna dirección.");
+            // DNS_RECORD: pNext, pName, wType, wDataLength, Flags, dwTtl, dwReserved y los datos (la IPv4, en un registro A).
+            var typeOffset = 2 * IntPtr.Size;
+            var dataOffset = typeOffset + 16;
+            for (var record = records; record != IntPtr.Zero; record = Marshal.ReadIntPtr(record))
+            {
+                if ((ushort)Marshal.ReadInt16(record, typeOffset) != DnsTypeA) continue; // Los CNAME van delante.
+                var bytes = new byte[4];
+                Marshal.Copy(record + dataOffset, bytes, 0, 4);
+                return (new IPAddress(bytes), "");
+            }
+            return (null, "no ha devuelto ninguna dirección.");
         }
-        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        finally
         {
-            return (false, $"No ha contestado en {DnsTimeout.TotalSeconds:0} segundos.");
-        }
-        catch (SocketException ex)
-        {
-            return (false, $"No se ha podido traducir: {ex.Message}");
+            DnsRecordListFree(records, DnsFreeRecordList);
         }
     }
+
+    private const ushort DnsTypeA = 1;
+    private const uint DnsQueryBypassCache = 0x8;
+    private const int DnsFreeRecordList = 1;
+
+    [DllImport("dnsapi.dll", CharSet = CharSet.Unicode)]
+    private static extern int DnsQuery_W(string name, ushort type, uint options, IntPtr servers, out IntPtr results, IntPtr reserved);
+
+    [DllImport("dnsapi.dll")]
+    private static extern void DnsRecordListFree(IntPtr records, int freeType);
 
     /// <summary>Hacia el router (local) se espera mucho menos que hacia internet.</summary>
     private static bool IsBad(PingCounter stats, bool local) =>
         stats.Received == 0 || stats.LostPercent >= (local ? 10 : 5) || stats.Average > (local ? 50 : 150) || stats.Jitter > (local ? 30 : 50);
 
+    private static PingCounter? Best(IReadOnlyList<PingCounter> outside) => outside.Where(s => s.Received > 0)
+        .OrderBy(s => IsBad(s, local: false)).ThenBy(s => s.LostPercent).ThenBy(s => s.Average).FirstOrDefault();
+
+    /// <summary>El servidor de internet que va mal cuando el otro va bien (o null si van igual).</summary>
+    private static int? OddServer(IReadOnlyList<PingCounter> outside)
+    {
+        var bad = Enumerable.Range(0, outside.Count).Where(i => IsBad(outside[i], local: false)).ToList();
+        return bad.Count == 1 && outside.Count > 1 ? bad[0] : null;
+    }
+
     private static (string Verdict, bool Bad) Diagnose(LocalNetwork network, PingCounter router, IReadOnlyList<PingCounter> outside, bool namesOk)
     {
         var internetDown = outside.All(s => s.Received == 0);
-        var internetBad = outside.Any(s => IsBad(s, local: false));
-        var best = outside.Where(s => s.Received > 0).OrderBy(s => s.Average).FirstOrDefault();
+        // Internet se juzga por el servidor que mejor va: hay redes y operadores que bloquean o desvían uno de ellos (el
+        // 1.1.1.1 sobre todo), y eso no quiere decir que internet vaya mal. Del otro se avisa aparte (OddServer).
+        var best = Best(outside);
+        var internetBad = best is null || IsBad(best, local: false);
         var wifi = network.Kind == "Wi-Fi";
 
         if (network.Gateway is null)
@@ -189,7 +235,7 @@ internal static class ConnectionTest
         }
         if (internetBad)
         {
-            return ($"La red de casa va bien, pero la conexión a internet {(outside.Any(s => s.LostPercent >= 5) ? "pierde paquetes" : "va lenta o a tirones")}. " +
+            return ($"La red de casa va bien, pero la conexión a internet {(best!.LostPercent >= 5 ? "pierde paquetes" : "va lenta o a tirones")}. " +
                     "Suele ser cosa del operador, o de alguien que está usando mucho internet en casa (descargas, copias en la nube).", true);
         }
         if (!namesOk)

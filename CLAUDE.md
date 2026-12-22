@@ -39,10 +39,10 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
 - **Auditoría por módulos** (funcionamiento, interfaz, fallos y limpieza de código, un módulo cada
   vez; al terminar cada uno se para y se da un resumen numerado con opciones, sin corregir nada
   hasta que el usuario elija):
-  - Hechos: Inicio, Ajustes (con Preparar USB), Ebook, Red e IoT, Apps, Equipo, Actualizar y
+  - Hechos: Inicio, Ajustes (con Preparar USB), Ebook, Red e IoT (también lo nuevo de Red del 15/12:
+    ping continuo, diagnóstico, vigilar, UPnP, avisos, ficha y tráfico), Apps, Equipo, Actualizar y
     Mantenimiento (todas sus pestañas).
-  - Código añadido después de auditar su módulo, sin auditar todavía: lo nuevo de Red del 15/12
-    (ping continuo, diagnóstico, vigilar, UPnP, avisos, ficha y tráfico) y la reorganización de la
+  - Código añadido después de auditar su módulo, sin auditar todavía: la reorganización de la
     carpeta `datos` (`JsonSections`, `Log`, `MachineData`, `Settings`, `OldDataCleanup`).
 - **Lo pendiente está en [docs/HOJA-DE-RUTA.md](docs/HOJA-DE-RUTA.md):** las casillas sin marcar.
   Red está terminada; de IoT queda grabar firmware en un ESP32 con esptool.

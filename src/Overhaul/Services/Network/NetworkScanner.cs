@@ -88,12 +88,6 @@ public sealed record NetworkDevice(IPAddress Address, string Mac, long? PingMs, 
 /// <summary>El resultado de un escaneo: los aparatos y la MAC del router, que sirve para reconocer la red otro día.</summary>
 public sealed record NetworkScan(IReadOnlyList<NetworkDevice> Devices, string RouterMac);
 
-/// <summary>El resultado de hacer varios pings a un aparato.</summary>
-public sealed record PingSummary(int Sent, int Received, long MinMs, long AvgMs, long MaxMs)
-{
-    public int LostPercent => Sent == 0 ? 0 : (Sent - Received) * 100 / Sent;
-}
-
 /// <summary>
 /// Escáner de la red local, sin instalar nada:
 /// 1. Ping a todas las direcciones a la vez (unos segundos).
@@ -364,35 +358,6 @@ internal static class NetworkScanner
         {
             return null;
         }
-    }
-
-    /// <summary>Hace varios pings seguidos a una dirección (uno cada 0,6 s) y resume cuántos responden y cuánto tardan.</summary>
-    public static async Task<PingSummary> PingManyAsync(IPAddress ip, int count)
-    {
-        long min = long.MaxValue, max = 0, total = 0;
-        var received = 0;
-        using var ping = new Ping();
-        for (var i = 0; i < count; i++)
-        {
-            try
-            {
-                var reply = await ping.SendPingAsync(ip, PingTimeout);
-                if (reply.Status == IPStatus.Success)
-                {
-                    var ms = reply.RoundtripTime;
-                    received++;
-                    total += ms;
-                    if (ms < min) min = ms;
-                    if (ms > max) max = ms;
-                }
-            }
-            catch (PingException)
-            {
-                // Dirección inalcanzable: cuenta como perdido.
-            }
-            if (i < count - 1) await Task.Delay(600);
-        }
-        return new PingSummary(count, received, received > 0 ? min : 0, received > 0 ? total / received : 0, max);
     }
 
     // ---- ARP ----
