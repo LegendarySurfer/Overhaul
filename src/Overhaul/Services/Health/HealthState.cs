@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Windows;
+using Overhaul.Services.Checks;
 
 namespace Overhaul.Services.Health;
 
@@ -43,6 +44,7 @@ public sealed class HealthState : INotifyPropertyChanged
     private string? _machineId;
     private Task? _loading;
     private HealthReport? _shown;
+    private bool _running;
 
     private HealthState() { }
 
@@ -97,8 +99,28 @@ public sealed class HealthState : INotifyPropertyChanged
         if (history.Count > 0) Log.Debug($"Historial de estado: {history.Count} chequeos en {MachineData.FilePath(machineId)}.");
     }
 
-    /// <summary>Lanza el chequeo como tarea en segundo plano y, si termina bien, lo guarda en el historial.</summary>
+    /// <summary>Si se está haciendo un chequeo (desde Equipo o desde Inicio).</summary>
+    public bool IsRunning => _running;
+
+    /// <summary>
+    /// Lanza el chequeo como tarea en segundo plano y, si termina bien, lo guarda en el historial. Va siempre solo (ver
+    /// CheckLanes): si hay otra tarea en marcha, no hace nada.
+    /// </summary>
     public async Task RunAsync()
+    {
+        if (_running || !TaskManager.Current.CanStart(CheckLanes.Health)) return;
+        _running = true;
+        try
+        {
+            await RunCoreAsync();
+        }
+        finally
+        {
+            _running = false;
+        }
+    }
+
+    private async Task RunCoreAsync()
     {
         // El chequeo se compara con el último guardado: hay que esperar a que el historial se haya cargado.
         if (_loading is { } loading)
@@ -120,10 +142,12 @@ public sealed class HealthState : INotifyPropertyChanged
 
         var outcome = await TaskManager.Current.RunAsync("Chequeo del estado del equipo", context =>
         {
+            // Con el procesador ocupado (algo que acaba de abrirse, una actualización…) las medidas saldrían peor.
+            CpuLoad.WaitUntilIdle(context);
             report = HealthCheck.Run(context, machineId, previous);
             memoryTest = DescribeMemoryTest();
             return Task.CompletedTask;
-        });
+        }, lane: CheckLanes.Health);
         if (outcome != TaskOutcome.Completed || report is null) return;
 
         Log.Info($"Resultado general: {StatusText(report.Overall).ToLowerInvariant()}.");

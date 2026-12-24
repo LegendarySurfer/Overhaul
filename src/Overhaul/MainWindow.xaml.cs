@@ -15,11 +15,13 @@ namespace Overhaul;
 public partial class MainWindow : Window
 {
     private bool _closeConfirmed;
+    private bool _closing;
     private bool _followLog = true;
 
     public MainWindow()
     {
         InitializeComponent();
+        TaskManager.Current.PropertyChanged += Tasks_PropertyChanged;
         LogList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(LogList_ScrollChanged));
         Log.Entries.CollectionChanged += LogEntries_CollectionChanged;
 
@@ -109,7 +111,10 @@ public partial class MainWindow : Window
             "Antes, cierra lo que tengas abierto del USB (carpetas, documentos, programas…): si algo lo está usando, Windows no " +
             "deja expulsarlo.\n\n¿Cerrar Overhaul y expulsar el USB?",
             "Cerrar y expulsar", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);
-        if (answer == MessageBoxResult.Yes && UsbState.Current.CloseAndEject()) Application.Current.Shutdown();
+        if (answer != MessageBoxResult.Yes || TaskManager.Current.IsBusy) return;
+        TaskManager.Current.Freeze(); // Que no empiece nada (una comprobación de Inicio en cola) mientras se cierra.
+        if (UsbState.Current.CloseAndEject()) Application.Current.Shutdown();
+        else TaskManager.Current.Unfreeze();
     }
 
     private IntPtr WindowMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -172,7 +177,32 @@ public partial class MainWindow : Window
 
     // ---- Tareas ----
 
-    private void CancelTask_Click(object sender, RoutedEventArgs e) => TaskManager.Current.Cancel();
+    /// <summary>
+    /// El Cancelar de la barra (con una sola tarea a la vista): también quita lo que «Comprobar todo» tenía en cola, para que
+    /// no empiece otra comprobación justo después.
+    /// </summary>
+    private void CancelTask_Click(object sender, RoutedEventArgs e)
+    {
+        Services.Checks.CheckRunner.Current.ClearQueue("Cancelado: no se ha comprobado.");
+        TaskManager.Current.Cancel();
+    }
+
+    /// <summary>«Cancelar todo» de la lista de tareas: lo que está en marcha y lo que está en cola en Inicio.</summary>
+    private void CancelAllTasks_Click(object sender, RoutedEventArgs e)
+    {
+        Services.Checks.CheckRunner.Current.ClearQueue("Cancelado: no se ha comprobado.");
+        TaskManager.Current.CancelAll();
+        TasksToggle.IsChecked = false;
+    }
+
+    /// <summary>Al quedar una tarea o ninguna, la lista de tareas se cierra (su botón ya no se ve).</summary>
+    private void Tasks_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TaskManager.HasSeveral) && !TaskManager.Current.HasSeveral) TasksToggle.IsChecked = false;
+    }
+
+    /// <summary>El Cancelar de una tarea de la lista (cuando hay varias a la vez).</summary>
+    private void CancelOneTask_Click(object sender, RoutedEventArgs e) => ((sender as FrameworkElement)?.DataContext as RunningTask)?.Cancel();
 
     protected override async void OnClosing(CancelEventArgs e)
     {
@@ -181,26 +211,44 @@ public partial class MainWindow : Window
         if (_closeConfirmed || !tasks.IsBusy) return;
 
         e.Cancel = true;
-        if (!tasks.IsCancelling)
+        if (_closing) return; // Ya se está esperando a que terminen.
+        var running = tasks.Running.ToList();
+        if (!running.All(t => t.IsCancelling))
         {
-            if (!tasks.IsCancellable)
+            var fixedTasks = running.Where(t => !t.IsCancellable).ToList();
+            if (fixedTasks.Count > 0)
             {
-                MessageBox.Show(this, $"«{tasks.Title}» no se puede interrumpir. Espera a que termine para cerrar Overhaul.",
+                MessageBox.Show(this, fixedTasks.Count == 1
+                        ? $"«{fixedTasks[0].Name}» no se puede interrumpir. Espera a que termine para cerrar Overhaul."
+                        : $"{Names(fixedTasks)} no se pueden interrumpir. Espera a que terminen para cerrar Overhaul.",
                     "Overhaul", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            var answer = MessageBox.Show(this, $"Hay una tarea en curso: «{tasks.Title}».\n\n¿Quieres cancelarla y salir?",
+            var answer = MessageBox.Show(this, running.Count == 1
+                    ? $"Hay una tarea en curso: «{running[0].Name}».\n\n¿Quieres cancelarla y salir?"
+                    : $"Hay {running.Count} tareas en curso: {Names(running)}.\n\n¿Quieres cancelarlas y salir?",
                 "Overhaul", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes) return;
-            tasks.Cancel();
         }
 
+        // Que no empiece nada más (las comprobaciones de Inicio en cola) y se cancele todo lo que está en marcha.
+        _closing = true;
+        tasks.Freeze();
+        Services.Checks.CheckRunner.Current.ClearQueue(null);
+        tasks.CancelAll();
         await tasks.WhenIdleAsync();
         _closeConfirmed = true;
 
         // Si la tarea ya había terminado, seguimos dentro del evento Closing y WPF no deja llamar a Close():
         // se cierra un instante después, fuera del evento.
         _ = Dispatcher.InvokeAsync(Close);
+    }
+
+    /// <summary>«A», «A» y «B», «A», «B» y «C».</summary>
+    private static string Names(IReadOnlyList<RunningTask> tasks)
+    {
+        var names = tasks.Select(t => $"«{t.Name}»").ToArray();
+        return names.Length == 1 ? names[0] : string.Join(", ", names[..^1]) + " y " + names[^1];
     }
 
     // ---- Registro ----

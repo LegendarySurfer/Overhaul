@@ -38,7 +38,7 @@ Todo lo que toca hacer después de formatear, en un solo programa portable y en 
 
 | | Herramienta | Para qué sirve |
 |:-:|---|---|
-| 🖥️ | **Inicio** | Ficha rápida del equipo y todas las comprobaciones con cómo salieron la última vez (✅ ⚠️ ❌), para ver qué falta por revisar. |
+| 🖥️ | **Inicio** | Ficha rápida del equipo y todas las comprobaciones con cómo salieron la última vez (✅ ⚠️ ❌). Lo que no está bien se comprueba desde ahí mismo, varias pruebas a la vez si no se estorban. |
 | 🩺 | **Equipo** | Revisa discos, memoria, procesador, gráfica, batería y red con un semáforo, y guarda el historial entre formateos. Ficha completa del hardware, licencia de Windows e informe en HTML sin datos personales. |
 | 📦 | **Apps** | Marca las aplicaciones que quieres (Ninite, ArtCraft, winget…) y se instalan solas. Recuerda tu selección y propone las herramientas de drivers de tu hardware. |
 | 🔄 | **Actualizar** | Windows Update, todas tus aplicaciones con winget, la Microsoft Store y los drivers de cada pieza, también con la herramienta oficial de HP, Dell y Lenovo. |
@@ -138,8 +138,8 @@ Al abrirlo mira si hay una versión nueva en GitHub y te avisa en la barra infer
 
 Ya está: Inicio, Equipo, Apps, Actualizar, Mantenimiento, Red e IoT, Ebook, Preparar USB y Ajustes, todo revisado a fondo.
 En marcha: **Backup** (0.5): la imagen de este Windows para ponerla en otro PC sin sistema y clonar un disco en otro ya
-están hechas; falta probarlas a fondo como administrador. Después, el **Modo automático** (1.0), un solo botón que deja el
-equipo listo después de formatear.
+están hechas; falta probarlas a fondo como administrador. El **Modo automático** (1.0) también está hecho: desde Inicio se
+comprueba todo lo que no está bien, varias pruebas a la vez sin que se estorben; falta probarlo como administrador.
 
 El detalle de cada parte está en la [hoja de ruta](docs/HOJA-DE-RUTA.md).
 

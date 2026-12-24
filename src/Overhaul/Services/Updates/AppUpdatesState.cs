@@ -18,7 +18,7 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
     {
         TaskManager.Current.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(TaskManager.IsBusy) or nameof(TaskManager.IsIdleAndOnline)) NotifyAll();
+            if (e.PropertyName is nameof(TaskManager.IsBusy) or nameof(TaskManager.IsIdleAndOnline) or nameof(TaskManager.RunningLanes)) NotifyAll();
         };
     }
 
@@ -36,7 +36,7 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
     public bool IsUpToDate => HasSearched && WingetAvailable && _items.Count == 0 && !_searching;
 
     public int SelectedCount => _items.Count(i => i.IsChecked);
-    public bool CanSearch => TaskManager.Current.IsIdleAndOnline;
+    public bool CanSearch => !_searching && TaskManager.Current.CanStartOnline(Checks.CheckLanes.Apps);
     public bool CanUpdate => SelectedCount > 0 && TaskManager.Current.IsIdleAndOnline;
     public string UpdateText => SelectedCount > 0 ? $"Actualizar {SelectedCount}" : "Actualizar";
 
@@ -58,6 +58,8 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
 
     public async Task SearchAsync()
     {
+        // Antes de tocar nada: si ya está buscando, o choca con otra tarea, no se empieza (y no se borra lo que hay).
+        if (!CanSearch) return;
         AppUpdateSearch? found = null;
         var error = "";
         _searching = true;
@@ -75,7 +77,7 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
                 error = ex.Message;
                 throw;
             }
-        });
+        }, lane: Checks.CheckLanes.Apps);
 
         _searching = false;
         if (outcome == TaskOutcome.Completed && found is not null)

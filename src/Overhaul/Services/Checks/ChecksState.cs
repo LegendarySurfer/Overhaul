@@ -57,6 +57,50 @@ public sealed class CheckItem : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
     }
 
+    // ---- Comprobarlo desde Inicio (ver CheckRunner) ----
+
+    /// <summary>El botón para comprobarlo desde aquí: solo si no está bien y se puede hacer desde Inicio.</summary>
+    public bool ShowRun { get; private set; }
+
+    /// <summary>El otro botón de la fila de la Store («Buscar e instalar»).</summary>
+    public bool ShowInstall { get; private set; }
+
+    /// <summary>No con una tarea de las de siempre en marcha (instalar, Backup…).</summary>
+    public bool CanRun { get; private set; }
+
+    public bool HasActions => ShowRun || ShowInstall;
+
+    /// <summary>«Comprobando…», «En cola: espera a «…»» o lo que ha dicho la última vez («Sin conexión a internet.»).</summary>
+    public string RunNote { get; private set; } = "";
+
+    public bool HasRunNote => RunNote.Length > 0;
+
+    public string RunText => Key switch
+    {
+        CheckResults.Store => "Mirar",
+        "espacio" or "licencia" or "antivirus" => "Volver a mirar",
+        _ => "Comprobar",
+    };
+
+    public string RunToolTip => Key switch
+    {
+        CheckResults.Store => "Mira qué tiene la Store en su cola, sin instalar nada",
+        "espacio" or "licencia" or "antivirus" => "Lo vuelve a mirar ahora",
+        _ => "Lo comprueba desde aquí, sin salir de Inicio (si choca con otra comprobación, espera a que termine)",
+    };
+
+    public string RunAutomationName => $"{RunText} {Title}";
+
+    internal void SetRun(bool show, bool showInstall, bool canRun, string note)
+    {
+        if (ShowRun == show && ShowInstall == showInstall && CanRun == canRun && RunNote == note) return;
+        (ShowRun, ShowInstall, CanRun, RunNote) = (show, showInstall, canRun, note);
+        foreach (var name in new[] { nameof(ShowRun), nameof(ShowInstall), nameof(CanRun), nameof(HasActions), nameof(RunNote), nameof(HasRunNote) })
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        }
+    }
+
     /// <summary>«hoy a las 10:32», «ayer a las 18:05», «hace 5 días», «el 03/11/2026».</summary>
     internal static string When(DateTime date)
     {
@@ -71,11 +115,15 @@ public sealed class CheckItem : INotifyPropertyChanged
     }
 }
 
-/// <summary>Un grupo de la lista; Note es un dato común a todas sus filas (por ejemplo, la fecha del último chequeo).</summary>
-public sealed class CheckGroup(string title, string glyph, IReadOnlyList<CheckItem> items) : INotifyPropertyChanged
+/// <summary>
+/// Un grupo de la lista; Note es un dato común a todas sus filas (por ejemplo, la fecha del último chequeo). El del estado
+/// del equipo tiene su botón (el chequeo se hace entero: no se puede repetir una sola pieza).
+/// </summary>
+public sealed class CheckGroup(string key, string title, string glyph, IReadOnlyList<CheckItem> items) : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    public string Key { get; } = key;
     public string Title { get; } = title;
     public string Glyph { get; } = glyph;
     public IReadOnlyList<CheckItem> Items { get; } = items;
@@ -86,6 +134,18 @@ public sealed class CheckGroup(string title, string glyph, IReadOnlyList<CheckIt
     {
         if (Note == note) return;
         Note = note;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+    }
+
+    public bool ShowRun { get; private set; }
+    public bool CanRun { get; private set; }
+    public string RunNote { get; private set; } = "";
+    public bool HasRunNote => RunNote.Length > 0;
+
+    internal void SetRun(bool show, bool canRun, string note)
+    {
+        if (ShowRun == show && CanRun == canRun && RunNote == note) return;
+        (ShowRun, CanRun, RunNote) = (show, canRun, note);
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
     }
 }
@@ -132,15 +192,13 @@ public sealed class ChecksState : INotifyPropertyChanged
         Subscribe();
         if (_loading) return;
         _loading = true;
+        CheckRunner.Current.ClearSeenNotes();
         Notify(nameof(IsLoading));
         try
         {
             await ReloadStoredAsync();
             await Task.WhenAll(
-                Part(async () => _space = await Task.Run(FreeSpace)),
-                Part(async () => _antivirus = await Task.Run(Antivirus)),
-                // La licencia se vuelve a leer en cada visita (por si se ha activado Windows); mientras, sale la anterior.
-                Part(async () => _license = await Task.Run(License)),
+                RefreshLiveAsync(),
                 Part(async () => _isLaptop = (await MachineInfo.GetAsync()).IsLaptop),
                 Part(async () =>
                 {
@@ -154,6 +212,21 @@ public sealed class ChecksState : INotifyPropertyChanged
             _loading = false;
             Notify(nameof(IsLoading));
         }
+    }
+
+    /// <summary>
+    /// Vuelve a mirar lo que se mira al momento (todo, o solo lo de esas filas). La licencia se vuelve a leer en cada
+    /// visita (por si se ha activado Windows; mientras, sale la anterior), salvo mientras el chequeo del equipo está
+    /// midiendo: leerla carga el procesador y falsearía sus medidas.
+    /// </summary>
+    public Task RefreshLiveAsync(params string[] rows)
+    {
+        bool Wanted(string row) => rows.Length == 0 || rows.Contains(row);
+        var parts = new List<Task>();
+        if (Wanted("espacio")) parts.Add(Part(async () => _space = await Task.Run(FreeSpace)));
+        if (Wanted("antivirus")) parts.Add(Part(async () => _antivirus = await Task.Run(Antivirus)));
+        if (Wanted("licencia") && TaskManager.Current.RunningIn(CheckLanes.Health) is null) parts.Add(Part(async () => _license = await Task.Run(License)));
+        return Task.WhenAll(parts);
     }
 
     /// <summary>Hace una parte y vuelve a pintar la lista. Si falla, lo apunta en el registro y las demás siguen.</summary>
@@ -198,6 +271,8 @@ public sealed class ChecksState : INotifyPropertyChanged
         {
             if (e.PropertyName == nameof(NetworkStatus.State)) dispatcher.InvokeAsync(Rebuild);
         };
+        // Lo que se comprueba desde Inicio (en cola, en marcha, sus avisos) y si se puede poner algo en cola.
+        CheckRunner.Current.Changed += ApplyRunner;
         // La marca se puede detectar desde Actualizar › Drivers mientras Inicio espera: se sigue aquí también.
         OemDriversState.Current.PropertyChanged += (_, e) =>
         {
@@ -230,7 +305,7 @@ public sealed class ChecksState : INotifyPropertyChanged
         if (layout != _layout)
         {
             _layout = layout;
-            Groups = data.Select(g => new CheckGroup(g.Title, g.Glyph, g.Rows.Select(r => Item(r.Key)).ToList())).ToList();
+            Groups = data.Select(g => new CheckGroup(g.Key, g.Title, g.Glyph, g.Rows.Select(r => Item(r.Key)).ToList())).ToList();
             Notify(nameof(Groups));
         }
         foreach (var (group, values) in Groups.Zip(data))
@@ -248,6 +323,48 @@ public sealed class ChecksState : INotifyPropertyChanged
         SummaryText = string.Join(" · ", parts) + ".";
         Notify(nameof(SummaryText));
         Notify(nameof(IsLoading));
+        ApplyRunner();
+    }
+
+    // ---- Comprobar desde Inicio ----
+
+    /// <summary>«Comprobar todo»: hay algo que no está bien y se puede comprobar desde aquí.</summary>
+    public bool CanRunAll => CheckRunner.Current.CanQueue && PendingRows().Count > 0;
+
+    /// <summary>Las filas que no están bien y se pueden comprobar desde aquí (sin las que ya están en cola o en marcha).</summary>
+    private List<string> PendingRows() =>
+        Groups.Where(g => g.ShowRun).Select(g => g.Key)
+            .Concat(Groups.Where(g => g.Key != HealthGroup).SelectMany(g => g.Items).Where(i => i.ShowRun).Select(i => i.Key))
+            .ToList();
+
+    /// <summary>«Comprobar todo».</summary>
+    public void RunAll() => CheckRunner.Current.RunAll(PendingRows());
+
+    private const string HealthGroup = "salud";
+
+    /// <summary>Pinta en cada fila (y en el grupo del chequeo) lo que se está comprobando desde Inicio.</summary>
+    private void ApplyRunner()
+    {
+        var runner = CheckRunner.Current;
+        var canRun = runner.CanQueue;
+        foreach (var group in Groups)
+        {
+            if (group.Key == HealthGroup)
+            {
+                // Las piezas del chequeo no tienen botón: el chequeo se hace entero, desde el grupo.
+                var health = runner.StateOf(HealthGroup);
+                var show = !health.Busy && group.Items.Any(i => CheckRunner.Offers(HealthGroup, i.Status));
+                group.SetRun(show, canRun, health.Note);
+                continue;
+            }
+            foreach (var item in group.Items)
+            {
+                var state = runner.StateOf(item.Key);
+                var offered = !state.Busy && CheckRunner.Offers(item.Key, item.Status);
+                item.SetRun(offered, offered && item.Key == CheckResults.Store, canRun, state.Note);
+            }
+        }
+        Notify(nameof(CanRunAll));
     }
 
     private CheckItem Item(string key)
@@ -279,7 +396,7 @@ public sealed class ChecksState : INotifyPropertyChanged
         var (health, healthNote) = Health(new CheckTarget("Pulsa para ir a Equipo › Estado del equipo.", equipment, nameof(EquipmentView.HealthTab)));
         return
         [
-            new("salud", "Estado del equipo", "\uE9D9", healthNote, health),
+            new(HealthGroup, "Estado del equipo", "\uE9D9", healthNote, health),
             new("mantenimiento", "Mantenimiento", "\uE90F", "",
             [
                 Stored(CheckResults.DiskCheck, "Errores en los discos", "Revisa si los discos tienen errores en el sistema de archivos.",
@@ -330,7 +447,7 @@ public sealed class ChecksState : INotifyPropertyChanged
                 .Where(p => p.Id != "bateria" || _isLaptop == true)
                 .Select(p => new CheckData("salud:" + p.Id, p.Title, CheckStatus.NotChecked, "", null, target))
                 .ToList(),
-            "sin comprobar: pulsa una pieza para hacer el chequeo en Equipo");
+            "sin comprobar");
     }
 
     private CheckData Stored(string id, string title, string what, CheckTarget target)

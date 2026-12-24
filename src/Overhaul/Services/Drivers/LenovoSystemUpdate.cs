@@ -39,7 +39,7 @@ internal sealed class LenovoSystemUpdate : IOemTool
         new("1", "Programas de Lenovo", OemKind.Software, "", "", "", null, null, "Commercial Vantage, los de las teclas de función y demás"),
     ];
 
-    public Task<IReadOnlyList<OemUpdate>> ScanAsync(TaskContext context) => Task.FromResult(Choices);
+    public Task<IReadOnlyList<OemUpdate>> ScanAsync(TaskContext context, bool updateTool = true) => Task.FromResult(Choices);
 
     private static string? Find() => OemDrivers.FirstExisting(
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Lenovo\System Update\tvsu.exe"),

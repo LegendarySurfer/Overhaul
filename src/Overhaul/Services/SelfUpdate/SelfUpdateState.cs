@@ -179,7 +179,10 @@ public sealed partial class SelfUpdateState : INotifyPropertyChanged
         string? downloaded = null;
         var outcome = await TaskManager.Current.RunAsync($"Actualizar Overhaul a la {release.Version}",
             async context => downloaded = await SelfUpdater.DownloadAsync(release, context));
-        if (outcome == TaskOutcome.Completed && downloaded is not null && SelfUpdater.Install(downloaded)) Application.Current.Shutdown();
+        if (outcome != TaskOutcome.Completed || downloaded is null) return;
+        TaskManager.Current.Freeze(); // Que no empiece nada (una comprobación de Inicio) entre medias.
+        if (SelfUpdater.Install(downloaded)) Application.Current.Shutdown();
+        else TaskManager.Current.Unfreeze();
     }
 
     // Cambia el estado y avisa también de lo que depende de la versión encontrada (aunque el estado sea el mismo).

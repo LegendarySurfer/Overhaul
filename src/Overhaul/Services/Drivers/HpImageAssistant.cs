@@ -38,9 +38,13 @@ internal sealed partial class HpImageAssistant : IOemTool
     /// <summary>La carpeta en la que se guardaba antes (datos\descargas\HPIA).</summary>
     private static string OldFolder => Path.Combine(AppPaths.Tools, "HPIA");
 
-    public async Task<IReadOnlyList<OemUpdate>> ScanAsync(TaskContext context)
+    public string? SetupNeeded => Saved() is null
+        ? "Antes de buscar se descarga HP Image Assistant de la web de HP (en la carpeta datos de Overhaul)."
+        : null;
+
+    public async Task<IReadOnlyList<OemUpdate>> ScanAsync(TaskContext context, bool updateTool = true)
     {
-        var (program, work) = await EnsureAsync(context);
+        var (program, work) = await EnsureAsync(context, updateTool);
         try
         {
             context.Report("HP Image Assistant está analizando el equipo… Puede tardar unos minutos.");
@@ -152,11 +156,23 @@ internal sealed partial class HpImageAssistant : IOemTool
     /// publica HP, firmada: como Overhaul va en un USB, lo que hay ahí lo puede cambiar cualquiera, así que su firma se
     /// comprueba cada vez y el programa (con sus DLL) solo se ejecuta desde la copia descomprimida en la carpeta protegida.
     /// Si no está, no es de HP o HP tiene una versión más nueva, se descarga. Si la web de HP no responde o la descarga de
-    /// la nueva falla, vale la que haya.
+    /// la nueva falla, vale la que haya. Sin updateTool (desde Inicio, sin preguntar), si hay una guardada se usa esa sin
+    /// mirar la web, y si la guardada no es de HP no se descarga otra: se dice que se busque desde la pestaña.
     /// </summary>
-    private static async Task<(string Program, string Work)> EnsureAsync(TaskContext context)
+    private static async Task<(string Program, string Work)> EnsureAsync(TaskContext context, bool updateTool = true)
     {
         var token = context.Token;
+        if (!updateTool && Saved() is { } kept)
+        {
+            if (!Authenticode.IsSignedBy(kept.File, Signer, out var keptProblem))
+            {
+                Log.Warning($"{kept.File} no tiene una firma válida de HP ({keptProblem}).");
+                throw new InvalidOperationException(
+                    "la copia guardada de HP Image Assistant no es válida; busca desde Actualizar › Drivers, que la descarga otra vez");
+            }
+            return await ExtractAsync(kept.File, context);
+        }
+
         (string Version, Uri Url)? latest = null;
         try
         {

@@ -1,7 +1,8 @@
 <UserControl x:Class="Overhaul.Views.HomeView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:checks="clr-namespace:Overhaul.Services.Checks">
+             xmlns:checks="clr-namespace:Overhaul.Services.Checks"
+             xmlns:views="clr-namespace:Overhaul.Views">
 
     <UserControl.Resources>
         <!-- Ficha de hardware: icono + nombre arriba y, debajo, cada dato con su detalle -->
@@ -219,11 +220,21 @@
         <Border Style="{StaticResource Card}" Margin="0,12,0,0" DataContext="{x:Static checks:ChecksState.Current}">
             <StackPanel>
                 <DockPanel>
-                    <Grid Width="32" Height="32" VerticalAlignment="Top">
+                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
                         <Border Style="{StaticResource IconBackdrop}" />
                         <TextBlock Style="{StaticResource IconText}" Text="&#xE9D5;" HorizontalAlignment="Center"
                                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                     </Grid>
+                    <!-- Todo lo que no está bien, desde aquí: lo que choca entre sí espera su turno -->
+                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0" Click="RunAll_Click"
+                            Style="{StaticResource AccentButtonStyle}" IsEnabled="{Binding CanRunAll}"
+                            AutomationProperties.AutomationId="RunAllChecks"
+                            ToolTip="Comprueba desde aquí todo lo que no está bien: el chequeo del equipo primero y después lo demás, varias a la vez si no chocan entre sí. No instala nada.">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xE768;" FontSize="14" />
+                            <TextBlock Text="Comprobar todo" Margin="8,0,0,0" />
+                        </StackPanel>
+                    </Button>
                     <StackPanel Margin="12,0,0,0">
                         <TextBlock Text="Comprobaciones" Style="{StaticResource SubtitleTextBlockStyle}" />
                         <TextBlock Text="{Binding SummaryText}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" TextWrapping="Wrap" />
@@ -231,7 +242,7 @@
                 </DockPanel>
 
                 <TextBlock Style="{StaticResource SecondaryText}" Margin="44,10,0,0" TextWrapping="Wrap"
-                           Text="Lo que Overhaul puede comprobar en este equipo y cómo salió la última vez. Pulsa una fila para ir a donde se comprueba." />
+                           Text="Lo que Overhaul puede comprobar en este equipo y cómo salió la última vez. Pulsa «Comprobar» para hacerlo desde aquí (varias pueden ir a la vez), o pulsa la fila para ir a su sección." />
 
                 <!-- Leyenda: debajo de la explicación, para que con poco ancho no apriete el resumen -->
                 <WrapPanel Margin="44,8,0,0">
@@ -265,35 +276,63 @@
                                                VerticalAlignment="Top" Margin="0,3,0,0"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                     <TextBlock DockPanel.Dock="Left" Text="{Binding Title}" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="8,0,0,0" />
+                                    <!-- El chequeo del equipo se hace entero (no se puede repetir una sola pieza): su botón va en el grupo -->
+                                    <Button DockPanel.Dock="Right" Content="Hacer el chequeo" Click="RunGroup_Click" VerticalAlignment="Top"
+                                            Margin="12,-4,0,0" IsEnabled="{Binding CanRun}"
+                                            ToolTip="Hace el chequeo del estado del equipo desde aquí. Va solo: lo demás espera a que termine."
+                                            Visibility="{Binding ShowRun, Converter={StaticResource BoolToVisibility}}" />
                                     <!-- La nota se parte en líneas si no cabe (con poco ancho o el texto de Windows más grande) -->
                                     <TextBlock Text="{Binding Note, StringFormat='· {0}'}" Style="{StaticResource SecondaryText}" Margin="6,1,0,0"
                                                TextWrapping="Wrap"
                                                Visibility="{Binding HasNote, Converter={StaticResource BoolToVisibility}}" />
                                 </DockPanel>
+                                <TextBlock Text="{Binding RunNote}" Margin="22,0,0,4" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                           Visibility="{Binding HasRunNote, Converter={StaticResource BoolToVisibility}}" />
                                 <ItemsControl ItemsSource="{Binding Items}" Focusable="False" Margin="-8,0,-8,0">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
-                                            <UniformGrid Columns="2" />
+                                            <!-- Cada fila tan alta como lo suyo: una con botones no estira las demás del grupo -->
+                                            <views:TwoColumnPanel />
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Button Style="{StaticResource CheckRow}" Click="Check_Click" ToolTip="{Binding ToolTip}"
-                                                    AutomationProperties.Name="{Binding AutomationName}"
-                                                    AutomationProperties.HelpText="{Binding Summary}">
-                                                <DockPanel>
-                                                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource CheckStatusIcon}" FontSize="18"
-                                                               VerticalAlignment="Top" Margin="0,1,10,0" />
-                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding DateText}" Style="{StaticResource SecondaryText}"
-                                                               FontSize="12" VerticalAlignment="Top" Margin="12,2,0,0" TextWrapping="NoWrap" />
-                                                    <StackPanel>
-                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-                                                        <TextBlock Text="{Binding Summary}" Style="{StaticResource SecondaryText}"
-                                                                   TextWrapping="Wrap" Margin="0,2,0,0"
-                                                                   Visibility="{Binding HasSummary, Converter={StaticResource BoolToVisibility}}" />
-                                                    </StackPanel>
-                                                </DockPanel>
-                                            </Button>
+                                            <!-- Los botones van encima de la fila (no dentro: un botón dentro de otro no se puede pulsar bien) -->
+                                            <Grid VerticalAlignment="Top">
+                                                <Button Style="{StaticResource CheckRow}" Click="Check_Click" ToolTip="{Binding ToolTip}"
+                                                        AutomationProperties.Name="{Binding AutomationName}"
+                                                        AutomationProperties.HelpText="{Binding Summary}">
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource CheckStatusIcon}" FontSize="18"
+                                                                   VerticalAlignment="Top" Margin="0,1,10,0" />
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding DateText}" Style="{StaticResource SecondaryText}"
+                                                                   FontSize="12" VerticalAlignment="Top" Margin="12,2,0,0" TextWrapping="NoWrap" />
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                                            <TextBlock Text="{Binding Summary}" Style="{StaticResource SecondaryText}"
+                                                                       TextWrapping="Wrap" Margin="0,2,0,0"
+                                                                       Visibility="{Binding HasSummary, Converter={StaticResource BoolToVisibility}}" />
+                                                            <!-- En cola, comprobando… o lo que ha dicho la última vez -->
+                                                            <TextBlock Text="{Binding RunNote}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                                       Visibility="{Binding HasRunNote, Converter={StaticResource BoolToVisibility}}" />
+                                                            <!-- Sitio para los botones de abajo -->
+                                                            <Border Height="36" Visibility="{Binding HasActions, Converter={StaticResource BoolToVisibility}}" />
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </Button>
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,8"
+                                                            Visibility="{Binding HasActions, Converter={StaticResource BoolToVisibility}}">
+                                                    <Button Content="{Binding RunText}" Click="RunCheck_Click" IsEnabled="{Binding CanRun}"
+                                                            ToolTip="{Binding RunToolTip}" AutomationProperties.Name="{Binding RunAutomationName}"
+                                                            Visibility="{Binding ShowRun, Converter={StaticResource BoolToVisibility}}" />
+                                                    <Button Content="Buscar e instalar" Click="StoreInstall_Click" Margin="8,0,0,0" IsEnabled="{Binding CanRun}"
+                                                            ToolTip="Pide a la Microsoft Store que busque actualizaciones de sus apps y las instale (pregunta antes)"
+                                                            AutomationProperties.Name="Buscar e instalar las actualizaciones de la Microsoft Store"
+                                                            Visibility="{Binding ShowInstall, Converter={StaticResource BoolToVisibility}}" />
+                                                </StackPanel>
+                                            </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>

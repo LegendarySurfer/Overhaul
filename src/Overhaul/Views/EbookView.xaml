@@ -59,7 +59,7 @@
                                   DisplayMemberPath="DisplayName" AutomationProperties.Name="Lector" ToolTip="Hay varios lectores conectados: elige con cuál trabajar"
                                   Visibility="{Binding HasSeveralReaders, Converter={StaticResource BoolToVisibility}}" />
                         <Button Click="Refresh_Click" Margin="0,0,8,0" AutomationProperties.Name="{Binding RefreshText}" ToolTip="Busca los lectores conectados y lee su biblioteca"
-                                IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
+                                IsEnabled="{Binding CanLookForDevices, Source={x:Static services:TaskManager.Current}}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource IconText}" Text="&#xE72C;" FontSize="14" />
                                 <TextBlock Text="{Binding RefreshText}" Margin="8,0,0,0" />

@@ -32,7 +32,7 @@ public sealed class OemDriversState : INotifyPropertyChanged
     {
         TaskManager.Current.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(TaskManager.IsBusy) or nameof(TaskManager.IsIdleAndOnline)) NotifyAll();
+            if (e.PropertyName is nameof(TaskManager.IsBusy) or nameof(TaskManager.IsIdleAndOnline) or nameof(TaskManager.RunningLanes)) NotifyAll();
         };
     }
 
@@ -63,7 +63,21 @@ public sealed class OemDriversState : INotifyPropertyChanged
     public bool ShowSearch => CanUseTool && Tool!.ListsUpdates && _items.Count == 0;
     public bool ShowSearchAgain => CanUseTool && Tool!.ListsUpdates && _items.Count > 0;
     // Las tres herramientas necesitan permisos de administrador: sin ellos, los botones no se activan y un aviso dice por qué.
-    public bool CanSearch => CanUseTool && _isAdministrator && TaskManager.Current.IsIdleAndOnline && !Busy;
+    public bool CanSearch => CanUseTool && _isAdministrator && !Busy && TaskManager.Current.CanStartOnline(Checks.CheckLanes.OemDrivers);
+
+    /// <summary>
+    /// Si se puede buscar desde Inicio: solo con las herramientas que hacen lista (Lenovo System Update no la hace: instala
+    /// directamente, así que desde Inicio solo se va a la pestaña).
+    /// </summary>
+    public bool CanSearchFromHome => CanUseTool && Tool!.ListsUpdates;
+
+    /// <summary>Por qué no se puede buscar ahora mismo (sin contar otras tareas ni la conexión); vacío si se puede.</summary>
+    public string CannotSearch => !CanUseTool ? Unsupported : !_isAdministrator ? "Hace falta abrir Overhaul como administrador." : "";
+
+    /// <summary>Lo que hay que instalar o descargar antes de la primera búsqueda (para pedir permiso desde Inicio), o null.</summary>
+    public string? SetupNeeded => Tool?.SetupNeeded;
+
+    public bool IsSearching => _searching;
     public bool ShowInstall => CanUseTool && _items.Count > 0;
     public bool CanInstall => CanUseTool && _isAdministrator && SelectedCount > 0 && TaskManager.Current.IsIdleAndOnline && !Busy;
     public string InstallText => SelectedCount > 0 && Tool is { ListsUpdates: true } ? $"Instalar {SelectedCount}" : "Instalar";
@@ -116,9 +130,11 @@ public sealed class OemDriversState : INotifyPropertyChanged
         NotifyAll();
     }
 
-    public async Task SearchAsync()
+    /// <summary>Busca con la herramienta del fabricante. updateTool: false desde Inicio (no descarga una versión nueva sin preguntar).</summary>
+    public async Task SearchAsync(bool updateTool = true)
     {
-        if (Tool is not { } tool) return;
+        // Antes de tocar nada: si ya está buscando, o choca con otra tarea, no se empieza (y no se borra lo que hay).
+        if (Tool is not { } tool || !CanSearch) return;
         IReadOnlyList<OemUpdate>? found = null;
         var error = "";
         var unsupported = "";
@@ -131,7 +147,7 @@ public sealed class OemDriversState : INotifyPropertyChanged
         {
             try
             {
-                found = await tool.ScanAsync(context);
+                found = await tool.ScanAsync(context, updateTool);
             }
             catch (OemUnsupportedException ex)
             {
@@ -142,7 +158,7 @@ public sealed class OemDriversState : INotifyPropertyChanged
                 error = ex.Message;
                 throw;
             }
-        });
+        }, lane: Checks.CheckLanes.OemDrivers);
 
         _searching = false;
         if (unsupported.Length > 0)
@@ -189,7 +205,7 @@ public sealed class OemDriversState : INotifyPropertyChanged
 
     public async Task InstallAsync()
     {
-        if (Tool is not { } tool) return;
+        if (Tool is not { } tool || !CanInstall) return;
         var selected = _items.Where(i => i.IsChecked).ToList();
         if (selected.Count == 0) return;
         foreach (var item in selected) item.Result = "";

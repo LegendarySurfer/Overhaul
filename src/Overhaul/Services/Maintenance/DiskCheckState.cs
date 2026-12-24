@@ -113,6 +113,7 @@ public sealed class DiskCheckState : INotifyPropertyChanged
     private bool _savedRead;
     private string? _machineId;
     private bool _loading;
+    private bool _scanning;
 
     /// <summary>Los discos marcados para reparar según lo guardado, mientras no se ha mirado qué discos hay.</summary>
     private List<char> _savedScheduled = [];
@@ -121,7 +122,7 @@ public sealed class DiskCheckState : INotifyPropertyChanged
     {
         TaskManager.Current.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(TaskManager.IsBusy)) NotifyActions();
+            if (e.PropertyName is nameof(TaskManager.IsBusy) or nameof(TaskManager.RunningLanes)) NotifyActions();
         };
     }
 
@@ -133,8 +134,14 @@ public sealed class DiskCheckState : INotifyPropertyChanged
     public bool IsAdministrator { get; } = Elevation.IsAdministrator();
     public bool IsNotAdministrator => !IsAdministrator;
 
-    /// <summary>Revisar siempre vuelve a mirar qué discos hay, así que no hace falta tenerlos ya.</summary>
-    public bool CanScan => IsAdministrator && !_loading && TaskManager.Current.IsIdle;
+    /// <summary>
+    /// Revisar siempre vuelve a mirar qué discos hay, así que no hace falta tenerlos ya. Puede ir a la vez que otras
+    /// comprobaciones de Inicio que no carguen el disco (ver CheckLanes).
+    /// </summary>
+    public bool CanScan => IsAdministrator && !_loading && !_scanning && TaskManager.Current.CanStart(Checks.CheckLanes.DiskCheck);
+
+    /// <summary>Si se están revisando los discos (desde esta pestaña o desde Inicio).</summary>
+    public bool IsScanning => _scanning;
 
     public bool CanRepair => IsAdministrator && TaskManager.Current.IsIdle;
 
@@ -322,6 +329,23 @@ public sealed class DiskCheckState : INotifyPropertyChanged
     /// </summary>
     public async Task ScanAsync(DiskCheckItem? only = null)
     {
+        // Antes de tocar nada: si ya se está revisando, o choca con otra tarea, no se empieza (y no se borra lo que hay).
+        // Que se estén mirando los discos (al abrir Inicio) no impide empezar: la revisión los vuelve a mirar y espera.
+        if (!IsAdministrator || _scanning || !TaskManager.Current.CanStart(Checks.CheckLanes.DiskCheck)) return;
+        _scanning = true;
+        try
+        {
+            await ScanCoreAsync(only);
+        }
+        finally
+        {
+            _scanning = false;
+            NotifyActions();
+        }
+    }
+
+    private async Task ScanCoreAsync(DiskCheckItem? only)
+    {
         SetResult("", true);
         var dispatcher = Application.Current.Dispatcher;
         var loaded = true;
@@ -377,7 +401,7 @@ public sealed class DiskCheckState : INotifyPropertyChanged
                 else Log.Warning(line);
             }
             current = null;
-        });
+        }, lane: Checks.CheckLanes.DiskCheck);
 
         if (outcome == TaskOutcome.Rejected)
         {

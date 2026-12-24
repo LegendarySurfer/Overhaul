@@ -23,7 +23,7 @@ internal sealed class SimulatedOemTool(string brand) : IOemTool
     public bool InstallsByKind => _real.InstallsByKind;
     public IReadOnlyList<OemUpdate> Choices => _real.Choices;
 
-    public async Task<IReadOnlyList<OemUpdate>> ScanAsync(TaskContext context)
+    public async Task<IReadOnlyList<OemUpdate>> ScanAsync(TaskContext context, bool updateTool = true)
     {
         context.Report($"{Name} está analizando el equipo…");
         await Task.Delay(TimeSpan.FromSeconds(2), context.Token);

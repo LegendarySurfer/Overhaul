@@ -20,6 +20,9 @@ public enum RepairOutcome
 
     /// <summary>La herramienta no ha podido terminar.</summary>
     Failed,
+
+    /// <summary>Solo se ha comprobado (sin reparar) y hay algo dañado que se puede reparar.</summary>
+    Damaged,
 }
 
 /// <summary>Lo que ha dado un paso de la reparación: el resultado, el texto para el usuario y si hay que reiniciar.</summary>
@@ -101,6 +104,42 @@ public static partial class WindowsRepair
     }, token);
 
     /// <summary>
+    /// Solo comprueba el almacén de componentes (como /ScanHealth), sin reparar nada: para la comprobación de Inicio.
+    /// Damaged si tiene daños que DISM puede reparar; NotRepaired si ni DISM puede. progress va de 0 a 1.
+    /// </summary>
+    public static Task<RepairResult> ScanHealthAsync(Action<string, double> progress, CancellationToken token) => Task.Run(() =>
+    {
+        uint? session = null;
+        try
+        {
+            Dism.Initialize();
+            session = Dism.OpenOnline();
+            progress(DismCheckStatus, 0);
+            var state = Dism.CheckHealth(session.Value, fraction => progress(DismCheckStatus, fraction), token);
+            Log.Debug($"DISM: estado de la imagen de Windows: {state}.");
+            return state switch
+            {
+                Dism.HealthState.Healthy => new RepairResult(RepairOutcome.Healthy, "La imagen de Windows está bien: no tiene daños."),
+                Dism.HealthState.NonRepairable => new RepairResult(RepairOutcome.NotRepaired,
+                    "La imagen de Windows está tan dañada que DISM no puede repararla. Lo que queda es reinstalar Windows conservando " +
+                    $"tus archivos y aplicaciones: {HowToReinstall()}"),
+                _ => new RepairResult(RepairOutcome.Damaged, "La imagen de Windows tiene daños que se pueden reparar."),
+            };
+        }
+        catch (DismException ex)
+        {
+            Log.Warning($"DISM ha fallado con 0x{ex.HResult:X8}: {ex.Message}");
+            return new RepairResult(RepairOutcome.Failed, Dism.Explain(ex));
+        }
+        finally
+        {
+            if (session is { } open) Dism.Close(open);
+        }
+    }, token);
+
+    public const string DismCheckStatus = "Comprobando la imagen de Windows (DISM)…";
+
+    /// <summary>
     /// Cómo reinstalar Windows encima conservando archivos y aplicaciones. «Reinstalar ahora» (Corregir problemas con
     /// Windows Update) solo está en Windows 11 22H2 y posteriores, con las actualizaciones de 2024; en Windows 10, con la
     /// herramienta de Microsoft.
@@ -119,20 +158,31 @@ public static partial class WindowsRepair
     /// Ejecuta «sfc /scannow» y espera a que termine. progress va de 0 a 1. Si se cancela, se cierra sfc.exe: es lo mismo
     /// que cerrar su ventana, y Windows lo tiene previsto (las reparaciones se hacen en una transacción al final).
     /// </summary>
-    public static async Task<RepairResult> ScanNowAsync(Action<string, double> progress, CancellationToken token)
+    public static Task<RepairResult> ScanNowAsync(Action<string, double> progress, CancellationToken token) =>
+        RunSfcAsync(repair: true, progress, token);
+
+    /// <summary>
+    /// Ejecuta «sfc /verifyonly»: comprueba los archivos protegidos sin cambiar nada (para la comprobación de Inicio).
+    /// Damaged si ha encontrado archivos dañados. Solo da Healthy si CBS.log dice que ha terminado.
+    /// </summary>
+    public static Task<RepairResult> VerifyOnlyAsync(Action<string, double> progress, CancellationToken token) =>
+        RunSfcAsync(repair: false, progress, token);
+
+    private static async Task<RepairResult> RunSfcAsync(bool repair, Action<string, double> progress, CancellationToken token)
     {
         var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         var cbs = Path.Combine(windows, CbsLog);
         var start = CbsLength(cbs);
+        var argument = repair ? "/scannow" : "/verifyonly";
 
-        var info = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "sfc.exe"), "/scannow")
+        var info = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "sfc.exe"), argument)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        Log.Debug("Ejecutando sfc /scannow");
+        Log.Debug($"Ejecutando sfc {argument}");
         using var process = Process.Start(info) ?? throw new InvalidOperationException("No se ha podido abrir sfc.exe.");
         var output = new StringBuilder();
         var reading = ReadOutputAsync(process.StandardOutput.BaseStream, output, percent => progress(SfcStatus, percent / 100.0));
@@ -153,9 +203,30 @@ public static partial class WindowsRepair
         Log.Debug($"sfc.exe ha terminado con el código {process.ExitCode}.");
 
         var message = FinalMessage(text) ?? (error.Length > 0 ? error : null);
-        var (repaired, unrepaired, finished) = ReadCbs(cbs, start);
-        Log.Debug($"SFC según CBS.log: {repaired} reparados, {unrepaired} sin reparar, {(finished ? "terminado" : "sin terminar")}.");
+        var (repaired, unrepaired, damaged, finished) = ReadCbs(cbs, start, repair);
+        // Sin reparar, el resultado sale de CBS.log, que puede escribirse un poco después de que acabe sfc.exe: se espera algo.
+        for (var retry = 0; !repair && !finished && damaged == 0 && retry < 3; retry++)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1), CancellationToken.None);
+            (repaired, unrepaired, damaged, finished) = ReadCbs(cbs, start, repair);
+        }
+        Log.Debug($"SFC según CBS.log: {repaired} reparados, {unrepaired} sin reparar, {damaged} dañados, {(finished ? "terminado" : "sin terminar")}.");
         if (message is not null) Log.Info($"SFC: {message}");
+
+        if (!repair)
+        {
+            // Sin reparar, el mensaje de SFC solo dice si ha visto daños (en el idioma de Windows): manda CBS.log.
+            if (damaged > 0)
+            {
+                return new RepairResult(RepairOutcome.Damaged,
+                    $"SFC ha encontrado {MachineInfo.Plural(damaged, "archivo dañado", "archivos dañados")} (no ha cambiado nada).");
+            }
+            if (finished) return new RepairResult(RepairOutcome.Healthy, "SFC no ha encontrado ningún archivo dañado.");
+            // El mensaje de SFC no vale como motivo (puede decir que todo está bien): se pone después, como lo que dijo.
+            return new RepairResult(RepairOutcome.Failed,
+                $"SFC ha terminado (código {process.ExitCode}), pero no se ha podido confirmar el resultado en CBS.log" +
+                (message is not null ? $". SFC dice: «{message.TrimEnd('.')}»." : "."));
+        }
 
         var restart = RestartPending();
         if (unrepaired > 0)
@@ -252,6 +323,8 @@ public static partial class WindowsRepair
     }
 
     private const string CannotRepair = "Cannot repair member file";
+    private const string CannotVerify = "Cannot verify component files for";
+    private const string HashesFor = "Hashes for file member";
     private static readonly string[] RepairedPrefixes = ["Repairing corrupted file", "Repaired file"];
 
     /// <summary>
@@ -259,8 +332,10 @@ public static partial class WindowsRepair
     /// terminar. Se cuentan archivos, no líneas (un mismo archivo puede salir varias veces), y un archivo que sale como
     /// «no se puede reparar» y después como reparado cuenta como reparado. Si el archivo ha encogido (Windows lo archiva
     /// al crecer), se lee entero.
+    /// Damaged (para «sfc /verifyonly», que no repara): los archivos y componentes distintos que ha visto dañados, con las
+    /// líneas de arriba, las de «Hashes for file member … do not match» y las de «Cannot verify component files».
     /// </summary>
-    private static (int Repaired, int Unrepaired, bool Finished) ReadCbs(string file, long start)
+    private static (int Repaired, int Unrepaired, int Damaged, bool Finished) ReadCbs(string file, long start, bool repair = true)
     {
         try
         {
@@ -270,13 +345,27 @@ public static partial class WindowsRepair
             // Nombre del archivo → la línea de CBS.log, para el registro.
             var unrepaired = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var repaired = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var damaged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             bool finished = false, allRepaired = false;
             while (reader.ReadLine() is { } line)
             {
+                var hashes = line.IndexOf(HashesFor, StringComparison.OrdinalIgnoreCase);
+                if (hashes >= 0 && line.IndexOf("do not match", hashes, StringComparison.OrdinalIgnoreCase) is var end and > 0)
+                {
+                    var detail = line[(hashes + HashesFor.Length)..end].Trim();
+                    damaged[CbsFileName(detail)] = detail;
+                    continue;
+                }
                 var at = line.IndexOf("[SR] ", StringComparison.Ordinal);
                 if (at < 0) continue;
                 var entry = line[(at + 5)..].Trim();
-                if (entry.StartsWith(CannotRepair, StringComparison.OrdinalIgnoreCase))
+                if (entry.StartsWith(CannotVerify, StringComparison.OrdinalIgnoreCase))
+                {
+                    // «Cannot verify component files for Microsoft-Windows-Algo, manifest is damaged (TRUE)».
+                    var component = entry[CannotVerify.Length..].Split(',')[0].Trim();
+                    damaged[component] = entry;
+                }
+                else if (entry.StartsWith(CannotRepair, StringComparison.OrdinalIgnoreCase))
                 {
                     var detail = entry[CannotRepair.Length..].Trim();
                     var name = CbsFileName(detail);
@@ -299,6 +388,13 @@ public static partial class WindowsRepair
                 }
             }
 
+            if (!repair)
+            {
+                // Sin reparar, lo de «no se puede reparar» o «reparando» también es un archivo dañado.
+                foreach (var (name, detail) in unrepaired.Concat(repaired)) damaged.TryAdd(name, detail);
+                foreach (var detail in damaged.Values.Take(20)) Log.Warning($"SFC ha encontrado dañado: {detail}");
+                return (0, 0, damaged.Count, finished);
+            }
             foreach (var detail in unrepaired.Values.Take(20)) Log.Warning($"SFC no ha podido reparar: {detail}");
             foreach (var detail in repaired.Values.Take(20)) Log.Info($"SFC ha reparado: {detail}");
             if (allRepaired && unrepaired.Count > 0)
@@ -306,12 +402,12 @@ public static partial class WindowsRepair
                 Log.Warning($"CBS.log no cuadra: dice que SFC reparó todo lo de su transacción, pero {unrepaired.Count} archivos aparecen " +
                             "como no reparados y no vuelven a salir como reparados.");
             }
-            return (repaired.Count, unrepaired.Count, finished);
+            return (repaired.Count, unrepaired.Count, damaged.Count, finished);
         }
         catch (Exception ex)
         {
             Log.Debug($"No se ha podido leer CBS.log: {ex.Message}");
-            return (0, 0, false);
+            return (0, 0, 0, false);
         }
     }
 

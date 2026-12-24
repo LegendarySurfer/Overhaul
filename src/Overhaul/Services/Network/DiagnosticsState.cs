@@ -20,7 +20,10 @@ public sealed class DiagnosticsState : INotifyPropertyChanged
     {
         TaskManager.Current.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(TaskManager.IsBusy)) Notify(nameof(CanTest), nameof(CanStartCapture), nameof(CanStopCapture), nameof(CanToggleCapture));
+            if (e.PropertyName is nameof(TaskManager.IsBusy) or nameof(TaskManager.RunningLanes))
+            {
+                Notify(nameof(CanTest), nameof(CanStartCapture), nameof(CanStopCapture), nameof(CanToggleCapture));
+            }
         };
     }
 
@@ -59,7 +62,13 @@ public sealed class DiagnosticsState : INotifyPropertyChanged
     public bool IsAdministrator { get; } = Elevation.IsAdministrator();
     public bool IsCapturing => TrafficCapture.IsRunning;
     public bool CanStartCapture => IsAdministrator && TrafficCapture.IsAvailable && !IsCapturing && !_isStarting && TaskManager.Current.IsIdle;
-    public bool CanStopCapture => IsCapturing && TaskManager.Current.IsIdle;
+    /// <summary>
+    /// Parar y guardar la grabación no choca con las comprobaciones de Inicio (no usa nada de lo suyo): así no hay que
+    /// esperar a que terminen para pararla. Con una tarea de las de siempre (o el chequeo del equipo) sí espera.
+    /// </summary>
+    private static readonly TaskLane SaveCaptureLane = new("guardar-grabacion", TaskUses.None);
+
+    public bool CanStopCapture => IsCapturing && TaskManager.Current.CanStart(SaveCaptureLane);
     public bool CanToggleCapture => IsCapturing ? CanStopCapture : CanStartCapture;
     public string CaptureButtonText => IsCapturing ? "Parar y guardar…" : "Empezar a grabar";
 
@@ -141,7 +150,7 @@ public sealed class DiagnosticsState : INotifyPropertyChanged
             {
                 error = ex;
             }
-        }, cancellable: false);
+        }, cancellable: false, lane: SaveCaptureLane);
 
         if (error is not null || outcome != TaskOutcome.Completed)
         {

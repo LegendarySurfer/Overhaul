@@ -72,10 +72,22 @@ public sealed class UsbState : INotifyPropertyChanged
     private bool _pendingOpened;
     private string? _returnedTo;
     private int _scan;
+    private bool _refreshPending;
+
+    /// <summary>
+    /// Preparar, actualizar Ventoy o expulsar en curso: son varias tareas seguidas (o una y después buscar), y en el hueco
+    /// entre una y otra no se busca (se haría a la vez que la siguiente, sobre el mismo disco). Buscan al terminar.
+    /// </summary>
+    private int _working;
     private (string Disk, string Folder)? _keptBackup;
 
     private UsbState()
     {
+        TaskManager.Current.PropertyChanged += (_, e) =>
+        {
+            // Lo que no se buscó mientras había una tarea (un USB conectado o quitado entretanto) se busca ahora.
+            if (e.PropertyName == nameof(TaskManager.HasSolo) && !TaskManager.Current.HasSolo && _working == 0 && _refreshPending) _ = RefreshDisksAsync();
+        };
         NetworkStatus.Current.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName != nameof(NetworkStatus.HasInternet)) return;
@@ -147,12 +159,20 @@ public sealed class UsbState : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Vuelve a buscar los discos USB (y oculta la VTOYEFI de los que la enseñen). No hace nada mientras haya una tarea en
-    /// curso. La llama la ventana al conectar o quitar un USB, aunque esta sección no esté abierta.
+    /// Vuelve a buscar los discos USB (y oculta la VTOYEFI de los que la enseñen). Mientras haya una tarea que va sola en
+    /// curso (una de las de siempre, que puede estar escribiendo en un USB, o el chequeo del equipo, que está midiendo) o se
+    /// esté preparando un USB, no busca: lo hace en cuanto termine. La llama la ventana al conectar o quitar un USB, aunque
+    /// esta sección no esté abierta.
     /// </summary>
     public async Task RefreshDisksAsync()
     {
-        if (TaskManager.Current.IsBusy) return;
+        // Las comprobaciones de Inicio no tocan los USB: solo se espera a las que van solas.
+        if (TaskManager.Current.HasSolo || _working > 0)
+        {
+            _refreshPending = true;
+            return;
+        }
+        _refreshPending = false;
         var scan = ++_scan;
         IsScanning = true;
         Refresh();
@@ -213,11 +233,19 @@ public sealed class UsbState : INotifyPropertyChanged
         if (TaskManager.Current.IsBusy || !disk.Ventoy.Installed) return;
         var options = new UsbPrepareOptions(VentoyAction.Update, Gpt: false, SecureBoot: true, FileSystem: "", Label: null,
             CreateFolders: false, CopyOverhaul: false);
-        if (Latest is null && NetworkStatus.Current.HasInternet) await CheckLatestAsync();
-        var latest = NetworkStatus.Current.HasInternet ? Latest : null;
-        await TaskManager.Current.RunAsync($"Actualizar Ventoy en {disk.Name}",
-            context => UsbPreparer.PrepareAsync(disk, options, latest, context), cancellable: false);
-        Local = await Task.Run(VentoyDownloads.FindLocal);
+        _working++;
+        try
+        {
+            if (Latest is null && NetworkStatus.Current.HasInternet) await CheckLatestAsync();
+            var latest = NetworkStatus.Current.HasInternet ? Latest : null;
+            await TaskManager.Current.RunAsync($"Actualizar Ventoy en {disk.Name}",
+                context => UsbPreparer.PrepareAsync(disk, options, latest, context), cancellable: false);
+            Local = await Task.Run(VentoyDownloads.FindLocal);
+        }
+        finally
+        {
+            _working--;
+        }
         await RefreshDisksAsync();
     }
 
@@ -315,6 +343,20 @@ public sealed class UsbState : INotifyPropertyChanged
     public async Task PrepareAsync()
     {
         if (_form is not { CanPrepare: true } form || TaskManager.Current.IsBusy) return;
+        _working++;
+        try
+        {
+            await PrepareCoreAsync(form);
+        }
+        finally
+        {
+            _working--;
+        }
+        await RefreshDisksAsync();
+    }
+
+    private async Task PrepareCoreAsync(UsbPrepareForm form)
+    {
         var options = form.ToOptions();
         var isos = form.ToIsoRequest();
         _form = null;
@@ -326,11 +368,7 @@ public sealed class UsbState : INotifyPropertyChanged
         {
             var saved = await TaskManager.Current.RunAsync($"Guardar los archivos de {form.Disk.Name}",
                 async context => backup = await UsbBackup.SaveAsync(form.Disk, form.NotToKeep, context));
-            if (saved != TaskOutcome.Completed)
-            {
-                await RefreshDisksAsync();
-                return;
-            }
+            if (saved != TaskOutcome.Completed) return;
             options = options with { Backup = backup };
         }
 
@@ -363,7 +401,6 @@ public sealed class UsbState : INotifyPropertyChanged
             await TaskManager.Current.RunOnlineAsync($"Descargar ISOs en {form.Disk.Name}",
                 context => UsbPreparer.DownloadIsosAsync(form.Disk, isos, context));
         }
-        await RefreshDisksAsync();
     }
 
     // ---- Expulsar ----
@@ -377,7 +414,15 @@ public sealed class UsbState : INotifyPropertyChanged
     public async Task EjectAsync(UsbDisk disk)
     {
         if (TaskManager.Current.IsBusy || disk.HostsOverhaul) return;
-        await TaskManager.Current.RunAsync($"Expulsar {disk.Name}", context => UsbEject.EjectAsync(disk, context), cancellable: false);
+        _working++;
+        try
+        {
+            await TaskManager.Current.RunAsync($"Expulsar {disk.Name}", context => UsbEject.EjectAsync(disk, context), cancellable: false);
+        }
+        finally
+        {
+            _working--;
+        }
         await RefreshDisksAsync();
     }
 

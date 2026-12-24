@@ -41,6 +41,7 @@ public partial class PrepareUsbView : UserControl
             "Preparar este USB", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);
         if (answer == MessageBoxResult.Yes && await UsbState.Current.PrepareFromTemporaryCopyAsync(disk.Disk))
         {
+            TaskManager.Current.Freeze(); // Que no empiece nada mientras se cierra.
             Application.Current.Shutdown();
         }
     }
@@ -96,6 +97,14 @@ public partial class PrepareUsbView : UserControl
 
     private static void ReturnToUsb()
     {
+        if (TaskManager.Current.IsBusy)
+        {
+            MessageBox.Show(Application.Current.MainWindow!, "Hay una tarea en curso: espera a que termine (o cancélala) para volver al USB.",
+                "Volver al USB", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        TaskManager.Current.Freeze(); // Que no empiece nada mientras se cierra.
         if (UsbState.Current.ReturnToUsb()) Application.Current.Shutdown();
+        else TaskManager.Current.Unfreeze();
     }
 }

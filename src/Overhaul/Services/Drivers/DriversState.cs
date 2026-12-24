@@ -68,7 +68,7 @@ public sealed class DriversState : INotifyPropertyChanged
     {
         TaskManager.Current.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(TaskManager.IsBusy) or nameof(TaskManager.IsIdleAndOnline)) NotifyAll();
+            if (e.PropertyName is nameof(TaskManager.IsBusy) or nameof(TaskManager.IsIdleAndOnline) or nameof(TaskManager.RunningLanes)) NotifyAll();
         };
     }
 
@@ -85,7 +85,10 @@ public sealed class DriversState : INotifyPropertyChanged
     public bool HasNoUpdates => !HasUpdates;
     public bool IsUpToDate => HasSearched && _items.Count == 0 && !_searching;
     public int SelectedCount => _items.Count(i => i.IsChecked);
-    public bool CanSearch => TaskManager.Current.IsIdleAndOnline && !_scanning;
+    public bool CanSearch => !_scanning && !_searching && TaskManager.Current.CanStartOnline(Checks.CheckLanes.Drivers);
+
+    /// <summary>Si está leyendo los drivers del equipo («Ver los drivers»): mientras, no se busca.</summary>
+    public bool IsReading => _scanning;
 
     /// <summary>Todavía no se han leído los drivers del equipo (al abrir la sección no se lee nada).</summary>
     public bool NeedsLoad => _inventory is null && !_scanning && !_searching;
@@ -127,7 +130,7 @@ public sealed class DriversState : INotifyPropertyChanged
     /// <summary>Lee los drivers del equipo, sin buscar nada en internet (al pulsar «Ver los drivers»).</summary>
     public async Task LoadAsync()
     {
-        if (_inventory is not null || _scanning) return;
+        if (_inventory is not null || _scanning || _searching) return;
         _scanning = true;
         NotifyAll();
         try
@@ -144,6 +147,8 @@ public sealed class DriversState : INotifyPropertyChanged
     /// <summary>Vuelve a leer los drivers del equipo y pregunta a Windows Update qué versiones nuevas tiene.</summary>
     public async Task SearchAsync()
     {
+        // Antes de tocar nada: si ya está buscando o leyendo, o choca con otra tarea, no se empieza.
+        if (!CanSearch) return;
         DriverInventory? inventory = null;
         IReadOnlyList<WindowsDriverOffer>? offers = null;
         var error = "";
@@ -165,7 +170,7 @@ public sealed class DriversState : INotifyPropertyChanged
                 throw;
             }
             return Task.CompletedTask;
-        });
+        }, lane: Checks.CheckLanes.Drivers);
 
         _searching = false;
         if (inventory is not null) _inventory = inventory;

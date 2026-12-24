@@ -67,7 +67,7 @@ public sealed class RepairStep(string title, string description) : INotifyProper
         {
             RepairOutcome.Healthy => RepairStepState.Healthy,
             RepairOutcome.Repaired => RepairStepState.Repaired,
-            RepairOutcome.NotRepaired => RepairStepState.NotRepaired,
+            RepairOutcome.NotRepaired or RepairOutcome.Damaged => RepairStepState.NotRepaired,
             _ => RepairStepState.Failed,
         };
         Detail = result.Message;
@@ -87,12 +87,13 @@ public sealed class RepairState : INotifyPropertyChanged
     /// <summary>El estado de cada paso se guarda como texto («Repaired»): no depende del orden del enum. Los números de antes se siguen leyendo.</summary>
     private static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() } };
     private bool _loaded;
+    private bool _checking;
 
     private RepairState()
     {
         TaskManager.Current.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(TaskManager.IsBusy)) Notify(nameof(CanRepair));
+            if (e.PropertyName is nameof(TaskManager.IsBusy) or nameof(TaskManager.RunningLanes)) Notify(nameof(CanRepair));
         };
     }
 
@@ -108,7 +109,7 @@ public sealed class RepairState : INotifyPropertyChanged
 
     public bool IsAdministrator { get; } = Elevation.IsAdministrator();
     public bool IsNotAdministrator => !IsAdministrator;
-    public bool CanRepair => IsAdministrator && TaskManager.Current.IsIdle;
+    public bool CanRepair => IsAdministrator && !_checking && TaskManager.Current.IsIdle;
 
     /// <summary>Windows tiene algo pendiente de reiniciar (antes de reparar conviene reiniciar; después, hace falta).</summary>
     public bool RestartPending { get; private set; }
@@ -148,9 +149,61 @@ public sealed class RepairState : INotifyPropertyChanged
         _ = LoadLastRunAsync();
     }
 
+    /// <summary>
+    /// La comprobación de Inicio: DISM (como /ScanHealth) y, si la imagen está bien, «sfc /verifyonly». No repara ni cambia
+    /// nada, y no toca lo de la pestaña (los pasos ni la última reparación guardada): solo apunta el resultado en Inicio.
+    /// Devuelve por qué no se ha podido hacer, para la fila de Inicio (vacío si se ha hecho).
+    /// </summary>
+    public async Task<string> CheckAsync()
+    {
+        if (!IsAdministrator) return "Hace falta abrir Overhaul como administrador.";
+        if (_checking || !TaskManager.Current.CanStart(CheckLanes.Repair)) return "";
+        // Con algo pendiente de reiniciar, SFC no puede terminar (o da daños que no son tales).
+        if (WindowsRepair.RestartPending()) return "Windows tiene cambios a medio instalar: reinicia el equipo antes de comprobarlo.";
+
+        _checking = true;
+        try
+        {
+            RepairResult? dism = null, sfc = null;
+            var outcome = await TaskManager.Current.RunAsync("Comprobar los archivos de Windows", async context =>
+            {
+                dism = await WindowsRepair.ScanHealthAsync((status, fraction) => context.Report(status, fraction * 50), context.Token);
+                Log.Info($"Comprobar los archivos de Windows, DISM: {dism.Message}");
+                if (dism.Outcome != RepairOutcome.Healthy) return; // Ya se sabe lo que hay: SFC tardaría otro rato para nada.
+                context.Report(WindowsRepair.SfcStatus, 50);
+                sfc = await WindowsRepair.VerifyOnlyAsync((status, fraction) => context.Report(status, 50 + fraction * 50), context.Token);
+                Log.Info($"Comprobar los archivos de Windows, SFC: {sfc.Message}");
+            }, lane: CheckLanes.Repair);
+            if (outcome == TaskOutcome.Cancelled) return "Cancelado: no se ha terminado de comprobar.";
+            if (outcome != TaskOutcome.Completed || dism is null) return outcome == TaskOutcome.Failed ? "No se ha podido comprobar: los detalles están en el registro." : "";
+
+            // El texto sale en Inicio: tiene que entenderse fuera de Reparar Windows.
+            var (status, text) = (dism, sfc) switch
+            {
+                ({ Outcome: RepairOutcome.Failed }, _) or (_, { Outcome: RepairOutcome.Failed }) => (CheckStatus.Warning,
+                    "No se sabe si hay archivos de Windows dañados: " + (sfc ?? dism).Message),
+                ({ Outcome: RepairOutcome.NotRepaired }, _) =>
+                    (CheckStatus.Bad, "Windows está demasiado dañado para repararlo con DISM: lo que queda es reinstalarlo conservando tus archivos."),
+                ({ Outcome: RepairOutcome.Damaged }, _) or (_, { Outcome: RepairOutcome.Damaged }) => (CheckStatus.Warning,
+                    "Hay archivos de Windows dañados: pulsa para ir a repararlos."),
+                _ => (CheckStatus.Good, "Sin daños: DISM y SFC no han encontrado ningún archivo de Windows dañado."),
+            };
+            Log.Success($"Comprobar los archivos de Windows: {text}");
+            CheckResults.Record(CheckResults.Repair, status, text);
+            return "";
+        }
+        finally
+        {
+            _checking = false;
+            Notify(nameof(CanRepair));
+        }
+    }
+
     /// <summary>DISM y después SFC (SFC repara con lo que DISM deja bien, así que va siempre después).</summary>
     public async Task RepairAsync()
     {
+        // Antes de tocar nada: con otra tarea en marcha (la comprobación de Inicio, por ejemplo) no se empieza.
+        if (!CanRepair) return;
         foreach (var step in Steps)
         {
             step.State = RepairStepState.Pending;

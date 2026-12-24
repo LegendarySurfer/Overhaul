@@ -303,11 +303,34 @@ public sealed class FreeSpaceState : INotifyPropertyChanged
             }
             NotifySelection();
 
-            while (TaskManager.Current.IsBusy)
+            if (TaskManager.Current.IsBusy)
             {
-                ScanStatus = $"Esperando a que termine «{TaskManager.Current.Title}»…";
-                NotifySelection();
-                await TaskManager.Current.WhenIdleAsync();
+                // Con varias tareas que se van relevando, el texto se rehace en cada cambio: no nombra una que ya ha acabado.
+                void Waiting()
+                {
+                    if (!TaskManager.Current.IsBusy) return;
+                    ScanStatus = TaskManager.Current.Count == 1
+                        ? $"Esperando a que termine «{TaskManager.Current.Title}»…"
+                        : "Esperando a que terminen las tareas en curso…";
+                    NotifySelection();
+                }
+                void Changed(object? sender, PropertyChangedEventArgs e)
+                {
+                    if (e.PropertyName is nameof(TaskManager.Count) or nameof(TaskManager.Title)) Waiting();
+                }
+                TaskManager.Current.PropertyChanged += Changed;
+                try
+                {
+                    while (TaskManager.Current.IsBusy)
+                    {
+                        Waiting();
+                        await TaskManager.Current.WhenIdleAsync();
+                    }
+                }
+                finally
+                {
+                    TaskManager.Current.PropertyChanged -= Changed;
+                }
             }
 
             // Lo lento (la limpieza de Windows Update), al final, para que lo demás salga cuanto antes.

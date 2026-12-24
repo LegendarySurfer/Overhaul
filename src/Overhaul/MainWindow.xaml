@@ -317,7 +317,58 @@
                         </Button>
                         <Button DockPanel.Dock="Right" Content="Cancelar" Margin="0,0,8,0" Click="CancelTask_Click"
                                 IsEnabled="{Binding CanCancel}"
-                                Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                                Visibility="{Binding ShowSingleCancel, Converter={StaticResource BoolToVisibility}}" />
+
+                        <!-- Varias tareas a la vez (comprobaciones de Inicio): la lista, con el progreso y el Cancelar de cada una -->
+                        <ToggleButton x:Name="TasksToggle" DockPanel.Dock="Right" Margin="0,0,8,0"
+                                      AutomationProperties.AutomationId="TasksToggle"
+                                      AutomationProperties.Name="{Binding SeveralText, StringFormat='Ver las {0} en curso'}"
+                                      ToolTip="Ver las tareas en curso y cancelar la que quieras"
+                                      Visibility="{Binding HasSeveral, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE9D5;" FontSize="14" />
+                                <TextBlock Text="{Binding SeveralText}" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <Popup PlacementTarget="{Binding ElementName=TasksToggle}" Placement="Top" VerticalOffset="-6"
+                               StaysOpen="False" AllowsTransparency="True"
+                               IsOpen="{Binding IsChecked, ElementName=TasksToggle, Mode=TwoWay}">
+                            <Border Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" BorderThickness="1" CornerRadius="8"
+                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="16,12" Width="460">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,8">
+                                        <Button DockPanel.Dock="Right" Content="Cancelar todo" Click="CancelAllTasks_Click"
+                                                ToolTip="Cancela todas las tareas y lo que esperaba en la cola de Inicio" />
+                                        <TextBlock Text="Tareas en curso" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <ItemsControl ItemsSource="{Binding Running}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type services:RunningTask}">
+                                                <DockPanel Margin="0,6">
+                                                    <Button DockPanel.Dock="Right" Content="Cancelar" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                            Click="CancelOneTask_Click" IsEnabled="{Binding CanCancel}"
+                                                            AutomationProperties.Name="{Binding Name, StringFormat='Cancelar {0}'}" />
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Status}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                        <DockPanel Margin="0,4,0,0">
+                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding ElapsedText}" Margin="12,0,0,0"
+                                                                       FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding PercentText}" Width="44" TextAlignment="Right"
+                                                                       FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                            <ProgressBar VerticalAlignment="Center" Value="{Binding Percent, Mode=OneWay}"
+                                                                         IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}" />
+                                                        </DockPanel>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,16,0" VerticalAlignment="Center"
                                     Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}">
                             <ProgressBar Width="180" VerticalAlignment="Center"

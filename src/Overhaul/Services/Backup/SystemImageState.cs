@@ -90,12 +90,14 @@ public sealed class SystemImageState : INotifyPropertyChanged
         _loading = true;
         _error = "";
         NotifyAll();
+        // Con una tarea en marcha no se borra: podría ser la instantánea de un clonado en curso (comparten el archivo que la apunta).
+        var deleteLeftover = IsAdministrator && TaskManager.Current.IsIdle;
         try
         {
             var (windows, uefi, disks, systemFiles) = await Task.Run(() =>
             {
                 // Si Overhaul se cerró a mitad de una imagen, quedó su instantánea ocupando sitio en C:: se borra.
-                if (IsAdministrator) ShadowCopy.DeleteLeftover();
+                if (deleteLeftover) ShadowCopy.DeleteLeftover();
                 return (MachineInfo.ReadWindowsVersion(), SheetCollector.FirmwareIsUefi(), BackupDisks.Detect(), SystemFilesSize());
             });
             Build(windows, uefi, disks, systemFiles);

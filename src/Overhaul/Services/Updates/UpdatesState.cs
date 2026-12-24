@@ -105,7 +105,7 @@ public sealed class UpdatesState : INotifyPropertyChanged
     {
         TaskManager.Current.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(TaskManager.IsBusy) or nameof(TaskManager.IsIdleAndOnline)) NotifyAll();
+            if (e.PropertyName is nameof(TaskManager.IsBusy) or nameof(TaskManager.IsIdleAndOnline) or nameof(TaskManager.RunningLanes)) NotifyAll();
         };
     }
 
@@ -127,7 +127,7 @@ public sealed class UpdatesState : INotifyPropertyChanged
     public bool IsWindows10 => Environment.OSVersion.Version.Build < 22000;
 
     public int SelectedCount => _items.Count(i => i.IsChecked);
-    public bool CanSearch => TaskManager.Current.IsIdleAndOnline;
+    public bool CanSearch => !_searching && TaskManager.Current.CanStartOnline(Checks.CheckLanes.WindowsUpdate);
     public bool CanInstall => SelectedCount > 0 && TaskManager.Current.IsIdleAndOnline;
     public string InstallText => SelectedCount > 0 ? $"Instalar {SelectedCount}" : "Instalar";
 
@@ -179,6 +179,8 @@ public sealed class UpdatesState : INotifyPropertyChanged
 
     public async Task SearchAsync()
     {
+        // Antes de tocar nada: si ya está buscando, o choca con otra tarea, no se empieza (y no se borra lo que hay).
+        if (!CanSearch) return;
         IReadOnlyList<WindowsUpdateInfo>? found = null;
         var error = "";
         _searching = true;
@@ -197,7 +199,7 @@ public sealed class UpdatesState : INotifyPropertyChanged
                 throw;
             }
             return Task.CompletedTask;
-        });
+        }, lane: Checks.CheckLanes.WindowsUpdate);
 
         _searching = false;
         if (outcome == TaskOutcome.Completed && found is not null)

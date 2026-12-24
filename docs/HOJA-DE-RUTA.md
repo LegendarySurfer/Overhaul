@@ -20,7 +20,7 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 | 🧹 | Mantenimiento | Limpiar, reparar y acelerar Windows | 0.6 | 🧪 |
 | 📚 | Libros electrónicos | Ver los libros de tu Kindle, Kobo o PocketBook y añadir nuevos, convertidos para que se lean bien y con su portada | 0.7 | ✅ |
 | ⚙️ | Ajustes | Preferencias de Overhaul: siempre visible, transparencia y tema | 1.0 | ✅ |
-| 🪄 | Modo automático | Un solo botón que deja el equipo listo después de formatear | 1.0 | ⏳ |
+| 🪄 | Modo automático | Comprobar desde Inicio todo lo que no está bien, varias pruebas a la vez sin que se estorben | 1.0 | 🧪 |
 
 ## 💾 Preparar USB · versión 0.2
 
@@ -356,9 +356,36 @@ Así, la carpeta `datos` queda en `ajustes.json`, `descargas` (los logos, el zip
 
 ## 🪄 Modo automático y versión 1.0
 
-- [ ] Un asistente que, tras formatear, actualiza Windows e instala tus apps y sus drivers, en orden y sin vigilarlo
+- [x] En Inicio, cada comprobación que no está bien tiene su botón «Comprobar» (el chequeo del equipo, «Hacer el chequeo» en
+  su grupo, porque se hace entero), y pulsar la fila sigue llevando a su sección
+- [x] «Comprobar todo»: todo lo que no está bien, con el chequeo del equipo primero (va solo) y después lo demás. Mientras
+  tanto el equipo no se suspende, y al acabar se vuelven a mirar el espacio libre y el antivirus
+- [x] Varias pruebas a la vez sin estorbarse: cada una dice qué usa de Windows (Windows Update, el disco de Windows,
+  winget…), y las que chocan esperan su turno con la fila diciendo a cuál esperan. Como mucho tres a la vez, y nada de lo
+  demás (instalar, Backup, Preparar USB…) empieza mientras tanto. Qué choca con qué se revisó pareja por pareja:
+
+  | Va sola | Esperan una a la otra | Van a la vez |
+  |---|---|---|
+  | El chequeo del equipo (mide el procesador, la memoria y los discos) | Windows Update, Drivers y archivos de Windows (las tres usan Windows Update) · Revisar discos con archivos de Windows y con la Store (cargan el disco) · Aplicaciones, Store y drivers del fabricante (las tres usan winget) | Todo lo demás, y lo que se mira al momento (espacio, licencia, antivirus e internet) |
+
+- [x] La barra de abajo enseña todas las tareas en marcha («3 tareas»), cada una con su progreso y su Cancelar. Al cerrar
+  Overhaul se cancelan todas y lo que estaba en cola ya no empieza
+- [x] Desde Inicio no se instala nada sin preguntar: los archivos de Windows solo se comprueban (DISM como `/ScanHealth` y
+  `sfc /verifyonly`); de la Store solo se mira su cola («Buscar e instalar» pregunta antes); la herramienta del fabricante,
+  si hay que instalarla o descargarla, pregunta antes, y la de Lenovo (que instala directamente) solo lleva a su pestaña
+- [x] El chequeo del equipo espera a que el procesador esté libre antes de medir (como mucho un minuto) y, en un portátil
+  con batería, pregunta antes
 - [x] Versiones listas para descargar desde GitHub, sin tener que generarlas
 - [ ] Repaso final de diseño, textos y ayuda
+
+**Falta probar** (como administrador):
+
+- Comprobar los archivos de Windows desde Inicio: una pasada sin daños, con un reinicio pendiente, cancelar a mitad de SFC
+  y un CBS.log real con daños de `sfc /verifyonly`
+- Varias comprobaciones reales a la vez (Windows Update, aplicaciones, revisar discos, drivers) y «Comprobar todo» de
+  principio a fin
+- La Store con apps en cola («Mirar») y «Buscar e instalar» desde Inicio; buscar con Dell Command | Update sin instalar
+  (pregunta antes de instalarlo)
 
 
 

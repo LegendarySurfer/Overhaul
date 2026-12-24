@@ -14,6 +14,8 @@ public partial class HomeView : UserControl
     {
         InitializeComponent();
         Loaded += OnLoaded;
+        // Al salir, los avisos de las comprobaciones ya se han visto: al volver se borran (los nuevos, no).
+        Unloaded += (_, _) => CheckRunner.Current.LeftHome();
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -62,6 +64,23 @@ public partial class HomeView : UserControl
     private void OpenData_Click(object sender, RoutedEventArgs e) => Explorer.OpenFolder(AppPaths.Data);
 
     private void OpenSheet_Click(object sender, RoutedEventArgs e) => TabRequest.Open(this, Sections.Equipment, nameof(EquipmentView.SheetTab));
+
+    /// <summary>«Comprobar» de una fila: la pone en cola (empieza enseguida si no choca con otra).</summary>
+    private void RunCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is CheckItem item) CheckRunner.Current.Enqueue(item.Key);
+    }
+
+    /// <summary>«Buscar e instalar» de la fila de la Store (pregunta antes).</summary>
+    private void StoreInstall_Click(object sender, RoutedEventArgs e) => CheckRunner.Current.Enqueue(CheckRunner.StoreInstall);
+
+    /// <summary>«Hacer el chequeo» del grupo del estado del equipo.</summary>
+    private void RunGroup_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is CheckGroup group) CheckRunner.Current.Enqueue(group.Key);
+    }
+
+    private void RunAll_Click(object sender, RoutedEventArgs e) => ChecksState.Current.RunAll();
 
     /// <summary>Una fila de la lista de comprobaciones: lleva a donde se hace esa comprobación.</summary>
     private void Check_Click(object sender, RoutedEventArgs e)

@@ -48,8 +48,17 @@ internal interface IOemTool
     /// </summary>
     bool InstallsByKind { get; }
 
-    /// <summary>Lo que ofrece para este equipo. Solo si ListsUpdates.</summary>
-    Task<IReadOnlyList<OemUpdate>> ScanAsync(TaskContext context);
+    /// <summary>
+    /// Lo que hace falta preparar antes de la primera búsqueda (instalar o descargar la herramienta), dicho para pedir
+    /// permiso desde Inicio; null si ya está lista. Se mira al momento: es solo ver si hay un archivo.
+    /// </summary>
+    string? SetupNeeded => null;
+
+    /// <summary>
+    /// Lo que ofrece para este equipo. Solo si ListsUpdates. updateTool: si puede actualizar la herramienta antes (descargar
+    /// una versión más nueva); desde Inicio no, porque sería descargar sin preguntar.
+    /// </summary>
+    Task<IReadOnlyList<OemUpdate>> ScanAsync(TaskContext context, bool updateTool = true);
 
     /// <summary>Instala esas actualizaciones. No se interrumpe a medias: un driver o una BIOS a medio instalar es peor.</summary>
     Task<OemInstall> InstallAsync(IReadOnlyList<OemUpdate> updates, TaskContext context);

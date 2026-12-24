@@ -329,7 +329,7 @@
             <StackPanel>
                 <DockPanel>
                     <Button DockPanel.Dock="Right" VerticalAlignment="Center" Click="Refresh_Click" AutomationProperties.Name="Actualizar lista"
-                            IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
+                            IsEnabled="{Binding CanLookForDevices, Source={x:Static services:TaskManager.Current}}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource IconText}" Text="&#xE72C;" FontSize="14" />
                             <TextBlock Text="Actualizar lista" Margin="8,0,0,0" />

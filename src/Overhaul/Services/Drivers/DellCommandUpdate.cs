@@ -30,10 +30,13 @@ internal sealed class DellCommandUpdate : IOemTool
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Dell\CommandUpdate\dcu-cli.exe"),
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Dell\CommandUpdate\dcu-cli.exe"));
 
+    public string? SetupNeeded => Find() is null ? "Antes de buscar se instala Dell Command | Update con winget." : null;
+
     private Task<string> EnsureAsync(TaskContext context) =>
         OemDrivers.EnsureInstalledAsync(Name, "Dell.CommandUpdate.Universal", Find, context);
 
-    public async Task<IReadOnlyList<OemUpdate>> ScanAsync(TaskContext context)
+    /// <summary>Dell Command | Update solo se instala si no está (no se actualiza aquí), así que updateTool no cambia nada.</summary>
+    public async Task<IReadOnlyList<OemUpdate>> ScanAsync(TaskContext context, bool updateTool = true)
     {
         var cli = await EnsureAsync(context);
         var work = OemDrivers.WorkFolder("dell-buscar", inTemp: true);

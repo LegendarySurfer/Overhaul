@@ -62,7 +62,18 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
   leen ese) hasta que el usuario publique con `-SinSig`. Revisado por agentes y corregido. Firmar y
   publicar lo hace el usuario en su PC: aquí nunca se ejecuta `Publicar.ps1` (sus funciones se prueban
   sacándolas del script sin ejecutarlo).
+- **Modo automático (Inicio):** cada comprobación que no está bien se lanza desde su fila de Inicio, y
+  «Comprobar todo» las hace todas. `TaskManager` admite varias tareas a la vez por carriles (`TaskLane`):
+  solo las comprobaciones de Inicio tienen carril (`Services\Checks\CheckLanes.cs`, con qué choca cada
+  una); todo lo demás va en `TaskLane.Exclusive`, solo, como siempre, e `IsBusy`/`IsIdle` siguen queriendo
+  decir «hay alguna tarea» / «no hay ninguna». Una tarea nueva va en `Exclusive` salvo que sea una
+  comprobación de Inicio; a una comprobación nueva se le da carril revisando con cuáles choca. La cola
+  está en `Services\Checks\CheckRunner.cs`. Desde Inicio no se instala nada sin preguntar (los archivos
+  de Windows solo se comprueban: DISM como `/ScanHealth` y `sfc /verifyonly`). Probado con tareas de
+  mentira; sin probar como administrador.
 - **Falta probar** (como administrador o con el aparato real):
+  - Inicio: comprobar los archivos de Windows (DISM y `sfc /verifyonly`) y varias comprobaciones reales a
+    la vez, también con «Comprobar todo».
   - Actualizar: HP Image Assistant en un HP profesional, Lenovo System Update en un ThinkPad, instalar
     con Dell Command | Update (su búsqueda ya está probada) y las instalaciones reales de Windows Update,
     winget y la Store. De la tarjeta «Gráfica y chipset»: instalar de verdad el driver de NVIDIA

@@ -25,10 +25,10 @@ public sealed class EbookState : INotifyPropertyChanged
         Pending.CollectionChanged += (_, _) => Notify(nameof(HasPending), nameof(SendText), nameof(CanSend), nameof(HasFinished), nameof(HasToSend));
         TaskManager.Current.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName != nameof(TaskManager.IsBusy)) return;
+            if (e.PropertyName is not (nameof(TaskManager.IsBusy) or nameof(TaskManager.HasSolo))) return;
             Notify(nameof(CanSend), nameof(CanInstallFirmware), nameof(CanDeleteSpace));
             // Lo que no se buscó mientras había una tarea (un lector conectado o quitado entretanto) se busca ahora.
-            if (!TaskManager.Current.IsBusy && _refreshPending) _ = RefreshReadersAsync(_reloadPending);
+            if (!TaskManager.Current.HasSolo && _refreshPending) _ = RefreshReadersAsync(_reloadPending);
         };
         NetworkStatus.Current.PropertyChanged += (_, e) =>
         {
@@ -125,7 +125,9 @@ public sealed class EbookState : INotifyPropertyChanged
     /// </summary>
     public async Task RefreshReadersAsync(bool reloadLibrary = false)
     {
-        if (TaskManager.Current.IsBusy)
+        // Las comprobaciones de Inicio no tocan los lectores: solo se espera a las que van solas (las de siempre, que pueden
+        // estar escribiendo en el lector, y el chequeo del equipo, que está midiendo).
+        if (TaskManager.Current.HasSolo)
         {
             _refreshPending = true;
             _reloadPending |= reloadLibrary;

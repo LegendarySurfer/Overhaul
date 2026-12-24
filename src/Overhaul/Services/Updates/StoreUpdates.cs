@@ -77,6 +77,19 @@ internal static partial class StoreUpdates
             .ToList();
     }
 
+    /// <summary>
+    /// Lo que la Store tiene ahora en su cola (sin buscar nada nuevo ni cambiar nada): los nombres de las apps que está
+    /// descargando, instalando o esperando. Para la comprobación de Inicio, que no instala nada sin preguntar.
+    /// </summary>
+    public static IReadOnlyList<string> Queue() =>
+        new AppInstallManager().AppInstallItems
+            .Where(IsActive)
+            .Select(item => item.PackageFamilyName)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(DisplayName)
+            .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
     private static bool IsActive(AppInstallItem item) =>
         item.GetCurrentStatus().InstallState is not (AppInstallState.Completed or AppInstallState.Canceled);
 
@@ -184,26 +197,67 @@ public sealed class StoreUpdatesState : INotifyPropertyChanged
     {
         TaskManager.Current.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(TaskManager.IsBusy) or nameof(TaskManager.IsIdleAndOnline)) Notify(nameof(CanRequest));
+            if (e.PropertyName is nameof(TaskManager.IsBusy) or nameof(TaskManager.IsIdleAndOnline) or nameof(TaskManager.RunningLanes)) Notify(nameof(CanRequest));
         };
     }
+
+    private bool _requesting;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>Las apps que está actualizando la Store; pueden entrar más mientras se sigue el progreso.</summary>
     public ObservableCollection<StoreAppItem> Items { get; } = [];
     public bool HasItems => Items.Count > 0;
-    public bool CanRequest => TaskManager.Current.IsIdleAndOnline;
+    public bool CanRequest => !_requesting && TaskManager.Current.CanStartOnline(Checks.CheckLanes.Store);
+
+    public bool IsRequesting => _requesting;
+
+    /// <summary>
+    /// La comprobación de Inicio: mira la cola de la Store sin buscar ni instalar nada. Devuelve qué hay en cola para la
+    /// fila de Inicio. No cambia el resultado guardado (ese sale de «Buscar e instalar»).
+    /// </summary>
+    public static async Task<string> PeekAsync()
+    {
+        try
+        {
+            var queue = await Task.Run(StoreUpdates.Queue);
+            Log.Info(queue.Count == 0 ? "Microsoft Store: no tiene nada en cola." : $"Microsoft Store: en cola, {string.Join(", ", queue)}.");
+            return queue.Count == 0
+                ? "La Store no tiene nada en cola. Para buscar actualizaciones nuevas, pulsa «Buscar e instalar»."
+                : $"La Store está con {MachineInfo.Plural(queue.Count, "app", "apps")}: {string.Join(", ", queue.Take(4))}{(queue.Count > 4 ? "…" : ".")}";
+        }
+        catch (Exception ex)
+        {
+            Log.Warning($"No se ha podido mirar la cola de la Microsoft Store: {ex.Message}");
+            return "No se ha podido mirar la Store: los detalles están en el registro.";
+        }
+    }
     public string Result { get; private set; } = "";
     public bool HasResult => Result.Length > 0;
     public bool Succeeded { get; private set; }
 
     public async Task RequestAsync()
     {
+        // Antes de tocar nada: si ya está con ello, o choca con otra tarea, no se empieza (y no se borra lo que hay).
+        if (!CanRequest) return;
+        _requesting = true;
+        Notify(nameof(CanRequest));
+        try
+        {
+            await RequestCoreAsync();
+        }
+        finally
+        {
+            _requesting = false;
+            Notify(nameof(CanRequest));
+        }
+    }
+
+    private async Task RequestCoreAsync()
+    {
         var dispatcher = Application.Current.Dispatcher;
         var error = "";
         var warning = "";
-        if (!TaskManager.Current.IsIdle) return;
         Items.Clear();
         Notify(nameof(HasItems));
         SetResult("Buscando actualizaciones en la Microsoft Store…", true);
@@ -239,7 +293,7 @@ public sealed class StoreUpdatesState : INotifyPropertyChanged
                 error = ex.Message;
                 throw;
             }
-        });
+        }, lane: Checks.CheckLanes.Store);
         if (outcome == TaskOutcome.Rejected) return; // Había otra tarea en marcha.
 
         var updated = Items.Count(i => i.State == StoreItemState.Completed);
