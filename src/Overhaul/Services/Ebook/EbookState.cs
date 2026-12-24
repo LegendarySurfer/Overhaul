@@ -76,7 +76,10 @@ public sealed class EbookState : INotifyPropertyChanged
     public bool HasSearched { get; private set; }
 
     public bool NeedsSearch => !HasSearched && !IsSearching;
-    public string RefreshText => HasSearched ? "Actualizar" : "Buscar lectores";
+
+    /// <summary>Sin buscar todavía: arriba sale «Buscar lectores» (en acento); después, «Buscar otra vez».</summary>
+    public bool NotSearchedYet => !HasSearched;
+
     public bool ShowConnectHelp => HasSearched && !IsSearching && Reader is null;
 
     public string ReaderTitle => Reader switch
@@ -180,7 +183,7 @@ public sealed class EbookState : INotifyPropertyChanged
     }
 
     private void NotifySearching() => Notify(nameof(IsScanning), nameof(IsSearching), nameof(SearchingText), nameof(ShowConnectHelp),
-        nameof(HasSearched), nameof(NeedsSearch), nameof(RefreshText));
+        nameof(HasSearched), nameof(NeedsSearch), nameof(NotSearchedYet));
 
     private void LogChanges(List<EbookReader> readers)
     {
@@ -296,7 +299,7 @@ public sealed class EbookState : INotifyPropertyChanged
             else Log.Error($"No se ha podido leer la biblioteca del {ReaderTitle}", ex);
             if (cancellation == _details)
             {
-                LibraryError = $"No se ha podido leer la biblioteca del {ReaderTitle} ({ex.Message.TrimEnd('.')}). Pulsa «Actualizar» para volver a intentarlo.";
+                LibraryError = $"No se ha podido leer la biblioteca del {ReaderTitle} ({ex.Message.TrimEnd('.')}). Pulsa «Buscar otra vez» para volver a intentarlo.";
             }
         }
         finally

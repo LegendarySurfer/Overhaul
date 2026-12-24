@@ -73,13 +73,13 @@ public static class Sections
             "Haz una imagen de este Windows para ponerla en otro PC sin sistema, o clona un disco en otro para pasar a uno nuevo sin reinstalar.",
             ""),
         new MaintenanceSection("Mantenimiento",
-            "Quita las apps que trae Windows y no usas, libera espacio, elige qué programas se abren al encender el ordenador, repara los archivos dañados de Windows y los errores de los discos.",
+            "Quita apps de serie, libera espacio, elige qué se abre al iniciar y repara Windows y los discos.",
             ""),
         new NetworkSection("Red e IoT",
             "Encuentra los aparatos de tu red (ordenadores, móviles, cámaras, placas ESP32…) y habla con las placas conectadas por USB.",
             ""),
         new EbookSection("Ebook",
-            "Tu lector de libros: ve sus libros con portada y añade nuevos, convertidos al formato que mejor lee (Kindle, Kobo, PocketBook, Tolino…).",
+            "Ve los libros de tu Kindle, Kobo o PocketBook y añade nuevos, convertidos al formato que mejor lee.",
             ""),
     ];
 

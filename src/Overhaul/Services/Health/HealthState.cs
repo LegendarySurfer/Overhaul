@@ -9,7 +9,8 @@ using Overhaul.Services.Checks;
 
 namespace Overhaul.Services.Health;
 
-public sealed record MetricView(string Name, string Text, string Change);
+/// <summary>Un dato medido y su cambio respecto al chequeo anterior. IsWorse: ha empeorado (el cambio sale en color de aviso).</summary>
+public sealed record MetricView(string Name, string Text, string Change, bool IsWorse);
 
 public sealed record ComponentView(
     string Title,
@@ -64,18 +65,30 @@ public sealed class HealthState : INotifyPropertyChanged
         ? $"Estás viendo el chequeo del {DateText(report, " 'a las' ")}, comparado con el anterior a él."
         : "";
 
+    /// <summary>
+    /// «Último chequeo: hace 10 días (14/12/2026 11:27) · Con avisos»: cuándo, como en Inicio, y la fecha exacta (no
+    /// hace falta con «hoy a las…» y «ayer a las…», que ya la dicen).
+    /// </summary>
     public string LastCheckText => Latest is { } report
-        ? $"Último chequeo: {report.Date:dd/MM/yyyy HH:mm} · {StatusText(report.Overall)}"
+        ? $"Último chequeo: {When(report.Date)} · {StatusText(report.Overall)}"
         : "Aún no se ha comprobado este equipo.";
+
+    private static string When(DateTime date) => (DateTime.Today - date.Date).Days switch
+    {
+        <= 1 => CheckItem.When(date),
+        < 30 => $"{CheckItem.When(date)} ({date.ToString("dd/MM/yyyy HH:mm", MachineInfo.Spanish)})",
+        _ => $"el {date.ToString("dd/MM/yyyy 'a las' HH:mm", MachineInfo.Spanish)}",
+    };
 
     /// <summary>La última prueba completa de memoria, para la tarjeta que la programa.</summary>
     public string MemoryTestText { get; private set; } = "";
 
+    /// <summary>Los mismos nombres que en la lista de comprobaciones de Inicio (CheckItem.StatusText) y en el informe.</summary>
     public static string StatusText(HealthStatus status) => status switch
     {
         HealthStatus.Good => "Bien",
-        HealthStatus.Warning => "Atención",
-        HealthStatus.Bad => "Mal",
+        HealthStatus.Warning => "Con avisos",
+        HealthStatus.Bad => "Con problemas",
         HealthStatus.NotApplicable => "No aplica",
         _ => "Sin datos",
     };
@@ -304,7 +317,11 @@ public sealed class HealthState : INotifyPropertyChanged
         Dictionary<string, HealthMetric> before, DateTime date)
     {
         var metrics = component.Metrics
-            .Select(m => new MetricView(m.Name, m.Text, Change(m, before.GetValueOrDefault(m.Key), previous, date)))
+            .Select(m =>
+            {
+                var (change, isWorse) = Change(m, before.GetValueOrDefault(m.Key), previous, date);
+                return new MetricView(m.Name, m.Text, change, isWorse);
+            })
             .ToList();
         // En pantalla van todos los detalles; los privados solo se quedan fuera del informe.
         var details = component.PrivateDetails is { Count: > 0 } extra ? [.. component.Details, .. extra] : component.Details;
@@ -312,23 +329,29 @@ public sealed class HealthState : INotifyPropertyChanged
             StatusText(component.Status), component.Summary, details, metrics);
     }
 
-    /// <summary>Cambio respecto al chequeo anterior, por ejemplo "+2 % desde el 03/11 · peor".</summary>
-    private static string Change(HealthMetric metric, HealthMetric? before, HealthReport? previous, DateTime date)
+    /// <summary>Cambio respecto al chequeo anterior, por ejemplo "+2 % desde el 03/11 · peor", y si ha empeorado.</summary>
+    private static (string Text, bool IsWorse) Change(HealthMetric metric, HealthMetric? before, HealthReport? previous, DateTime date)
     {
-        if (before?.Value is not { } then || metric.Value is not { } now || previous is null) return "";
+        if (before?.Value is not { } then || metric.Value is not { } now || previous is null) return ("", false);
         var delta = now - then;
         var when = previous.WhenSeenFrom(date);
-        if (Math.Abs(delta) <= Math.Abs(then) * metric.SamePercent / 100) return $"igual que {when}";
+        if (Math.Abs(delta) <= Math.Abs(then) * metric.SamePercent / 100) return ($"igual que {when}", false);
 
         var amount = ComponentBuilder.Number(Math.Abs(delta), Math.Abs(delta) >= 10 ? "N0" : "0.##");
         var unit = metric.Unit.Length > 0 ? " " + metric.Unit : "";
-        var verdict = metric.Trend switch
+        bool? better = metric.Trend switch
         {
-            Trend.HigherIsBetter => delta > 0 ? " · mejor" : " · peor",
-            Trend.LowerIsBetter => delta < 0 ? " · mejor" : " · peor",
-            _ => "",
+            Trend.HigherIsBetter => delta > 0,
+            Trend.LowerIsBetter => delta < 0,
+            _ => null,
         };
-        return $"{(delta > 0 ? "+" : "−")}{amount}{unit} desde {when}{verdict}";
+        var verdict = better switch
+        {
+            true => " · mejor",
+            false => " · peor",
+            null => "",
+        };
+        return ($"{(delta > 0 ? "+" : "−")}{amount}{unit} desde {when}{verdict}", better == false);
     }
 
     private static HistoryItemView ToHistoryItem(HealthReport report, string dateText, bool isShown)
@@ -340,8 +363,8 @@ public sealed class HealthState : INotifyPropertyChanged
             if (count > 0) counts.Add($"{count} {text}");
         }
         Add(HealthStatus.Good, "bien");
-        Add(HealthStatus.Warning, "atención");
-        Add(HealthStatus.Bad, "mal");
+        Add(HealthStatus.Warning, "con avisos");
+        Add(HealthStatus.Bad, "con problemas");
         return new HistoryItemView(report, dateText, report.Overall, StatusText(report.Overall), string.Join(" · ", counts), isShown);
     }
 

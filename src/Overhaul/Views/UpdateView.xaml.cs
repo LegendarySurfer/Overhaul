@@ -39,5 +39,5 @@ public partial class UpdateView : UserControl
 
     private void ShowDrivers_Click(object sender, RoutedEventArgs e) => DriversTab.IsChecked = true;
 
-    private void OpenSheet_Click(object sender, RoutedEventArgs e) => TabRequest.Open(this, Sections.Equipment, nameof(EquipmentView.SheetTab));
+    private void OpenSheet_Click(object sender, RoutedEventArgs e) => EquipmentView.OpenSheet(this);
 }

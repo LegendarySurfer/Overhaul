@@ -1,13 +1,14 @@
 <UserControl x:Class="Overhaul.Views.FlashView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Overhaul.Views"
              xmlns:iot="clr-namespace:Overhaul.Services.Iot"
              xmlns:serial="clr-namespace:Overhaul.Services.Serial">
 
     <UserControl.Resources>
-        <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Margin" Value="0,0,0,4" />
+        <!-- Lo que se elige en cada tarjeta (puerto, modelo, firmware): el mismo título en las dos -->
+        <Style x:Key="FieldTitle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+            <Setter Property="Margin" Value="0,16,0,6" />
         </Style>
     </UserControl.Resources>
 
@@ -21,14 +22,13 @@
                         <TextBlock Style="{StaticResource IconText}" Text="&#xE950;" HorizontalAlignment="Center"
                                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                     </Grid>
-                    <StackPanel Margin="12,0,0,0">
-                        <TextBlock Text="Grabar un ESP32 o ESP8266" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                                   Text="Graba un firmware ya hecho en la placa con esptool, la herramienta oficial de Espressif. Se descarga siempre la última versión estable de su web oficial." />
-                    </StackPanel>
+                    <TextBlock Text="Grabar un ESP32 o ESP8266" Style="{StaticResource SubtitleTextBlockStyle}" Margin="12,0,0,0"
+                               VerticalAlignment="Center" />
                 </DockPanel>
+                <TextBlock Style="{StaticResource SecondaryText}" Margin="44,4,0,0"
+                           Text="Graba un firmware ya hecho en la placa con esptool, la herramienta oficial de Espressif. Se descarga siempre la última versión estable de su web oficial." />
 
-                <TextBlock Text="Puerto" Style="{StaticResource FieldLabel}" Margin="0,16,0,4" />
+                <TextBlock Text="Puerto" Style="{StaticResource FieldTitle}" />
                 <WrapPanel>
                     <Grid Width="280" Margin="0,0,8,8">
                         <ComboBox x:Name="EspPortPicker" ItemsSource="{Binding Ports}" DisplayMemberPath="Display" SelectedValuePath="Name"
@@ -54,7 +54,7 @@
                 <TextBlock Text="{Binding ChipText}" TextWrapping="Wrap" Margin="0,0,0,4" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                            Visibility="{Binding HasChip, Converter={StaticResource BoolToVisibility}}" />
 
-                <TextBlock Text="Firmware" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,12,0,0" />
+                <TextBlock Text="Firmware" Style="{StaticResource FieldTitle}" Margin="0,16,0,0" />
                 <ItemsControl ItemsSource="{Binding Firmwares}" ItemTemplate="{StaticResource ChoiceTemplate}" Focusable="False"
                               IsEnabled="{Binding IsIdle}" />
 
@@ -73,14 +73,14 @@
                         <TextBlock Style="{StaticResource SecondaryText}" VerticalAlignment="Center" Margin="0,0,0,8" TextWrapping="Wrap"
                                    Text="0x0 para una imagen completa (factory o merged); 0x10000 solo para la aplicación." />
                     </WrapPanel>
-                    <TextBlock Text="{Binding MissingText}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                               Visibility="{Binding HasMissing, Converter={StaticResource BoolToVisibility}}" />
+                    <views:Note Tone="Warning" Text="{Binding MissingText}"
+                                Visibility="{Binding HasMissing, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
 
                 <CheckBox Content="Borrar antes toda la memoria de la placa (recomendado al cambiar de firmware)" Margin="0,10,0,0"
                           IsChecked="{Binding EraseAll}" IsEnabled="{Binding IsIdle}" />
-                <TextBlock Text="{Binding EraseWarning}" Margin="28,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                           Visibility="{Binding HasEraseWarning, Converter={StaticResource BoolToVisibility}}" />
+                <views:Note Tone="Warning" Text="{Binding EraseWarning}" Margin="28,4,0,0"
+                            Visibility="{Binding HasEraseWarning, Converter={StaticResource BoolToVisibility}}" />
 
                 <DockPanel Margin="0,14,0,0">
                     <Button DockPanel.Dock="Right" Content="Grabar" Style="{StaticResource AccentButtonStyle}" MinWidth="120"
@@ -90,13 +90,10 @@
                                Text="Si la placa no contesta, mantén pulsado su botón BOOT (o IO0) al pulsar «Grabar» y suéltalo cuando empiece." />
                 </DockPanel>
                 <TextBlock Text="{Binding EspToolText}" Style="{StaticResource SecondaryText}" Margin="0,8,0,0" TextWrapping="Wrap" />
-                <TextBlock Text="{Binding Error}" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                           Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
-                <DockPanel Margin="0,10,0,0" Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
-                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE73E;" Margin="0,2,8,0" VerticalAlignment="Top"
-                               Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
-                    <TextBlock Text="{Binding ResultText}" TextWrapping="Wrap" />
-                </DockPanel>
+                <views:Note Tone="Error" Text="{Binding Error}" Margin="0,10,0,0"
+                            Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
+                <views:Note Tone="Success" Text="{Binding ResultText}" Margin="0,10,0,0"
+                            Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}" />
             </StackPanel>
         </Border>
 
@@ -109,55 +106,61 @@
                         <TextBlock Style="{StaticResource IconText}" Text="&#xE88E;" HorizontalAlignment="Center"
                                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                     </Grid>
-                    <StackPanel Margin="12,0,0,0">
-                        <TextBlock Text="Grabar una Raspberry Pi Pico" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                                   Text="Desenchufa la Pico, mantén pulsado su botón BOOTSEL y vuelve a enchufarla: aparece como una unidad (RPI-RP2 o RP2350) y Overhaul la ve sola." />
-                    </StackPanel>
+                    <TextBlock Text="Grabar una Raspberry Pi Pico" Style="{StaticResource SubtitleTextBlockStyle}" Margin="12,0,0,0"
+                               VerticalAlignment="Center" />
                 </DockPanel>
-
-                <DockPanel Margin="0,14,0,0">
-                    <TextBlock x:Name="PicoIcon" DockPanel.Dock="Left" Margin="0,1,8,0" VerticalAlignment="Top">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource IconText}">
-                                <Setter Property="Text" Value="&#xE946;" />
-                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding HasDrive}" Value="True">
-                                        <Setter Property="Text" Value="&#xE73E;" />
-                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                    <TextBlock TextWrapping="Wrap">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
+                <StackPanel Margin="44,4,0,0">
+                    <TextBlock Style="{StaticResource SecondaryText}"
+                               Text="Desenchufa la Pico, mantén pulsado su botón BOOTSEL y vuelve a enchufarla: aparece como una unidad (RPI-RP2 o RP2350) y Overhaul la ve sola." />
+                    <!-- Si ya está en modo de carga -->
+                    <views:Note Margin="0,10,0,0" AutomationProperties.LiveSetting="Polite">
+                        <views:Note.Style>
+                            <Style TargetType="views:Note" BasedOn="{StaticResource {x:Type views:Note}}">
+                                <Setter Property="Tone" Value="Info" />
                                 <Setter Property="Text" Value="No hay ninguna Pico en modo de carga." />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding HasDrive}" Value="True">
+                                        <Setter Property="Tone" Value="Success" />
                                         <Setter Property="Text" Value="{Binding DriveText}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </DockPanel>
+                        </views:Note.Style>
+                    </views:Note>
+                </StackPanel>
 
-                <TextBlock Text="Modelo" Style="{StaticResource FieldLabel}" Margin="0,14,0,4" />
+                <TextBlock Text="Modelo" Style="{StaticResource FieldTitle}" />
                 <ComboBox ItemsSource="{Binding Models}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedModel}" Width="280"
                           HorizontalAlignment="Left" AutomationProperties.Name="Modelo de Pico"
                           IsEnabled="{Binding IsIdle}" />
 
-                <RadioButton GroupName="PicoFirmware" Margin="0,12,0,0" IsChecked="{Binding UseMicroPython}" IsEnabled="{Binding IsIdle}"
-                             Content="MicroPython (la última versión estable, de micropython.org)" />
-                <RadioButton GroupName="PicoFirmware" Margin="0,6,0,0" IsChecked="{Binding UseCustom}" IsEnabled="{Binding IsIdle}"
-                             Content="Un archivo .uf2 tuyo" />
-                <WrapPanel Margin="32,6,0,0" Visibility="{Binding UseCustom, Converter={StaticResource BoolToVisibility}}">
-                    <Button Content="Elegir archivo…" Click="PicoChooseFile_Click" Margin="0,0,12,0" IsEnabled="{Binding IsIdle}"
+                <!-- El firmware, como las opciones del ESP32 (ChoiceTemplate): título, explicación y raya entre las dos -->
+                <TextBlock Text="Firmware" Style="{StaticResource FieldTitle}" Margin="0,16,0,0" />
+                <Border Padding="0,10">
+                    <RadioButton GroupName="PicoFirmware" IsChecked="{Binding UseMicroPython}" IsEnabled="{Binding IsIdle}"
+                                 VerticalContentAlignment="Top" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                 AutomationProperties.Name="MicroPython">
+                        <StackPanel>
+                            <TextBlock Text="MicroPython" TextWrapping="Wrap" />
+                            <TextBlock Text="La última versión estable, de micropython.org." Style="{StaticResource DetailText}" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </RadioButton>
+                </Border>
+                <Border Padding="0,10" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                    <RadioButton GroupName="PicoFirmware" IsChecked="{Binding UseCustom}" IsEnabled="{Binding IsIdle}"
+                                 VerticalContentAlignment="Top" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                 AutomationProperties.Name="Un archivo .uf2 tuyo">
+                        <StackPanel>
+                            <TextBlock Text="Un archivo .uf2 tuyo" TextWrapping="Wrap" />
+                            <TextBlock Text="Un programa para la Pico que ya tengas (el que genera Arduino IDE o el SDK de la Pico, por ejemplo)."
+                                       Style="{StaticResource DetailText}" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </RadioButton>
+                </Border>
+                <WrapPanel Margin="32,4,0,0" Visibility="{Binding UseCustom, Converter={StaticResource BoolToVisibility}}">
+                    <Button Content="Elegir archivo…" Click="PicoChooseFile_Click" Margin="0,0,12,8" IsEnabled="{Binding IsIdle}"
                             AutomationProperties.Name="Elegir el archivo .uf2 para la Pico" />
-                    <TextBlock Text="{Binding CustomFileText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding CustomFileText}" VerticalAlignment="Center" Margin="0,0,0,8" TextTrimming="CharacterEllipsis" />
                 </WrapPanel>
 
                 <DockPanel Margin="0,14,0,0">
@@ -167,13 +170,10 @@
                     <TextBlock Style="{StaticResource SecondaryText}" Margin="0,0,16,0" TextWrapping="Wrap" VerticalAlignment="Center"
                                Text="Al terminar, la Pico se reinicia sola y la unidad desaparece: es lo normal." />
                 </DockPanel>
-                <TextBlock Text="{Binding Error}" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                           Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
-                <DockPanel Margin="0,10,0,0" Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
-                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE73E;" Margin="0,2,8,0" VerticalAlignment="Top"
-                               Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
-                    <TextBlock Text="{Binding ResultText}" TextWrapping="Wrap" />
-                </DockPanel>
+                <views:Note Tone="Error" Text="{Binding Error}" Margin="0,10,0,0"
+                            Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
+                <views:Note Tone="Success" Text="{Binding ResultText}" Margin="0,10,0,0"
+                            Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}" />
             </StackPanel>
         </Border>
     </StackPanel>

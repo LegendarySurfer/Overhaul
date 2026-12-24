@@ -74,6 +74,9 @@ public sealed record MachineSheet(
     SheetSection License,
     IReadOnlyList<SheetSection> Sections)
 {
+    /// <summary>Cuándo se leyó (al terminar de leerla), para la cabecera de la pestaña: «Leída hoy a las 10:32».</summary>
+    public DateTime ReadAt { get; init; } = DateTime.Now;
+
     /// <summary>
     /// Los datos privados y secretos de la ficha (números de serie, MAC, IP, claves, nombre del equipo): el informe
     /// comprueba con ellos que no se le escapa ninguno, ni siquiera dentro de un título o una nota.

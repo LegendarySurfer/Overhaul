@@ -16,6 +16,9 @@ public enum DeviceSort { Ip, Name, Vendor, Response }
 /// <summary>Una opción de un desplegable: el valor y cómo se lee.</summary>
 public sealed record Choice<T>(T Value, string Text);
 
+/// <summary>Un aviso bajo el resumen del escaneo: de los que conviene mirar (IsWarning) o solo para informar.</summary>
+public sealed record ScanNote(string Text, bool IsWarning = false);
+
 /// <summary>
 /// Un ping por segundo a un aparato hasta que se para, con la media, la fluctuación y lo que se pierde. Si se vuelve a
 /// escanear, pasa a la fila nueva del mismo aparato (Target) sin empezar de cero.
@@ -590,7 +593,7 @@ public sealed class NetworkState : INotifyPropertyChanged
         : "";
 
     /// <summary>Avisos bajo el resumen: aparatos nuevos, primer escaneo de la red, servicios que revisar, MAC privadas.</summary>
-    public IReadOnlyList<string> Notes { get; private set; } = [];
+    public IReadOnlyList<ScanNote> Notes { get; private set; } = [];
 
     /// <summary>Quién ha entrado y salido de la red entre escaneos, lo último primero.</summary>
     public IReadOnlyList<string> Changes { get; private set; } = [];
@@ -858,12 +861,12 @@ public sealed class NetworkState : INotifyPropertyChanged
         Summary = (restored ? $"Último escaneo, {when}: " : "") + string.Join(" · ", parts) +
                   (restored ? $" · tardó {duration.TotalSeconds:0} s." : $" · escaneado {when} en {duration.TotalSeconds:0} s.");
 
-        var notes = new List<string>();
+        var notes = new List<ScanNote>();
         if (restored)
         {
-            notes.Add($"Son los datos del último escaneo ({when}): puede que ahora haya otros aparatos o que alguno ya no esté. " +
-                      "Puedes encender los equipos desde aquí (⋯ › Encender) sin volver a escanear; para ver cómo está la red ahora, " +
-                      "pulsa «Escanear la red».");
+            notes.Add(new($"Son los datos del último escaneo ({when}): puede que ahora haya otros aparatos o que alguno ya no esté. " +
+                          "Puedes encender los equipos desde aquí (⋯ › Encender) sin volver a escanear; para ver cómo está la red ahora, " +
+                          "pulsa «Escanear la red»."));
         }
         if (newOnes.Count > 0)
         {
@@ -871,25 +874,25 @@ public sealed class NetworkState : INotifyPropertyChanged
             var intro = restored
                 ? newOnes.Count == 1 ? "En ese escaneo apareció un aparato nuevo" : $"En ese escaneo aparecieron {newOnes.Count} aparatos nuevos"
                 : newOnes.Count == 1 ? "Hay un aparato nuevo desde el último escaneo" : $"Hay {newOnes.Count} aparatos nuevos desde el último escaneo";
-            notes.Add($"{intro}: {names}. Si no sabes qué es, compruébalo.");
+            notes.Add(new($"{intro}: {names}. Si no sabes qué es, compruébalo.", IsWarning: true));
         }
         if (risky.Count > 0)
         {
             var list = string.Join(", ", risky.Select(r => $"{r.Service.Label} en {r.Device.SpokenName}"));
-            notes.Add((risky.Count == 1 ? "Hay un servicio que conviene revisar" : $"Hay {risky.Count} servicios que conviene revisar") +
-                      $" (sin contraseña o sin cifrar): {list}. Están marcados en amarillo: pasa el ratón por encima o abre su ficha " +
-                      "(⋯ › Ficha del aparato) para ver por qué y qué hacer.");
+            notes.Add(new((risky.Count == 1 ? "Hay un servicio que conviene revisar" : $"Hay {risky.Count} servicios que conviene revisar") +
+                          $" (sin contraseña o sin cifrar): {list}. Están marcados en amarillo: pasa el ratón por encima o abre su ficha " +
+                          "(⋯ › Ficha del aparato) para ver por qué y qué hacer.", IsWarning: true));
         }
         if (memory.IsFirstScan && !restored)
         {
-            notes.Add("Es la primera vez que se escanea esta red: desde el próximo escaneo, Overhaul te avisará de los aparatos nuevos. " +
-                      "Ponles nombre a los que conozcas con el botón ⋯: así los reconocerás, seguirán en la lista cuando estén apagados " +
-                      "y podrás encender los PC desde aquí.");
+            notes.Add(new("Es la primera vez que se escanea esta red: desde el próximo escaneo, Overhaul te avisará de los aparatos nuevos. " +
+                          "Ponles nombre a los que conozcas con el botón ⋯: así los reconocerás, seguirán en la lista cuando estén apagados " +
+                          "y podrás encender los PC desde aquí."));
         }
         if (privateMacs > 0)
         {
-            notes.Add($"{(privateMacs == 1 ? "Un aparato usa" : $"{privateMacs} aparatos usan")} una MAC privada (suelen ser móviles): " +
-                      "no se puede saber su marca por ella y, si la cambian, aparecerán como nuevos.");
+            notes.Add(new($"{(privateMacs == 1 ? "Un aparato usa" : $"{privateMacs} aparatos usan")} una MAC privada (suelen ser móviles): " +
+                          "no se puede saber su marca por ella y, si la cambian, aparecerán como nuevos."));
         }
         Notes = notes;
         ApplyView();

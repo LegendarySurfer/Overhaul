@@ -118,7 +118,8 @@ public sealed class UpdatesState : INotifyPropertyChanged
     public bool HasError => Error.Length > 0;
 
     public bool HasUpdates => _items.Count > 0;
-    public bool HasNoUpdates => !HasUpdates;
+    /// <summary>Hasta la primera búsqueda sale «Buscar actualizaciones»; después, «Buscar otra vez».</summary>
+    public bool NeedsSearch => !HasSearched;
     public bool IsUpToDate => HasSearched && _items.Count == 0 && !_searching;
     public bool RebootPending => Status?.RebootPending == true || _items.Any(i => i.State == UpdateItemState.NeedsReboot);
     public bool IsManaged => Status?.ManagedByOrganization == true;

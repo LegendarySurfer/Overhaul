@@ -6,7 +6,7 @@ namespace Overhaul.Views;
 
 /// <summary>
 /// La sección Backup: Imagen del sistema y Clonar disco. No lee nada al abrirla: los discos se leen al pulsar
-/// «Preparar» o «Ver los discos».
+/// «Ver los discos» (en las dos pestañas).
 /// </summary>
 public partial class BackupView : UserControl
 {

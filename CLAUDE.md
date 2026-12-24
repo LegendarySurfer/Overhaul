@@ -71,6 +71,11 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
   está en `Services\Checks\CheckRunner.cs`. Desde Inicio no se instala nada sin preguntar (los archivos
   de Windows solo se comprueban: DISM como `/ScanHealth` y `sfc /verifyonly`). Probado con tareas de
   mentira; sin probar como administrador.
+- **Repaso de diseño (24/12/2026):** hecho. Para un aviso o un resultado en una tarjeta se usa
+  `views:Note` (`Views\Note.cs`, con `Tone`: Info, Warning, Error o Success; se oculta solo si el texto
+  está vacío); para el texto pequeño de detalle, el estilo `DetailText`, y para una barra de uso,
+  `UsageBar` (los tres en `Themes\Styles.xaml`). Un solo botón de acento por zona; la acción de repetir
+  se llama «Buscar otra vez». Queda el repaso de textos y ayuda.
 - **Falta probar** (como administrador o con el aparato real):
   - Inicio: comprobar los archivos de Windows (DISM y `sfc /verifyonly`) y varias comprobaciones reales a
     la vez, también con «Comprobar todo».
@@ -80,13 +85,13 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
     (`-s -noreboot -noeula`), AMD Software en un equipo con Radeon y el AMD Chipset Software (`/S`).
   - Equipo: la tarjeta de Discos (datos SMART y velocidad de lectura) y lo que tarda el TPM.
   - Apps: la instalación real de Hydra Launcher.
-  - Mantenimiento: «Programas al iniciar» como administrador (los de todos los usuarios, las apps de la
+  - Mantenimiento: «Al iniciar» (programas al iniciar) como administrador (los de todos los usuarios, las apps de la
     Store, una directiva y quitar una entrada rota de verdad), y quitar apps de Windows de verdad
     como administrador (para todos los usuarios, que no vuelvan, Game Bar, Outlook y Dev Home).
     También como administrador: el borrado real de Liberar espacio (Windows Update, Windows.old y la
     papelera), revisar y reparar discos al reiniciar, y Reparar Windows (una pasada completa, con un
     reinicio pendiente, cancelar a mitad de SFC y un CBS.log real con archivos reparados).
-  - Red e IoT: una placa USB real, Wake-on-LAN despertando un PC, grabar el tráfico con pktmon como
+  - Red e IoT: una placa USB real, Wake-on-LAN despertando un PC, capturar el tráfico con pktmon como
     administrador, y los avisos «sin contraseña» con servidores reales de MQTT, Node-RED, VNC y Redis.
     Grabar placas y Raspberry Pi: un ESP32 y un ESP8266 de verdad (salida de esptool 5 con barra de
     progreso, BOOT, reintento lento), una Pico en modo de carga, y una microSD grabada y arrancada en una

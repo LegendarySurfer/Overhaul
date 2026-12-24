@@ -1,7 +1,8 @@
 <UserControl x:Class="Overhaul.Views.AppsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:apps="clr-namespace:Overhaul.Services.Apps">
+             xmlns:apps="clr-namespace:Overhaul.Services.Apps"
+             xmlns:views="clr-namespace:Overhaul.Views">
     <Grid DataContext="{x:Static apps:AppsState.Current}">
         <StackPanel>
 
@@ -9,18 +10,26 @@
             <Border x:Name="Header" Style="{StaticResource Card}">
                 <StackPanel>
                     <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                        <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                            <Border Style="{StaticResource IconBackdrop}" />
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xE71D;" HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                        </Grid>
+                        <!-- «Quitar selección» solo sale cuando hay algo marcado -->
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
                             <Button Content="Quitar selección" Margin="0,0,8,0" Click="ClearSelection_Click" IsEnabled="{Binding CanClear}"
+                                    Visibility="{Binding CanClear, Converter={StaticResource BoolToVisibility}}"
                                     ToolTip="Quita las casillas marcadas. Las apps que ya tienes instaladas se siguen recordando para cuando formatees." />
                             <Button Content="{Binding InstallText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110"
                                     Click="Install_Click" IsEnabled="{Binding CanInstall}" />
                         </StackPanel>
-                        <TextBlock Text="{Binding SelectionText}" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,0,16,0"
-                                   VerticalAlignment="Center" />
+                        <StackPanel Margin="12,0,0,0">
+                            <TextBlock Text="Aplicaciones" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <TextBlock Text="{Binding SelectionText}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" />
+                        </StackPanel>
                     </DockPanel>
-                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,8,0,0"
-                               Text="Casi todas se instalan solas, una a una. Las de Ninite se instalan juntas con la ventana de Ninite: ciérrala cuando termine. La de AMD abre su instalador al final para que sigas sus pasos. En «Drivers y hardware» solo salen las que sirven para este equipo. La selección se recuerda para la próxima vez, también la de las apps que ya tienes (para cuando formatees)." />
-                    <DockPanel Margin="0,16,0,0">
+                    <!-- El buscador, lo primero que se usa, justo debajo del título; la ayuda, corta, después -->
+                    <DockPanel Margin="44,12,0,0">
                         <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE721;" Margin="0,0,10,0"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         <Grid Width="320" HorizontalAlignment="Left">
@@ -43,6 +52,8 @@
                             </TextBlock>
                         </Grid>
                     </DockPanel>
+                    <TextBlock Style="{StaticResource SecondaryText}" Margin="44,10,0,0"
+                               Text="Casi todas se instalan solas, una a una; las de Ninite, juntas en su ventana (ciérrala cuando termine). La selección se recuerda para la próxima vez, también la de las que ya tienes." />
                 </StackPanel>
             </Border>
 
@@ -56,8 +67,7 @@
                     Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="Reintentar" Click="Retry_Click" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Margin="0,0,16,0"
-                               Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                    <views:Note Tone="Error" Text="{Binding Error}" Margin="0,0,16,0" VerticalAlignment="Center" />
                 </DockPanel>
             </Border>
             <TextBlock Text="{Binding NoResultsText}" Style="{StaticResource SecondaryText}" Margin="4,16,0,0"
@@ -67,7 +77,8 @@
             <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" Margin="0,12,0,0">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,8"
+                        <!-- Abajo deja 12 y no 20: cada app ya trae 8 debajo -->
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,20,20,12"
                                 Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}">
                             <StackPanel>
                                 <TextBlock Text="{Binding Name}" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,0,0,10" />
@@ -94,34 +105,35 @@
                                                                    Visibility="{Binding HasNoIcon, Converter={StaticResource BoolToVisibility}}" />
                                                     </Grid>
                                                     <StackPanel>
-                                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                        <!-- En el color normal también si ya está instalada (la casilla desactivada se pondría en
+                                                             gris, que parece «no disponible»); los nombres largos bajan a una segunda línea -->
+                                                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="40"
+                                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                        <!-- De dónde sale, si ya está y, con el icono de aviso, si está en desarrollo o en alfa -->
                                                         <WrapPanel>
-                                                            <TextBlock Text="{Binding SourceText}" FontSize="11"
-                                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                                                            <TextBlock Text="{Binding Status, StringFormat='· {0}'}" FontSize="11" Margin="4,0,0,0"
-                                                                       Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                                                                       Visibility="{Binding HasStatus, Converter={StaticResource BoolToVisibility}}" />
-                                                            <TextBlock Text="· Instalada" FontSize="11" Margin="4,0,0,0"
+                                                            <TextBlock Text="{Binding SourceText}" Style="{StaticResource DetailText}" />
+                                                            <TextBlock Text="· Instalada" Style="{StaticResource DetailText}" Margin="4,0,0,0"
                                                                        Foreground="{DynamicResource SystemFillColorSuccessBrush}"
                                                                        Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVisibility}}" />
+                                                            <views:Note Tone="Warning" Text="{Binding Status}" FontSize="12" Margin="6,0,0,0" />
                                                         </WrapPanel>
                                                         <!-- Cómo ha ido la última instalación (el detalle, en el tooltip) -->
-                                                        <TextBlock Text="{Binding ResultText}" FontSize="11" TextTrimming="CharacterEllipsis"
-                                                                   Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
-                                                            <TextBlock.Style>
-                                                                <Style TargetType="TextBlock">
-                                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                        <views:Note Text="{Binding ResultText}" FontSize="12" Margin="0,2,0,0"
+                                                                    Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+                                                            <views:Note.Style>
+                                                                <Style TargetType="views:Note" BasedOn="{StaticResource {x:Type views:Note}}">
+                                                                    <Setter Property="Tone" Value="Warning" />
                                                                     <Style.Triggers>
                                                                         <DataTrigger Binding="{Binding ResultKind}" Value="Good">
-                                                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                                            <Setter Property="Tone" Value="Success" />
                                                                         </DataTrigger>
                                                                         <DataTrigger Binding="{Binding ResultKind}" Value="Bad">
-                                                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                                            <Setter Property="Tone" Value="Error" />
                                                                         </DataTrigger>
                                                                     </Style.Triggers>
                                                                 </Style>
-                                                            </TextBlock.Style>
-                                                        </TextBlock>
+                                                            </views:Note.Style>
+                                                        </views:Note>
                                                     </StackPanel>
                                                 </DockPanel>
                                             </CheckBox>
@@ -138,19 +150,27 @@
             <Border x:Name="BarSpace" Height="0" />
         </StackPanel>
 
-        <!-- Barra flotante: con apps marcadas y la cabecera fuera de la vista, Instalar sigue a mano abajo -->
-        <Border x:Name="FloatingBar" VerticalAlignment="Top" Visibility="Collapsed" CornerRadius="8" BorderThickness="1"
-                Padding="20,12" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
-            <Border.RenderTransform>
+        <!-- Barra flotante: con apps marcadas y la cabecera fuera de la vista, Instalar sigue a mano abajo. Con el fondo de
+             las ventanas flotantes y sombra, para que se vea por encima de las tarjetas (también en oscuro). -->
+        <Grid x:Name="FloatingBar" VerticalAlignment="Top" Visibility="Collapsed">
+            <Grid.RenderTransform>
                 <TranslateTransform x:Name="BarOffset" />
-            </Border.RenderTransform>
-            <DockPanel>
-                <Button DockPanel.Dock="Right" Content="{Binding InstallText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110"
-                        Click="Install_Click" IsEnabled="{Binding CanInstall}" />
-                <TextBlock Text="{Binding SelectionText}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center"
-                           Margin="0,0,16,0" TextTrimming="CharacterEllipsis" />
-            </DockPanel>
-        </Border>
+            </Grid.RenderTransform>
+            <!-- La sombra va en una capa aparte: con el efecto en la propia barra, su texto se vería borroso -->
+            <Border CornerRadius="8" Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="16" ShadowDepth="4" Direction="270" Opacity="0.25" />
+                </Border.Effect>
+            </Border>
+            <Border CornerRadius="8" BorderThickness="1" Padding="20,12" Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}"
+                    BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="{Binding InstallText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110"
+                            Click="Install_Click" IsEnabled="{Binding CanInstall}" />
+                    <TextBlock Text="{Binding SelectionText}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center"
+                               Margin="0,0,16,0" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+            </Border>
+        </Grid>
     </Grid>
 </UserControl>

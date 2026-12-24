@@ -136,7 +136,12 @@ public sealed class StartupState : INotifyPropertyChanged
     public bool IsScanning => _scanning;
     public bool HasItems => Items.Count > 0;
     public bool CanScan => !_scanning;
-    public string ScanText => IsLoaded ? "Actualizar" : "Ver programas";
+
+    /// <summary>Sin leer todavía: arriba sale «Ver programas» (en acento); después, «Buscar otra vez».</summary>
+    public bool NeedsLoad => !IsLoaded;
+
+    /// <summary>«Pulsa «Ver programas»…», al final del texto, mientras no se ha leído la lista (ni se está leyendo).</summary>
+    public bool ShowHint => !IsLoaded && !_scanning;
 
     public bool IsAdministrator { get; } = Elevation.IsAdministrator();
     public bool IsNotAdministrator => !IsAdministrator;
@@ -145,8 +150,8 @@ public sealed class StartupState : INotifyPropertyChanged
     {
         get
         {
-            // Mientras lee la primera vez no dice nada: debajo ya sale «Mirando qué programas se abren al iniciar…».
-            if (!IsLoaded) return _scanning ? "" : "Pulsa «Ver programas» para ver cuáles se abren al iniciar sesión.";
+            // Sin leer no dice nada: debajo sale «Mirando qué programas se abren al iniciar…» o, sin leer, «Pulsa «Ver programas»…».
+            if (!IsLoaded) return "";
             if (Items.Count == 0) return "No se abre ningún programa al iniciar sesión.";
             var on = Items.Count(i => i.IsEnabled && !i.IsBroken);
             var text = $"{(on == 1 ? "Se abre 1 programa" : $"Se abren {on} programas")} al iniciar sesión" +
@@ -281,7 +286,7 @@ public sealed class StartupState : INotifyPropertyChanged
     private void Refresh()
     {
         foreach (var name in new[] { nameof(Items), nameof(IsLoaded), nameof(IsScanning), nameof(HasItems), nameof(SummaryText), nameof(HasSummaryText),
-                     nameof(CanScan), nameof(ScanText) })
+                     nameof(CanScan), nameof(NeedsLoad), nameof(ShowHint) })
         {
             Notify(name);
         }

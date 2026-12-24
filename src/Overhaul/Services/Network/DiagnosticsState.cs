@@ -7,7 +7,7 @@ namespace Overhaul.Services.Network;
 /// <summary>Un aparato en el resumen del tráfico: quién es y con quién ha hablado.</summary>
 public sealed record TrafficRow(string Title, string Detail, IReadOnlyList<string> Peers);
 
-/// <summary>Estado de la sección Red e IoT › Diagnóstico: la prueba de conexión y la grabación del tráfico.</summary>
+/// <summary>Estado de la sección Red e IoT › Diagnóstico: la prueba de conexión y la captura del tráfico.</summary>
 public sealed class DiagnosticsState : INotifyPropertyChanged
 {
     public static DiagnosticsState Current { get; } = new();
@@ -57,25 +57,25 @@ public sealed class DiagnosticsState : INotifyPropertyChanged
         Notify(nameof(Report), nameof(HasReport), nameof(ReportTime));
     }
 
-    // ---- Grabar el tráfico ----
+    // ---- Capturar el tráfico ----
 
     public bool IsAdministrator { get; } = Elevation.IsAdministrator();
     public bool IsCapturing => TrafficCapture.IsRunning;
     public bool CanStartCapture => IsAdministrator && TrafficCapture.IsAvailable && !IsCapturing && !_isStarting && TaskManager.Current.IsIdle;
     /// <summary>
-    /// Parar y guardar la grabación no choca con las comprobaciones de Inicio (no usa nada de lo suyo): así no hay que
+    /// Parar y guardar la captura no choca con las comprobaciones de Inicio (no usa nada de lo suyo): así no hay que
     /// esperar a que terminen para pararla. Con una tarea de las de siempre (o el chequeo del equipo) sí espera.
     /// </summary>
-    private static readonly TaskLane SaveCaptureLane = new("guardar-grabacion", TaskUses.None);
+    private static readonly TaskLane SaveCaptureLane = new("guardar-captura", TaskUses.None);
 
     public bool CanStopCapture => IsCapturing && TaskManager.Current.CanStart(SaveCaptureLane);
     public bool CanToggleCapture => IsCapturing ? CanStopCapture : CanStartCapture;
-    public string CaptureButtonText => IsCapturing ? "Parar y guardar…" : "Empezar a grabar";
+    public string CaptureButtonText => IsCapturing ? "Parar y guardar…" : "Empezar a capturar";
 
-    /// <summary>Por qué no se puede grabar (sin permisos de administrador, Windows sin pktmon), o vacío.</summary>
+    /// <summary>Por qué no se puede capturar (sin permisos de administrador, Windows sin pktmon), o vacío.</summary>
     public string CaptureBlocker =>
-        !IsAdministrator ? "Para grabar el tráfico hace falta abrir Overhaul como administrador."
-        : !TrafficCapture.IsAvailable ? "Este Windows no tiene pktmon (llegó con Windows 10 de mayo de 2020): no se puede grabar el tráfico."
+        !IsAdministrator ? "Para capturar el tráfico hace falta abrir Overhaul como administrador."
+        : !TrafficCapture.IsAvailable ? "Este Windows no tiene pktmon (llegó con Windows 10 de mayo de 2020): no se puede capturar el tráfico."
         : "";
 
     public bool HasCaptureBlocker => CaptureBlocker.Length > 0;
@@ -83,11 +83,11 @@ public sealed class DiagnosticsState : INotifyPropertyChanged
     public string CaptureStatus { get; private set; } = "";
     public bool HasCaptureStatus => CaptureStatus.Length > 0;
 
-    /// <summary>El resumen de la última grabación: con quién ha hablado cada aparato.</summary>
+    /// <summary>El resumen de la última captura: con quién ha hablado cada aparato.</summary>
     public IReadOnlyList<TrafficRow> Traffic { get; private set; } = [];
     public bool HasTraffic => Traffic.Count > 0;
 
-    /// <summary>Dónde se guardó la última grabación (para abrir su carpeta).</summary>
+    /// <summary>Dónde se guardó la última captura (para abrir su carpeta).</summary>
     public string SavedCapture { get; private set; } = "";
     public bool HasSavedCapture => SavedCapture.Length > 0;
 
@@ -108,7 +108,7 @@ public sealed class DiagnosticsState : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            CaptureStatus = $"No se ha podido empezar a grabar: {ex.Message}";
+            CaptureStatus = $"No se ha podido empezar a capturar: {ex.Message}";
             Log.Warning(CaptureStatus);
         }
         finally
@@ -121,12 +121,12 @@ public sealed class DiagnosticsState : INotifyPropertyChanged
     private void ShowElapsed()
     {
         var elapsed = DateTime.Now - _captureStarted;
-        CaptureStatus = $"Grabando desde hace {(elapsed.TotalMinutes >= 1 ? $"{(int)elapsed.TotalMinutes} min {elapsed.Seconds} s" : $"{elapsed.Seconds} s")}. " +
+        CaptureStatus = $"Capturando desde hace {(elapsed.TotalMinutes >= 1 ? $"{(int)elapsed.TotalMinutes} min {elapsed.Seconds} s" : $"{elapsed.Seconds} s")}. " +
                         "Haz lo que quieras estudiar (abrir una app, encender un aparato…) y luego pulsa «Parar y guardar».";
         Notify(nameof(CaptureStatus), nameof(HasCaptureStatus));
     }
 
-    /// <summary>Para la grabación, la guarda en destination y resume con quién ha hablado cada aparato.</summary>
+    /// <summary>Para la captura, la guarda en destination y resume con quién ha hablado cada aparato.</summary>
     public async Task StopCaptureAsync(string destination)
     {
         if (!CanStopCapture) return;
@@ -134,11 +134,11 @@ public sealed class DiagnosticsState : INotifyPropertyChanged
         var network = NetworkState.Current.SelectedNetwork;
         IReadOnlyList<TrafficDevice> summary = [];
         Exception? error = null;
-        var outcome = await TaskManager.Current.RunAsync("Guardar la grabación del tráfico", async context =>
+        var outcome = await TaskManager.Current.RunAsync("Guardar la captura del tráfico", async context =>
         {
             try
             {
-                context.Report("Parando la grabación y pasándola a .pcapng…");
+                context.Report("Parando la captura y pasándola a .pcapng…");
                 await TrafficCapture.StopAsync(destination, context.Token);
                 if (network is not null)
                 {
@@ -154,7 +154,7 @@ public sealed class DiagnosticsState : INotifyPropertyChanged
 
         if (error is not null || outcome != TaskOutcome.Completed)
         {
-            CaptureStatus = $"No se ha podido guardar la grabación: {error?.Message ?? "se ha interrumpido"}";
+            CaptureStatus = $"No se ha podido guardar la captura: {error?.Message ?? "se ha interrumpido"}";
             Log.Warning(CaptureStatus);
             NotifyCapture();
             return;

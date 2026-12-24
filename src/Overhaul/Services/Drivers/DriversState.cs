@@ -22,7 +22,6 @@ public sealed record DriverRow(
     string StatusText,
     IReadOnlyList<UpdateItem> Updates)
 {
-    public bool HasStatus => StatusText.Length > 0;
     public bool HasUpdates => Updates.Count > 0;
 
     /// <summary>Los datos de más (las piezas que usan el driver, sus archivos, el identificador de hardware), en «Más datos».</summary>
@@ -82,7 +81,8 @@ public sealed class DriversState : INotifyPropertyChanged
     public bool HasError => Error.Length > 0;
 
     public bool HasUpdates => _items.Count > 0;
-    public bool HasNoUpdates => !HasUpdates;
+    /// <summary>Hasta la primera búsqueda sale «Buscar actualizaciones»; después, «Buscar otra vez».</summary>
+    public bool NeedsSearch => !HasSearched;
     public bool IsUpToDate => HasSearched && _items.Count == 0 && !_searching;
     public int SelectedCount => _items.Count(i => i.IsChecked);
     public bool CanSearch => !_scanning && !_searching && TaskManager.Current.CanStartOnline(Checks.CheckLanes.Drivers);

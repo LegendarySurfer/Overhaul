@@ -54,6 +54,10 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
     public bool IsIdle => !_busy && !_loading;
     public string Error => _error;
     public bool HasError => _error.Length > 0;
+
+    /// <summary>El error, para la cabecera, cuando no se ve «4. Grabar» (donde sale si se ve): al leer la lista, por ejemplo.</summary>
+    public string HeaderError => HasBoth ? "" : _error;
+
     public string ResultText => _result;
     public bool HasResult => _result.Length > 0;
     public bool IsAdministrator { get; } = Elevation.IsAdministrator();
@@ -201,7 +205,7 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
             {
                 Log.Warning($"Raspberry Pi: no se han podido leer los discos: {ex.Message}");
                 _disks = [];
-                _error = "No se han podido leer las tarjetas conectadas: pulsa «Volver a mirar» en «2. Tarjeta».";
+                _error = "No se han podido leer las tarjetas conectadas: pulsa «Buscar otra vez» en «2. Tarjeta».";
             }
             _allImages = images;
             Models = models;
@@ -392,7 +396,7 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
         var now = (await Task.Run(BackupDisks.Detect)).FirstOrDefault(d => d.Number == card.Number);
         if (now is null || !SameDisk(now, card))
         {
-            throw new InvalidOperationException("La tarjeta ha cambiado desde que la elegiste (otra tarjeta, o la han sacado o tocado): no se ha borrado nada. Pulsa «Volver a mirar» y vuelve a elegirla.");
+            throw new InvalidOperationException("La tarjeta ha cambiado desde que la elegiste (otra tarjeta, o la han sacado o tocado): no se ha borrado nada. Pulsa «Buscar otra vez» en «2. Tarjeta» y vuelve a elegirla.");
         }
         if (now.HostsOverhaul || now.HasWindows || now.Bus is not ("USB" or "tarjeta SD" or "tarjeta MMC")) throw new InvalidOperationException("Ese disco no se puede borrar.");
         if (now.IsReadOnly) throw new InvalidOperationException("La tarjeta está protegida contra escritura: mira la pestañita del lateral de la tarjeta o del adaptador.");
@@ -558,7 +562,7 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
         }
     }
 
-    private void NotifyChoice() => Notify(nameof(HasBoth), nameof(SummaryText), nameof(MissingText), nameof(CanWrite));
+    private void NotifyChoice() => Notify(nameof(HasBoth), nameof(HeaderError), nameof(SummaryText), nameof(MissingText), nameof(CanWrite));
 
     private void SetField<T>(ref T field, T value, [CallerMemberName] string name = "")
     {

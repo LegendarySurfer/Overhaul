@@ -58,6 +58,10 @@ public sealed partial class SelfUpdateState : INotifyPropertyChanged
     public bool IsAvailable => Status == SelfUpdateStatus.Available && _latest is not null;
     public bool CanCheck => !IsChecking;
 
+    /// <summary>Si todavía no se ha buscado nunca (el botón es «Buscar versiones nuevas»; después, «Buscar otra vez»).</summary>
+    public bool NeedsCheck => Status == SelfUpdateStatus.NotChecked;
+    public bool WasChecked => !NeedsCheck;
+
     /// <summary>Por qué este Overhaul no se puede actualizar solo (vacío si se puede).</summary>
     public string CannotUpdate { get; } = SelfUpdater.CannotUpdateReason() ?? "";
 
@@ -85,7 +89,7 @@ public sealed partial class SelfUpdateState : INotifyPropertyChanged
         SelfUpdateStatus.NoReleases => "Cuando se publique una en GitHub, aparecerá aquí.",
         SelfUpdateStatus.Offline => "Se buscará cuando vuelva la conexión.",
         SelfUpdateStatus.Failed => $"{_error} Vuelve a probar en un rato.",
-        _ => Preferences.Current.CheckForUpdates ? "" : "Pulsa «Buscar ahora» para ver si hay una versión nueva.",
+        _ => Preferences.Current.CheckForUpdates ? "" : "Pulsa «Buscar versiones nuevas» para ver si hay alguna.",
     };
 
     public bool HasDetail => Detail.Length > 0;
@@ -189,7 +193,8 @@ public sealed partial class SelfUpdateState : INotifyPropertyChanged
     private void Show(SelfUpdateStatus status)
     {
         _status = status;
-        Notify(nameof(Status), nameof(IsChecking), nameof(IsAvailable), nameof(CanInstall), nameof(CanCheck), nameof(Title), nameof(Detail),
+        Notify(nameof(Status), nameof(IsChecking), nameof(NeedsCheck), nameof(WasChecked), nameof(IsAvailable), nameof(CanInstall), nameof(CanCheck),
+            nameof(Title), nameof(Detail),
             nameof(HasDetail), nameof(Notes), nameof(HasNotes), nameof(InstallText), nameof(BarText));
     }
 

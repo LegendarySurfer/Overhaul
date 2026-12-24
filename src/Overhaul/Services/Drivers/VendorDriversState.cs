@@ -70,8 +70,9 @@ public sealed class VendorDriversState : INotifyPropertyChanged
 
     public int SelectedCount => _items.Count(i => i.IsChecked);
     private bool Busy => _searching || _installing;
-    public bool ShowSearch => _items.Count == 0;
-    public bool ShowSearchAgain => _items.Count > 0;
+    /// <summary>Hasta la primera búsqueda sale «Buscar»; después, «Buscar otra vez».</summary>
+    public bool ShowSearch => !_searched;
+    public bool ShowSearchAgain => _searched;
     public bool CanSearch => TaskManager.Current.IsIdleAndOnline && !Busy && !_loading;
     public bool ShowInstall => _items.Count > 0;
 

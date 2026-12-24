@@ -140,7 +140,7 @@ internal static class DiskCloner
         var destination = disks.FirstOrDefault(d => d.Number == request.DestinationNumber);
         if (source?.Identity != request.SourceIdentity || destination?.Identity != request.DestinationIdentity)
         {
-            throw new InvalidOperationException("Los discos han cambiado desde que los elegiste: pulsa «Volver a mirar» y elígelos otra vez.");
+            throw new InvalidOperationException("Los discos han cambiado desde que los elegiste: pulsa «Buscar otra vez» y elígelos de nuevo.");
         }
         if (destination.HasWindows) throw new InvalidOperationException("El disco de destino tiene el Windows que está en marcha: no se puede borrar.");
         if (destination.HostsOverhaul) throw new InvalidOperationException("En el disco de destino está Overhaul: no se puede borrar.");

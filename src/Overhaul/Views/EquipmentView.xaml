@@ -55,7 +55,8 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
-        <!-- Una tarjeta de la ficha: icono y título, titular opcional (licencia), bloques de datos y nota -->
+        <!-- Una tarjeta de la ficha: icono y título, titular opcional (licencia), bloques de datos y nota. El titular lleva el
+             fondo y el icono del color de su tono y el texto en el color normal (en oscuro, en amarillo no se leería bien). -->
         <DataTemplate x:Key="SheetSectionTemplate">
             <Border Style="{StaticResource Card}" Grid.IsSharedSizeScope="True">
                 <StackPanel>
@@ -117,22 +118,28 @@
                     <Setter TargetName="Headline" Property="Background" Value="{DynamicResource SystemFillColorSuccessBackgroundBrush}" />
                     <Setter TargetName="HeadlineIcon" Property="Text" Value="&#xE930;" />
                     <Setter TargetName="HeadlineIcon" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
-                    <Setter TargetName="HeadlineText" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding HeadlineTone}" Value="Warning">
                     <Setter TargetName="Headline" Property="Background" Value="{DynamicResource SystemFillColorCautionBackgroundBrush}" />
                     <Setter TargetName="HeadlineIcon" Property="Text" Value="&#xE7BA;" />
                     <Setter TargetName="HeadlineIcon" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
-                    <Setter TargetName="HeadlineText" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding HeadlineTone}" Value="Bad">
                     <Setter TargetName="Headline" Property="Background" Value="{DynamicResource SystemFillColorCriticalBackgroundBrush}" />
                     <Setter TargetName="HeadlineIcon" Property="Text" Value="&#xEA39;" />
                     <Setter TargetName="HeadlineIcon" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
-                    <Setter TargetName="HeadlineText" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
+
+        <!-- Una lista que, vacía, no ocupa sitio (ni su margen): así una tarjeta sin detalles ni datos no queda con aire de más -->
+        <Style x:Key="HiddenWhenEmpty" TargetType="ItemsControl" BasedOn="{StaticResource {x:Type ItemsControl}}">
+            <Style.Triggers>
+                <Trigger Property="HasItems" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
 
         <!-- Una fila del historial: se pulsa para ver ese chequeo arriba -->
         <Style x:Key="HistoryRow" TargetType="Button">
@@ -175,39 +182,62 @@
         <StackPanel DataContext="{x:Static health:HealthState.Current}"
                     Visibility="{Binding IsChecked, ElementName=HealthTab, Converter={StaticResource BoolToVisibility}}">
 
-            <!-- Cabecera -->
+            <!-- Cabecera: icono, título y cuándo fue el último chequeo, con el botón; la explicación debajo, a todo el ancho -->
             <Border x:Name="HealthHeader" Style="{StaticResource Card}">
                 <StackPanel>
                     <DockPanel>
-                        <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="Comprobar ahora"
-                                Style="{StaticResource AccentButtonStyle}" Click="CheckHealth_Click"
-                                IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Estado del equipo" Style="{StaticResource SubtitleTextBlockStyle}" />
-                            <TextBlock Text="{Binding LastCheckText}" Style="{StaticResource SecondaryText}" Margin="0,4,0,0" />
-                            <TextBlock Style="{StaticResource SecondaryText}" Margin="0,8,0,0"
-                                       Text="El chequeo tarda alrededor de un minuto (30 segundos con el procesador al 100 %), no modifica nada y se guarda en el USB. Cada dato se compara con el chequeo anterior." />
+                        <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                            <Border Style="{StaticResource IconBackdrop}" />
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xE9D9;" HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                        </Grid>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                            <Button Content="Hacer el chequeo" Style="{StaticResource AccentButtonStyle}" Click="CheckHealth_Click"
+                                    IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
+                        </StackPanel>
+                        <StackPanel Margin="12,0,0,0">
+                            <TextBlock Text="Chequeo del equipo" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <TextBlock Text="{Binding LastCheckText}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" />
                         </StackPanel>
                     </DockPanel>
 
-                    <!-- Viendo un chequeo antiguo del historial -->
-                    <Border Margin="0,12,0,0" Padding="12,8" CornerRadius="6" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
-                            Visibility="{Binding IsShowingOld, Converter={StaticResource BoolToVisibility}}">
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="Volver al último" Click="ShowLatest_Click" VerticalAlignment="Center" />
-                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE81C;" FontSize="14"
-                                       VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <TextBlock Text="{Binding ShownText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
-                        </DockPanel>
-                    </Border>
+                    <StackPanel Margin="44,10,0,0">
+                        <TextBlock Style="{StaticResource SecondaryText}"
+                                   Text="El chequeo tarda alrededor de un minuto (30 segundos con el procesador al 100 %), no modifica nada y se guarda en el USB. Cada dato se compara con el chequeo anterior." />
+                        <!-- Sin ningún chequeo guardado, qué hay que pulsar -->
+                        <TextBlock Text="Pulsa «Hacer el chequeo» para ver el estado de los discos, la memoria, el procesador, la gráfica y lo demás."
+                                   Margin="0,8,0,0" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasReport}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <!-- Viendo un chequeo antiguo del historial -->
+                        <Border Margin="0,12,0,0" Padding="12,8" CornerRadius="6" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                Visibility="{Binding IsShowingOld, Converter={StaticResource BoolToVisibility}}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Volver al último" Click="ShowLatest_Click" VerticalAlignment="Center" />
+                                <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE81C;" FontSize="14"
+                                           VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <TextBlock Text="{Binding ShownText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+                            </DockPanel>
+                        </Border>
+                    </StackPanel>
                 </StackPanel>
             </Border>
 
-            <!-- Un bloque por componente -->
-            <ItemsControl ItemsSource="{Binding Components}" Focusable="False" Margin="0,12,0,0">
+            <!-- Un bloque por componente (el hueco va encima de cada uno: así es siempre de 12, también antes de la prueba de memoria) -->
+            <ItemsControl ItemsSource="{Binding Components}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
                             <StackPanel>
                                 <DockPanel>
                                     <Grid Width="32" Height="32" DockPanel.Dock="Left">
@@ -226,7 +256,8 @@
                                 <StackPanel Margin="44,8,0,0">
                                     <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
 
-                                    <ItemsControl ItemsSource="{Binding Details}" Focusable="False" Margin="0,6,0,0">
+                                    <ItemsControl ItemsSource="{Binding Details}" Focusable="False" Margin="0,6,0,0"
+                                                  Style="{StaticResource HiddenWhenEmpty}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <DockPanel Margin="0,2,0,0">
@@ -240,7 +271,7 @@
 
                                     <!-- Datos medidos y cambio respecto al chequeo anterior -->
                                     <ItemsControl ItemsSource="{Binding Metrics}" Focusable="False" Margin="0,10,0,0"
-                                                  Grid.IsSharedSizeScope="True">
+                                                  Grid.IsSharedSizeScope="True" Style="{StaticResource HiddenWhenEmpty}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <Grid Margin="0,3,0,0">
@@ -252,8 +283,19 @@
                                                     <TextBlock Text="{Binding Name}" Margin="0,0,24,0"
                                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                                     <TextBlock Grid.Column="1" Text="{Binding Text}" FontWeight="SemiBold" Margin="0,0,24,0" />
-                                                    <TextBlock Grid.Column="2" Text="{Binding Change}" TextWrapping="Wrap"
-                                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                    <!-- El cambio respecto al chequeo anterior: en gris y, si ha empeorado, en el color de aviso -->
+                                                    <TextBlock Grid.Column="2" Text="{Binding Change}" TextWrapping="Wrap">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsWorse}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
                                                 </Grid>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
@@ -265,18 +307,27 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <!-- Prueba completa de memoria -->
+            <!-- Prueba completa de memoria: como las tarjetas de los componentes (icono, título y la última prueba), con
+                 el botón arriba a la derecha y la explicación debajo, a todo el ancho -->
             <Border Style="{StaticResource Card}" Margin="0,12,0,0">
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Programar prueba de memoria…"
-                            Click="MemoryTest_Click" />
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="Prueba completa de memoria" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                                   Text="El chequeo no puede revisar toda la RAM con Windows en marcha. El Diagnóstico de memoria de Windows la revisa entera al reiniciar (de 15 a 30 minutos); su resultado aparecerá en el siguiente chequeo." />
-                        <TextBlock Text="{Binding MemoryTestText}" TextWrapping="Wrap" Margin="0,6,0,0" />
-                    </StackPanel>
-                </DockPanel>
+                <StackPanel>
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                            <Border Style="{StaticResource IconBackdrop}" />
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xEEA0;" HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                        </Grid>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                            <Button Content="Programar prueba de memoria…" Click="MemoryTest_Click" />
+                        </StackPanel>
+                        <StackPanel Margin="12,0,0,0">
+                            <TextBlock Text="Prueba completa de memoria" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="{Binding MemoryTestText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource SecondaryText}" Margin="44,10,0,0"
+                               Text="El chequeo no puede revisar toda la RAM con Windows en marcha. El Diagnóstico de memoria de Windows la revisa entera al reiniciar (de 15 a 30 minutos); su resultado aparecerá en el siguiente chequeo." />
+                </StackPanel>
             </Border>
 
             <!-- Historial -->
@@ -326,55 +377,66 @@
         <!-- ===== Ficha y licencia ===== -->
         <StackPanel Visibility="{Binding IsChecked, ElementName=SheetTab, Converter={StaticResource BoolToVisibility}}">
 
-            <!-- Cabecera: título y botones en una fila; el texto debajo, a todo el ancho -->
+            <!-- Cabecera: icono, título y estado, con los botones; el texto debajo, a todo el ancho. Al abrir la pestaña no se
+                 lee nada: hasta leerla, el botón de acento es «Leer la ficha»; después, «Guardar informe» (y el ↻ vuelve a leer). -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                            <Button x:Name="RefreshButton" Margin="0,0,8,0" Click="RefreshSheet_Click" ToolTip="Volver a leer el equipo"
-                                    AutomationProperties.Name="Volver a leer el equipo">
+                        <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                            <Border Style="{StaticResource IconBackdrop}" />
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xE9F9;" HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                        </Grid>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                            <Button x:Name="RefreshButton" Margin="0,0,8,0" Click="RefreshSheet_Click" ToolTip="Volver a leer"
+                                    AutomationProperties.Name="Volver a leer"
+                                    Visibility="{Binding Visibility, ElementName=SheetContent}">
                                 <TextBlock Style="{StaticResource IconText}" Text="&#xE72C;" FontSize="14" />
                             </Button>
-                            <Button Margin="0,0,8,0" Click="OpenReports_Click" AutomationProperties.Name="Abrir carpeta del equipo">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Style="{StaticResource IconText}" Text="&#xE838;" FontSize="14" />
-                                    <TextBlock Text="Abrir carpeta del equipo" Margin="8,0,0,0" />
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="SaveReportButton" Style="{StaticResource AccentButtonStyle}" Click="SaveReport_Click"
-                                    AutomationProperties.Name="Guardar informe">
+                            <Button x:Name="SaveReportButton" Click="SaveReport_Click" AutomationProperties.Name="Guardar informe">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource IconText}" Text="&#xE74E;" FontSize="14" />
                                     <TextBlock Text="Guardar informe" Margin="8,0,0,0" />
                                 </StackPanel>
                             </Button>
+                            <Button x:Name="LoadSheetButton" Content="Leer la ficha" Style="{StaticResource AccentButtonStyle}"
+                                    Margin="8,0,0,0" Click="RefreshSheet_Click" />
                         </StackPanel>
-                        <TextBlock Text="Ficha del equipo" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" Margin="0,0,16,0" />
+                        <StackPanel Margin="12,0,0,0">
+                            <TextBlock Text="Ficha del equipo" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <TextBlock x:Name="SheetStatus" Text="Sin leer todavía." Style="{StaticResource SecondaryText}" Margin="0,2,0,0" />
+                        </StackPanel>
                     </DockPanel>
-                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,8,0,0"
-                               Text="Todo el hardware de este equipo y su licencia de Windows. «Guardar informe» crea en el USB una página web con la ficha y el último chequeo del estado (sustituye a la anterior), para verla en cualquier navegador, imprimirla o guardarla como PDF." />
-                    <DockPanel Margin="0,6,0,0">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE72E;" FontSize="12"
-                                   VerticalAlignment="Top" Margin="0,2,8,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                        <TextBlock Style="{StaticResource SecondaryText}"
-                                   Text="El informe no lleva datos personales (los marcados con el candado: claves, números de serie, MAC, IP y nombre del equipo), así que puedes enseñarlo o enviarlo, por ejemplo al vender el equipo." />
-                    </DockPanel>
-                    <TextBlock x:Name="ReportStatus" Style="{StaticResource SecondaryText}" Margin="0,8,0,0" Visibility="Collapsed" />
-                </StackPanel>
-            </Border>
 
-            <!-- Sin leer (al abrir la pestaña no se lee nada) y mientras se lee -->
-            <Border x:Name="SheetLoading" Style="{StaticResource Card}" Margin="0,12,0,0">
-                <DockPanel>
-                    <Button x:Name="LoadSheetButton" DockPanel.Dock="Right" Content="Leer la ficha" Style="{StaticResource AccentButtonStyle}"
-                            VerticalAlignment="Center" Margin="16,0,0,0" Click="RefreshSheet_Click" />
-                    <StackPanel>
-                        <TextBlock x:Name="SheetLoadingText" TextWrapping="Wrap" VerticalAlignment="Center"
-                                   Text="Pulsa «Leer la ficha» para ver todo el hardware de este equipo y su licencia de Windows." />
-                        <ProgressBar x:Name="SheetLoadingBar" IsIndeterminate="True" Width="320" HorizontalAlignment="Left" Margin="0,12,0,0"
-                                     Visibility="Collapsed" />
+                    <StackPanel Margin="44,10,0,0">
+                        <TextBlock Style="{StaticResource SecondaryText}"
+                                   Text="Todo el hardware de este equipo y su licencia de Windows. «Guardar informe» crea en el USB una página web con la ficha y el último chequeo del estado (sustituye a la anterior), para verla en cualquier navegador, imprimirla o guardarla como PDF." />
+                        <DockPanel Margin="0,6,0,0">
+                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE72E;" FontSize="12"
+                                       VerticalAlignment="Top" Margin="0,2,8,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Style="{StaticResource SecondaryText}"
+                                       Text="El informe no lleva datos personales (los marcados con el candado: claves, números de serie, MAC, IP y nombre del equipo), así que puedes enseñarlo o enviarlo, por ejemplo al vender el equipo." />
+                        </DockPanel>
+
+                        <!-- Sin leer, lo que hay que pulsar; mientras se lee, el progreso -->
+                        <StackPanel x:Name="SheetLoading">
+                            <TextBlock x:Name="SheetLoadingText" TextWrapping="Wrap" Margin="0,10,0,0"
+                                       Text="Pulsa «Leer la ficha» para ver todo el hardware de este equipo y su licencia de Windows." />
+                            <ProgressBar x:Name="SheetLoadingBar" IsIndeterminate="True" Width="320" HorizontalAlignment="Left" Margin="0,14,0,0"
+                                         Visibility="Collapsed" />
+                        </StackPanel>
+                        <views:Note x:Name="SheetError" Tone="Error" Margin="0,10,0,0" />
+
+                        <!-- Dónde se ha guardado el informe (o por qué no) y la carpeta donde están los de este equipo -->
+                        <views:Note x:Name="ReportStatus" Tone="Success" Margin="0,10,0,0" />
+                        <Button Margin="0,12,0,0" HorizontalAlignment="Left" Click="OpenReports_Click" AutomationProperties.Name="Abrir carpeta del equipo">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE838;" FontSize="14" />
+                                <TextBlock Text="Abrir carpeta del equipo" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
-                </DockPanel>
+                </StackPanel>
             </Border>
 
             <!-- La ficha -->

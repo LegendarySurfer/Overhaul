@@ -92,7 +92,13 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
     public bool CanRemove => SelectedCount > 0 && !IsScanning && TaskManager.Current.IsIdle;
     public bool CanChangeSelection => _items.Count > 0 && TaskManager.Current.IsIdle;
     public bool CanRescan => !IsScanning && TaskManager.Current.IsIdle;
-    public string RescanText => IsScanned ? "Volver a mirar" : "Buscar apps";
+
+    /// <summary>Sin buscar todavía: arriba sale «Buscar apps» (en acento); después, «Buscar otra vez» y «Quitar».</summary>
+    public bool NeedsScan => !IsScanned;
+
+    /// <summary>«Pulsa «Buscar apps»…», al final del texto, mientras no se ha buscado (ni se está buscando).</summary>
+    public bool ShowHint => !IsScanned && !IsScanning && !HasError;
+
     public string RemoveText => SelectedCount > 0 ? $"Quitar {SelectedCount}" : "Quitar";
 
     /// <summary>El botón Quitar, para el Narrador: «Quitar 4» solo no dice qué quita.</summary>
@@ -105,11 +111,17 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
 
     public IReadOnlyList<string> SelectedNames => _items.Where(i => i.IsChecked).Select(i => i.Name).ToList();
 
+    /// <summary>
+    /// La línea de estado bajo el título. Vacía mientras no se ha buscado: lo que hay que hacer sale al final del texto
+    /// («Pulsa «Buscar apps»…») y, mientras busca, la barra de «Mirando qué apps hay instaladas…».
+    /// </summary>
     public string SummaryText =>
         HasError && !IsScanning ? "No se ha podido mirar qué apps hay en este equipo."
-        : !IsScanned ? (IsScanning ? "Mirando qué apps de serie hay en este equipo…" : "Pulsa «Buscar apps» para ver qué apps de serie hay en este equipo.")
+        : !IsScanned ? ""
         : _items.Count == 0 ? "No queda ninguna de las apps de serie que Overhaul sabe quitar."
         : $"{MachineInfo.Plural(_items.Count, "app de serie", "apps de serie")} en este equipo; {MachineInfo.Plural(SelectedCount, "marcada", "marcadas")} para quitar.";
+
+    public bool HasSummaryText => SummaryText.Length > 0;
 
     // ---- Apps sugeridas ----
 
@@ -438,7 +450,7 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
     private void NotifySelection()
     {
         foreach (var name in new[] { nameof(SelectedCount), nameof(CanRemove), nameof(CanChangeSelection), nameof(CanRescan), nameof(RemoveText),
-                     nameof(RemoveSpokenText), nameof(SummaryText), nameof(CanBlockSuggestions) })
+                     nameof(RemoveSpokenText), nameof(SummaryText), nameof(HasSummaryText), nameof(CanBlockSuggestions) })
         {
             Notify(name);
         }
@@ -446,7 +458,11 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
 
     private void NotifyAll()
     {
-        foreach (var name in new[] { nameof(Groups), nameof(IsScanning), nameof(IsScanned), nameof(Error), nameof(HasError), nameof(RescanText) }) Notify(name);
+        foreach (var name in new[] { nameof(Groups), nameof(IsScanning), nameof(IsScanned), nameof(Error), nameof(HasError), nameof(NeedsScan),
+                     nameof(ShowHint) })
+        {
+            Notify(name);
+        }
         NotifySelection();
     }
 

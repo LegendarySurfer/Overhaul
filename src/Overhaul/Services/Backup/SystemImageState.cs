@@ -9,7 +9,7 @@ namespace Overhaul.Services.Backup;
 
 /// <summary>
 /// Estado de Backup › Imagen del sistema: este Windows, lo que ocupará su imagen, dónde se puede guardar y crearla. No lee
-/// nada al abrir la pestaña: al pulsar «Preparar».
+/// nada al abrir la pestaña: al pulsar «Ver los discos».
 /// </summary>
 public sealed class SystemImageState : INotifyPropertyChanged
 {
@@ -52,7 +52,7 @@ public sealed class SystemImageState : INotifyPropertyChanged
     public bool IsIdle => !_busy && !_loading;
     public string Error => _error;
     public bool HasError => _error.Length > 0;
-    /// <summary>Lo que ha fallado al crear la imagen (los de «Preparar» van en Error).</summary>
+    /// <summary>Lo que ha fallado al crear la imagen (los de «Ver los discos» van en Error).</summary>
     public string CreateError => _createError;
     public bool HasCreateError => _createError.Length > 0;
     public string ResultText => _result;
@@ -83,7 +83,7 @@ public sealed class SystemImageState : INotifyPropertyChanged
         if (_resultFolder.Length > 0 && Directory.Exists(_resultFolder)) Explorer.OpenFolder(_resultFolder);
     }
 
-    /// <summary>Lee este Windows y los discos donde se puede guardar la imagen (al pulsar «Preparar» o «Volver a mirar»).</summary>
+    /// <summary>Lee este Windows y los discos donde se puede guardar la imagen (al pulsar «Ver los discos» o «Buscar otra vez»).</summary>
     public async Task LoadAsync()
     {
         if (_loading || _busy) return;
@@ -138,7 +138,7 @@ public sealed class SystemImageState : INotifyPropertyChanged
             : $"La imagen ocupará unos {ByteSize.Amount(low)} a {ByteSize.Amount(high)} (lo usado, comprimido) y tardará {Duration(copied)}, más o menos.";
 
         var notes = new List<string>();
-        if (used == 0) notes.Add($"No se ha podido leer lo que hay usado en {systemLetter}: pulsa «Volver a mirar».");
+        if (used == 0) notes.Add($"No se ha podido leer lo que hay usado en {systemLetter}: pulsa «Buscar otra vez».");
         if (windows.Architecture != "64 bits") notes.Add($"Este Windows es de {windows.Architecture}: la imagen solo se puede hacer de un Windows de 64 bits.");
         if (!IsAdministrator) notes.Add("Para crear la imagen hay que abrir Overhaul como administrador.");
         notes.Add($"Solo se copia {systemLetter}: lo que tengas en otros discos o particiones no va en la imagen. Los archivos de OneDrive que " +
@@ -241,7 +241,7 @@ public sealed class SystemImageState : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Justo antes de empezar, que siga habiendo sitio (desde «Preparar» puede haber cambiado).</summary>
+    /// <summary>Justo antes de empezar, que siga habiendo sitio (desde «Ver los discos» puede haber cambiado).</summary>
     private void CheckRoom(string destination, bool split)
     {
         var free = new DriveInfo(destination).AvailableFreeSpace;

@@ -154,11 +154,17 @@ public sealed class DiskCheckState : INotifyPropertyChanged
         $"Para que Windows revise y repare {Join(ScheduledLetters)} antes de arrancar. Puede tardar unos minutos (más en discos " +
         "duros grandes): no apagues el equipo mientras tanto.";
 
+    /// <summary>La línea de estado bajo el título. Sin mirar los discos, vacía: lo que hay que hacer sale al final del texto.</summary>
     public string SummaryText =>
-        !IsLoaded ? (_loading ? "Mirando qué discos hay…" : "Pulsa «Revisar todos» para buscar errores en los discos.")
+        !IsLoaded ? (_loading ? "Mirando qué discos hay…" : "")
         : Items.Count == 0 ? "No hay ningún disco que revisar (los USB y las tarjetas no salen)."
         : Items.Any(i => i.NeedsRepair) ? "Hay discos con errores: repáralos al reiniciar el equipo."
         : $"{MachineInfo.Plural(Items.Count, "disco", "discos")} en este equipo.";
+
+    public bool HasSummaryText => SummaryText.Length > 0;
+
+    /// <summary>«Pulsa «Revisar todos»…», al final del texto, mientras no se han mirado los discos.</summary>
+    public bool ShowHint => !IsLoaded && !_loading;
 
     public string Result { get; private set; } = "";
     public bool HasResult => Result.Length > 0;
@@ -591,7 +597,8 @@ public sealed class DiskCheckState : INotifyPropertyChanged
 
     private void NotifyActions()
     {
-        foreach (var name in new[] { nameof(CanScan), nameof(CanRepair), nameof(RestartPending), nameof(RestartText), nameof(SummaryText) })
+        foreach (var name in new[] { nameof(CanScan), nameof(CanRepair), nameof(RestartPending), nameof(RestartText), nameof(SummaryText),
+                     nameof(HasSummaryText), nameof(ShowHint) })
         {
             Notify(name);
         }

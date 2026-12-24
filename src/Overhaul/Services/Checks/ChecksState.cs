@@ -75,17 +75,13 @@ public sealed class CheckItem : INotifyPropertyChanged
 
     public bool HasRunNote => RunNote.Length > 0;
 
-    public string RunText => Key switch
-    {
-        CheckResults.Store => "Mirar",
-        "espacio" or "licencia" or "antivirus" => "Volver a mirar",
-        _ => "Comprobar",
-    };
+    /// <summary>«Comprobar» en todas las filas; la Store, «Mirar» (solo mira su cola, sin buscar nada).</summary>
+    public string RunText => Key == CheckResults.Store ? "Mirar" : "Comprobar";
 
     public string RunToolTip => Key switch
     {
         CheckResults.Store => "Mira qué tiene la Store en su cola, sin instalar nada",
-        "espacio" or "licencia" or "antivirus" => "Lo vuelve a mirar ahora",
+        "espacio" or "licencia" or "antivirus" => "Lo vuelve a comprobar ahora",
         _ => "Lo comprueba desde aquí, sin salir de Inicio (si choca con otra comprobación, espera a que termine)",
     };
 

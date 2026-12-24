@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using Overhaul.Services;
+using Overhaul.Services.Checks;
 using Overhaul.Services.Health;
 using Overhaul.Services.Sheet;
 
@@ -12,10 +13,33 @@ public partial class EquipmentView : UserControl
 {
     private MachineSheet? _sheet;
 
+    /// <summary>Al crearse la vista (ver OpenSheet), leer la ficha: se ha llegado con «Ver ficha completa».</summary>
+    private static bool _readSheetOnOpen;
+
     public EquipmentView()
     {
         InitializeComponent();
         TabRequest.Apply(this);
+
+        var readSheet = _readSheetOnOpen && SheetTab.IsChecked == true;
+        _readSheetOnOpen = false;
+        if (readSheet) Loaded += ReadSheetOnce;
+    }
+
+    /// <summary>
+    /// «Ver ficha completa» de Inicio: va a Equipo › Ficha y licencia y la lee, como si se pulsara «Leer la ficha» (el
+    /// usuario ya ha pulsado un botón que dice «Ver»). Al abrir la pestaña de cualquier otra forma no se lee nada.
+    /// </summary>
+    public static void OpenSheet(FrameworkElement from)
+    {
+        _readSheetOnOpen = true;
+        TabRequest.Open(from, Sections.Equipment, nameof(SheetTab));
+    }
+
+    private async void ReadSheetOnce(object sender, RoutedEventArgs e)
+    {
+        Loaded -= ReadSheetOnce;
+        if (_sheet is null) await LoadSheetAsync(reload: false);
     }
 
     private async void CheckHealth_Click(object sender, RoutedEventArgs e)
@@ -62,9 +86,11 @@ public partial class EquipmentView : UserControl
 
     private async Task LoadSheetAsync(bool reload)
     {
-        SheetContent.Visibility = Visibility.Collapsed;
+        ShowSheet(false);
+        SheetStatus.Text = "Leyendo el hardware y la licencia de Windows…";
+        SheetError.Text = "";
         SheetLoading.Visibility = Visibility.Visible;
-        SheetLoadingText.Text = "Leyendo el hardware y la licencia de Windows…";
+        SheetLoadingText.Visibility = Visibility.Collapsed;
         SheetLoadingBar.Visibility = Visibility.Visible;
         LoadSheetButton.Visibility = Visibility.Collapsed;
         RefreshButton.IsEnabled = SaveReportButton.IsEnabled = false;
@@ -78,13 +104,15 @@ public partial class EquipmentView : UserControl
             LicenseCard.Content = _sheet.License;
             SectionList.ItemsSource = _sheet.Sections;
             SheetLoading.Visibility = Visibility.Collapsed;
-            SheetContent.Visibility = Visibility.Visible;
+            SheetStatus.Text = $"Leída {CheckItem.When(_sheet.ReadAt)}.";
+            ShowSheet(true);
         }
         catch (Exception ex)
         {
             Log.Error("No se ha podido leer la ficha del equipo", ex);
-            SheetLoadingText.Text = $"No se ha podido leer la ficha del equipo: {ex.Message}";
-            SheetLoadingBar.Visibility = Visibility.Collapsed;
+            SheetStatus.Text = "No se ha podido leer.";
+            SheetError.Text = $"No se ha podido leer la ficha del equipo: {ex.Message}";
+            SheetLoading.Visibility = Visibility.Collapsed;
             LoadSheetButton.Content = "Reintentar";
             LoadSheetButton.Visibility = Visibility.Visible;
         }
@@ -92,6 +120,17 @@ public partial class EquipmentView : UserControl
         {
             RefreshButton.IsEnabled = SaveReportButton.IsEnabled = true;
         }
+    }
+
+    /// <summary>
+    /// Enseña u oculta la ficha. Con la ficha a la vista, lo siguiente es guardar el informe: «Guardar informe» pasa a ser
+    /// el botón de acento (antes lo es «Leer la ficha»). El botón de volver a leer sale con la ficha (enlazado en el XAML).
+    /// </summary>
+    private void ShowSheet(bool shown)
+    {
+        SheetContent.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+        if (shown) SaveReportButton.Style = (Style)FindResource("AccentButtonStyle");
+        else SaveReportButton.ClearValue(StyleProperty);
     }
 
     /// <summary>Guarda la ficha (con el último chequeo) como página web en el USB y la abre en el navegador.</summary>
@@ -105,16 +144,16 @@ public partial class EquipmentView : UserControl
             var path = await Task.Run(() => SheetReport.Save(sheet, health));
             Log.Success($"Ficha del equipo guardada en {path}.");
 
+            ReportStatus.Tone = NoteTone.Success;
             ReportStatus.Text = $"Guardada en datos\\equipos\\{sheet.MachineId}\\{Path.GetFileName(path)}";
-            ReportStatus.Visibility = Visibility.Visible;
             WindowPin.LetOthersInFront();
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
         }
         catch (Exception ex)
         {
             Log.Error("No se ha podido guardar la ficha del equipo", ex);
+            ReportStatus.Tone = NoteTone.Error;
             ReportStatus.Text = $"No se ha podido guardar: {ex.Message}";
-            ReportStatus.Visibility = Visibility.Visible;
         }
         finally
         {

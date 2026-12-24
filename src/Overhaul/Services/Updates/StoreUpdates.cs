@@ -242,6 +242,7 @@ public sealed class StoreUpdatesState : INotifyPropertyChanged
         if (!CanRequest) return;
         _requesting = true;
         Notify(nameof(CanRequest));
+        Notify(nameof(IsRequesting));
         try
         {
             await RequestCoreAsync();
@@ -250,6 +251,7 @@ public sealed class StoreUpdatesState : INotifyPropertyChanged
         {
             _requesting = false;
             Notify(nameof(CanRequest));
+            Notify(nameof(IsRequesting));
         }
     }
 
@@ -315,10 +317,10 @@ public sealed class StoreUpdatesState : INotifyPropertyChanged
                 else Log.Success($"Microsoft Store: {summary}");
                 break;
             case TaskOutcome.Cancelled:
-                SetResult("Has dejado de seguirlas, pero la Store continúa en segundo plano («Ver en la Store»).", false);
+                SetResult("Has dejado de seguirlas, pero la Store continúa en segundo plano («Abrir la Store»).", false);
                 break;
             default:
-                SetResult($"No se ha podido hablar con la Store ({error.TrimEnd('.')}). Ábrela con «Ver en la Store» y pulsa «Obtener actualizaciones».", false);
+                SetResult($"No se ha podido hablar con la Store ({error.TrimEnd('.')}). Ábrela con «Abrir la Store» y pulsa «Obtener actualizaciones».", false);
                 break;
         }
     }

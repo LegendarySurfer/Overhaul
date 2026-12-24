@@ -6,9 +6,41 @@
              xmlns:views="clr-namespace:Overhaul.Views">
 
     <UserControl.Resources>
-        <!-- Un grupo de actualizaciones (de Windows o de apps): nombre, explicación y una casilla por actualización -->
+        <!-- Lo que ha encontrado cada tarjeta, en el color normal. Al día, lo dice en su lugar un aviso de «bien» (views:Note). -->
+        <Style x:Key="StatusText" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsUpToDate}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Cómo ha ido una actualización al instalarla: el icono dice si bien, si falta reiniciar o si ha fallado -->
+        <Style x:Key="ResultNote" TargetType="views:Note" BasedOn="{StaticResource {x:Type views:Note}}">
+            <Setter Property="Tone" Value="Info" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="Installed">
+                    <Setter Property="Tone" Value="Success" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="NeedsReboot">
+                    <Setter Property="Tone" Value="Warning" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Failed">
+                    <Setter Property="Tone" Value="Error" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Un grupo de actualizaciones (de Windows o de apps): nombre, explicación y una casilla por actualización. Abajo
+             deja 12 y no 20: la última fila ya trae 8 debajo. -->
         <DataTemplate x:Key="UpdateGroupTemplate">
-            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16,20,8">
+            <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="20,20,20,12">
                 <StackPanel>
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Style="{StaticResource SecondaryText}" />
@@ -24,26 +56,12 @@
                                         <StackPanel>
                                             <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
                                             <WrapPanel Margin="0,2,0,0">
-                                                <TextBlock Text="{Binding Detail}" FontSize="12" Margin="0,0,10,0" TextWrapping="Wrap"
-                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                                                <TextBlock x:Name="Result" Text="{Binding Result}" FontSize="12" FontWeight="SemiBold"
-                                                           TextWrapping="Wrap"
-                                                           Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}" />
+                                                <TextBlock Text="{Binding Detail}" Style="{StaticResource DetailText}" Margin="0,0,10,0" />
+                                                <views:Note Text="{Binding Result}" Style="{StaticResource ResultNote}" />
                                             </WrapPanel>
                                         </StackPanel>
                                     </CheckBox>
                                 </Border>
-                                <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding State}" Value="Installed">
-                                        <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding State}" Value="NeedsReboot">
-                                        <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding State}" Value="Failed">
-                                        <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
-                                    </DataTrigger>
-                                </DataTemplate.Triggers>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -84,7 +102,8 @@
         <Border Style="{StaticResource Card}" Margin="0,0,0,12" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
                 Visibility="{Binding RebootPending, Converter={StaticResource BoolToVisibility}}">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Reiniciar ahora" Style="{StaticResource AccentButtonStyle}" VerticalAlignment="Center"
+                <!-- Sin acento: el fondo del aviso ya llama la atención, y el azul queda para lo siguiente de la tarjeta de abajo -->
+                <Button DockPanel.Dock="Right" Content="Reiniciar ahora" VerticalAlignment="Center"
                         Click="Reboot_Click" IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
                 <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE7E8;" FontSize="20" VerticalAlignment="Top"
                            Margin="0,2,14,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
@@ -96,61 +115,61 @@
             </DockPanel>
         </Border>
 
-        <!-- Windows Update -->
+        <!-- Windows Update. En la fila de arriba, solo el icono, el título y los botones; lo demás va debajo, a todo el ancho
+             (si no, con una ventana estrecha se queda en una columna junto a los botones). -->
         <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                    <Button Margin="0,0,8,0" Click="OpenSettings_Click" ToolTip="Abrir Windows Update en Configuración"
-                            AutomationProperties.Name="Abrir en Configuración">
-                        <TextBlock Style="{StaticResource IconText}" Text="&#xE713;" FontSize="14" />
-                    </Button>
-                    <Button Content="Buscar actualizaciones" Style="{StaticResource AccentButtonStyle}" Click="Search_Click"
-                            AutomationProperties.Name="Buscar actualizaciones de Windows"
-                            IsEnabled="{Binding CanSearch}" Visibility="{Binding HasNoUpdates, Converter={StaticResource BoolToVisibility}}" />
-                    <Button Content="Buscar otra vez" Margin="0,0,8,0" Click="Search_Click"
-                            AutomationProperties.Name="Buscar otra vez actualizaciones de Windows"
-                            IsEnabled="{Binding CanSearch}" Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
-                    <Button Content="{Binding InstallText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110" Click="Install_Click"
-                            IsEnabled="{Binding CanInstall}" Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
-                </StackPanel>
-                <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
-                    <Border Style="{StaticResource IconBackdrop}" />
-                    <TextBlock Style="{StaticResource IconText}" Text="&#xE895;" HorizontalAlignment="Center"
-                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                </Grid>
-                <StackPanel Margin="12,0,16,0">
-                    <TextBlock Text="Windows Update" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock Text="{Binding SummaryText}" Margin="0,4,0,0" TextWrapping="Wrap">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsUpToDate}" Value="True">
-                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
-                                        <Setter Property="FontWeight" Value="SemiBold" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+            <StackPanel>
+                <DockPanel>
+                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                        <Border Style="{StaticResource IconBackdrop}" />
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE895;" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    </Grid>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                        <Button Click="OpenSettings_Click" ToolTip="Abrir Windows Update en Configuración"
+                                AutomationProperties.Name="Abrir en Configuración">
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xE713;" FontSize="14" />
+                        </Button>
+                        <Button Content="Buscar actualizaciones" Style="{StaticResource AccentButtonStyle}" Margin="8,0,0,0" Click="Search_Click"
+                                AutomationProperties.Name="Buscar actualizaciones de Windows"
+                                IsEnabled="{Binding CanSearch}" Visibility="{Binding NeedsSearch, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Margin="8,0,0,0" Click="Search_Click" AutomationProperties.Name="Buscar otra vez actualizaciones de Windows"
+                                IsEnabled="{Binding CanSearch}" Visibility="{Binding HasSearched, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE72C;" FontSize="14" />
+                                <TextBlock Text="Buscar otra vez" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </Button>
+                        <Button Content="{Binding InstallText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110" Margin="8,0,0,0"
+                                Click="Install_Click" IsEnabled="{Binding CanInstall}"
+                                Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                    <TextBlock Text="Windows Update" Style="{StaticResource SubtitleTextBlockStyle}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                </DockPanel>
+
+                <StackPanel Margin="44,10,0,0">
+                    <TextBlock Text="{Binding SummaryText}" Style="{StaticResource StatusText}" />
+                    <views:Note Tone="Success" Text="{Binding SummaryText}"
+                                Visibility="{Binding IsUpToDate, Converter={StaticResource BoolToVisibility}}" />
                     <TextBlock Text="{Binding HistoryText}" Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
                                Visibility="{Binding HasHistory, Converter={StaticResource BoolToVisibility}}" />
                     <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
                                Visibility="{Binding IsManaged, Converter={StaticResource BoolToVisibility}}"
                                Text="Este equipo recibe las actualizaciones del servidor de su empresa (WSUS): solo aparecen las que ese servidor permite." />
                 </StackPanel>
-            </DockPanel>
+            </StackPanel>
         </Border>
 
         <!-- Error al buscar -->
         <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
-            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+            <views:Note Tone="Error" Text="{Binding Error}" />
         </Border>
 
-        <!-- Actualizaciones por grupos -->
-        <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource UpdateGroupTemplate}" Focusable="False" Margin="0,12,0,0" />
+        <!-- Actualizaciones por grupos (cada tarjeta deja 12 encima: sin grupos, no queda un hueco doble) -->
+        <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource UpdateGroupTemplate}" Focusable="False" />
 
         <!-- Los drivers van en su pestaña, con la pieza a la que va cada uno -->
-        <Border Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding HasDrivers, Converter={StaticResource BoolToVisibility}}">
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding HasDrivers, Converter={StaticResource BoolToVisibility}}">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="Ver en Drivers" VerticalAlignment="Center" Click="ShowDrivers_Click" />
                 <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE950;" FontSize="20" VerticalAlignment="Top"
@@ -163,40 +182,41 @@
     <!-- ===== Aplicaciones ===== -->
     <StackPanel DataContext="{x:Static updates:AppUpdatesState.Current}" Margin="0,12,0,0">
         <Border Style="{StaticResource Card}">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                    <Button Content="Buscar actualizaciones" Style="{StaticResource AccentButtonStyle}" Click="AppsSearch_Click"
-                            AutomationProperties.Name="Buscar actualizaciones de aplicaciones"
-                            IsEnabled="{Binding CanSearch}" Visibility="{Binding HasNoUpdates, Converter={StaticResource BoolToVisibility}}" />
-                    <Button Content="Buscar otra vez" Margin="0,0,8,0" Click="AppsSearch_Click"
-                            AutomationProperties.Name="Buscar otra vez actualizaciones de aplicaciones"
-                            IsEnabled="{Binding CanSearch}" Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
-                    <Button Content="{Binding UpdateText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110" Click="AppsUpdate_Click"
-                            IsEnabled="{Binding CanUpdate}" Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
-                </StackPanel>
-                <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
-                    <Border Style="{StaticResource IconBackdrop}" />
-                    <TextBlock Style="{StaticResource IconText}" Text="&#xE71D;" HorizontalAlignment="Center"
-                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                </Grid>
-                <StackPanel Margin="12,0,16,0">
-                    <TextBlock Text="Aplicaciones" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock Text="{Binding SummaryText}" Margin="0,4,0,0" TextWrapping="Wrap">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsUpToDate}" Value="True">
-                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
-                                        <Setter Property="FontWeight" Value="SemiBold" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
+            <StackPanel>
+                <DockPanel>
+                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                        <Border Style="{StaticResource IconBackdrop}" />
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE71D;" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    </Grid>
+                    <!-- Sin acento al buscar: el azul de esta pestaña es para buscar en Windows Update, lo primero -->
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                        <Button Content="Buscar actualizaciones" Click="AppsSearch_Click"
+                                AutomationProperties.Name="Buscar actualizaciones de aplicaciones"
+                                IsEnabled="{Binding CanSearch}" Visibility="{Binding NeedsSearch, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Click="AppsSearch_Click" AutomationProperties.Name="Buscar otra vez actualizaciones de aplicaciones"
+                                IsEnabled="{Binding CanSearch}" Visibility="{Binding HasSearched, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE72C;" FontSize="14" />
+                                <TextBlock Text="Buscar otra vez" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </Button>
+                        <Button Content="{Binding UpdateText}" Style="{StaticResource AccentButtonStyle}" MinWidth="110" Margin="8,0,0,0"
+                                Click="AppsUpdate_Click" IsEnabled="{Binding CanUpdate}"
+                                Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                    <TextBlock Text="Aplicaciones" Style="{StaticResource SubtitleTextBlockStyle}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                </DockPanel>
+
+                <!-- Primero qué hace y después cómo está, como en el resto de tarjetas -->
+                <StackPanel Margin="44,10,0,0">
+                    <TextBlock Style="{StaticResource SecondaryText}"
                                Text="Con winget, que trae Windows, para casi todas las aplicaciones; las de ArtCraft y Hydra Launcher, con su instalador oficial. Se actualizan sin ventanas, una a una." />
+                    <TextBlock Text="{Binding SummaryText}" Style="{StaticResource StatusText}" Margin="0,8,0,0" />
+                    <views:Note Tone="Success" Text="{Binding SummaryText}" Margin="0,8,0,0"
+                                Visibility="{Binding IsUpToDate, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
-            </DockPanel>
+            </StackPanel>
         </Border>
 
         <!-- Sin winget (Windows recién instalado) -->
@@ -213,7 +233,8 @@
                     </StackPanel>
                 </DockPanel>
                 <StackPanel Orientation="Horizontal" Margin="34,12,0,0">
-                    <Button Content="Abrir en la Microsoft Store" Margin="0,0,8,0" Click="OpenAppInstaller_Click" />
+                    <Button Content="Abrir la Store" Margin="0,0,8,0" Click="OpenAppInstaller_Click"
+                            ToolTip="Abre el «Instalador de aplicaciones» en la Microsoft Store" />
                     <Button Content="{Binding NiniteText}" Click="NiniteUpdate_Click" IsEnabled="{Binding CanUseNinite}" />
                 </StackPanel>
             </StackPanel>
@@ -221,35 +242,35 @@
 
         <!-- Error al buscar -->
         <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
-            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+            <views:Note Tone="Error" Text="{Binding Error}" />
         </Border>
 
-        <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource UpdateGroupTemplate}" Focusable="False" Margin="0,12,0,0" />
+        <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource UpdateGroupTemplate}" Focusable="False" />
     </StackPanel>
 
     <!-- ===== Microsoft Store ===== -->
     <Border Style="{StaticResource Card}" Margin="0,12,0,0" DataContext="{x:Static updates:StoreUpdatesState.Current}">
         <StackPanel>
             <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                    <Button Content="Ver en la Store" Margin="0,0,8,0" Click="OpenStoreDownloads_Click" />
-                    <Button Content="Buscar e instalar" Style="{StaticResource AccentButtonStyle}" Click="StoreUpdate_Click"
-                            IsEnabled="{Binding CanRequest}" />
-                </StackPanel>
                 <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
                     <Border Style="{StaticResource IconBackdrop}" />
                     <TextBlock Style="{StaticResource IconText}" Text="&#xE719;" HorizontalAlignment="Center"
                                Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                 </Grid>
-                <StackPanel Margin="12,0,16,0">
-                    <TextBlock Text="Microsoft Store" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                               Text="Las apps de la Store (Fotos, Cámara, extensiones de vídeo, el Instalador de aplicaciones…) se actualizan con la propia Store: Overhaul le pide que busque e instale todo lo pendiente y sigue el progreso de cada una. Las que estén abiertas se actualizan al cerrarlas." />
+                <!-- Sin acento: el azul de esta pestaña es para Windows Update y para «Instalar» / «Actualizar» -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                    <Button Content="Abrir la Store" Click="OpenStoreDownloads_Click"
+                            ToolTip="Abre la página de descargas y actualizaciones de la Microsoft Store" />
+                    <Button Content="Buscar e instalar" Margin="8,0,0,0" Click="StoreUpdate_Click" IsEnabled="{Binding CanRequest}" />
                 </StackPanel>
+                <TextBlock Text="Microsoft Store" Style="{StaticResource SubtitleTextBlockStyle}" Margin="12,0,0,0" VerticalAlignment="Center" />
             </DockPanel>
 
-            <!-- Cada app y cómo va, a todo el ancho de la tarjeta para que el estado no se quede sin sitio en una ventana estrecha -->
-            <StackPanel Margin="44,0,0,0">
+            <!-- La explicación y cada app con cómo va, a todo el ancho de la tarjeta para que no se queden sin sitio en una
+                 ventana estrecha -->
+            <StackPanel Margin="44,10,0,0">
+                <TextBlock Style="{StaticResource SecondaryText}"
+                           Text="Las apps de la Store (Fotos, Cámara, extensiones de vídeo, el Instalador de aplicaciones…) se actualizan con la propia Store: Overhaul le pide que busque e instale todo lo pendiente y sigue el progreso de cada una. Las que estén abiertas se actualizan al cerrarlas." />
                 <ItemsControl ItemsSource="{Binding Items}" Focusable="False" Margin="0,10,0,0" Grid.IsSharedSizeScope="True"
                               Visibility="{Binding HasItems, Converter={StaticResource BoolToVisibility}}">
                     <ItemsControl.ItemTemplate>
@@ -261,37 +282,47 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{Binding Name}" Margin="0,0,24,0" MaxWidth="300" TextWrapping="Wrap" />
-                                    <TextBlock x:Name="State" Grid.Column="1" Text="{Binding StateText}" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    <!-- Mientras va, en gris; al acabar, con el icono de cómo ha ido -->
+                                    <TextBlock x:Name="State" Grid.Column="1" Text="{Binding StateText}" Style="{StaticResource SecondaryText}" />
+                                    <views:Note x:Name="Outcome" Grid.Column="1" Text="{Binding StateText}" Tone="Success" Visibility="Collapsed" />
                                 </Grid>
                             </Border>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding State}" Value="Completed">
-                                    <Setter TargetName="State" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                    <Setter TargetName="State" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="Outcome" Property="Visibility" Value="Visible" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding State}" Value="Paused">
-                                    <Setter TargetName="State" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                    <Setter TargetName="State" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="Outcome" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="Outcome" Property="Tone" Value="Warning" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding State}" Value="Failed">
-                                    <Setter TargetName="State" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                    <Setter TargetName="State" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="Outcome" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="Outcome" Property="Tone" Value="Error" />
                                 </DataTrigger>
                             </DataTemplate.Triggers>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="{Binding Result}" Margin="0,8,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
-                           Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                <views:Note Text="{Binding Result}" FontWeight="SemiBold" Margin="0,8,0,0"
+                            Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+                    <views:Note.Style>
+                        <!-- Mientras la Store busca o instala, con el icono de información; al terminar, de bien o de aviso -->
+                        <Style TargetType="views:Note" BasedOn="{StaticResource {x:Type views:Note}}">
+                            <Setter Property="Tone" Value="Warning" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Succeeded}" Value="True">
-                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                    <Setter Property="Tone" Value="Success" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsRequesting}" Value="True">
+                                    <Setter Property="Tone" Value="Info" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </TextBlock.Style>
-                </TextBlock>
+                    </views:Note.Style>
+                </views:Note>
             </StackPanel>
         </StackPanel>
     </Border>

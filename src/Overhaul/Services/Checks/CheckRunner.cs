@@ -428,7 +428,7 @@ public sealed class CheckRunner
             },
             "La Store está buscando e instalando…"),
 
-        "licencia" => new(key, key, "Mirar la licencia de Windows", LicenseLane, () => "", () => null,
+        "licencia" => new(key, key, "Comprobar la licencia de Windows", LicenseLane, () => "", () => null,
             async () =>
             {
                 await ChecksState.Current.RefreshLiveAsync(key);
@@ -436,7 +436,8 @@ public sealed class CheckRunner
             },
             Tracked: false),
 
-        "espacio" or "antivirus" => new(key, key, "Volver a mirar", null, () => "", () => null,
+        "espacio" or "antivirus" => new(key, key, key == "espacio" ? "Comprobar el espacio libre" : "Comprobar el antivirus", null,
+            () => "", () => null,
             async () =>
             {
                 await ChecksState.Current.RefreshLiveAsync(key);

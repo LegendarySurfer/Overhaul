@@ -54,18 +54,29 @@
         <Border Style="{StaticResource Card}">
             <StackPanel>
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                        <Border Style="{StaticResource IconBackdrop}" />
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE736;" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    </Grid>
+                    <!-- La primera vez, «Buscar lectores» en acento; después, «Buscar otra vez» -->
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
                         <ComboBox Width="200" Margin="0,0,8,0" ItemsSource="{Binding Readers}" SelectedItem="{Binding Reader}"
                                   DisplayMemberPath="DisplayName" AutomationProperties.Name="Lector" ToolTip="Hay varios lectores conectados: elige con cuál trabajar"
                                   Visibility="{Binding HasSeveralReaders, Converter={StaticResource BoolToVisibility}}" />
-                        <Button Click="Refresh_Click" Margin="0,0,8,0" AutomationProperties.Name="{Binding RefreshText}" ToolTip="Busca los lectores conectados y lee su biblioteca"
-                                IsEnabled="{Binding CanLookForDevices, Source={x:Static services:TaskManager.Current}}">
+                        <Button Content="Buscar lectores" Style="{StaticResource AccentButtonStyle}" MinWidth="110" Click="Refresh_Click"
+                                ToolTip="Busca los lectores conectados y lee su biblioteca"
+                                IsEnabled="{Binding CanLookForDevices, Source={x:Static services:TaskManager.Current}}"
+                                Visibility="{Binding NotSearchedYet, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Click="Refresh_Click" AutomationProperties.Name="Buscar otra vez los lectores" ToolTip="Busca los lectores conectados y lee su biblioteca"
+                                IsEnabled="{Binding CanLookForDevices, Source={x:Static services:TaskManager.Current}}"
+                                Visibility="{Binding HasSearched, Converter={StaticResource BoolToVisibility}}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource IconText}" Text="&#xE72C;" FontSize="14" />
-                                <TextBlock Text="{Binding RefreshText}" Margin="8,0,0,0" />
+                                <TextBlock Text="Buscar otra vez" Margin="8,0,0,0" />
                             </StackPanel>
                         </Button>
-                        <Button Click="Eject_Click" AutomationProperties.Name="Expulsar" ToolTip="Expulsa el lector con seguridad, como «Quitar hardware de forma segura» de Windows"
+                        <Button Click="Eject_Click" Margin="8,0,0,0" AutomationProperties.Name="Expulsar" ToolTip="Expulsa el lector con seguridad, como «Quitar hardware de forma segura» de Windows"
                                 Visibility="{Binding CanEject, Converter={StaticResource BoolToVisibility}}"
                                 IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}">
                             <StackPanel Orientation="Horizontal">
@@ -74,85 +85,103 @@
                             </StackPanel>
                         </Button>
                     </StackPanel>
-                    <Grid DockPanel.Dock="Left" Width="40" Height="40" VerticalAlignment="Top">
-                        <Border Style="{StaticResource IconBackdrop}" />
-                        <TextBlock Style="{StaticResource IconText}" Text="&#xE736;" FontSize="20" HorizontalAlignment="Center"
-                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+
+                    <!-- El título y la línea de estado: solo se ve uno de los cuatro -->
+                    <Grid Margin="12,0,0,0">
+                        <!-- Lector conectado -->
+                        <StackPanel Visibility="{Binding HasReader, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="{Binding ReaderTitle}" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <TextBlock Text="{Binding ReaderDetails}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0"
+                                       Visibility="{Binding HasReaderDetails, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+
+                        <!-- Buscando (o esperando a que acabe la tarea en curso para buscar) -->
+                        <StackPanel Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasReader}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <TextBlock Text="Lector de libros electrónicos" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <TextBlock Text="{Binding SearchingText}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" />
+                        </StackPanel>
+
+                        <!-- Sin buscar todavía (al abrir la sección no se busca) -->
+                        <TextBlock Text="Lector de libros electrónicos" Style="{StaticResource SubtitleTextBlockStyle}"
+                                   Visibility="{Binding NeedsSearch, Converter={StaticResource BoolToVisibility}}" />
+
+                        <!-- Ninguno -->
+                        <StackPanel Visibility="{Binding ShowConnectHelp, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="No hay ningún lector conectado" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <TextBlock Style="{StaticResource SecondaryText}" Margin="0,2,0,0"
+                                       Text="Conéctalo con su cable USB y aparecerá aquí con sus libros." />
+                        </StackPanel>
                     </Grid>
+                </DockPanel>
 
-                    <!-- Lector conectado -->
-                    <StackPanel Margin="14,0,16,0" Visibility="{Binding HasReader, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Text="{Binding ReaderTitle}" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Text="{Binding ReaderDetails}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0"
-                                   Visibility="{Binding HasReaderDetails, Converter={StaticResource BoolToVisibility}}" />
-                        <ItemsControl ItemsSource="{Binding ReaderChips}" Focusable="False" Margin="0,10,0,-8">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Style="{StaticResource Chip}">
-                                        <TextBlock Style="{StaticResource ChipText}" Text="{Binding}" />
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
+                <!-- Lo de debajo, a todo el ancho y alineado con el título -->
+                <StackPanel Margin="44,0,0,0">
+                    <ItemsControl ItemsSource="{Binding ReaderChips}" Focusable="False" Margin="0,10,0,-8"
+                                  Visibility="{Binding HasReader, Converter={StaticResource BoolToVisibility}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Chip}">
+                                    <TextBlock Style="{StaticResource ChipText}" Text="{Binding}" />
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
 
-                    <!-- Buscando (o esperando a que acabe la tarea en curso para buscar) -->
-                    <StackPanel Margin="14,0,16,0" Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
+                    <ProgressBar IsIndeterminate="True" Width="160" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                 Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisibility}}">
+                        <ProgressBar.Style>
+                            <Style TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding HasReader}" Value="True">
                                         <Setter Property="Visibility" Value="Collapsed" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </StackPanel.Style>
-                        <TextBlock Text="{Binding SearchingText}" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
-                        <ProgressBar IsIndeterminate="True" Width="160" HorizontalAlignment="Left" Margin="0,10,0,0" />
-                    </StackPanel>
+                        </ProgressBar.Style>
+                    </ProgressBar>
 
-                    <!-- Sin buscar todavía (al abrir la sección no se busca) -->
-                    <StackPanel Margin="14,0,16,0" Visibility="{Binding NeedsSearch, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Text="Lector de libros electrónicos" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                   Text="Pulsa «Buscar lectores» para ver el que tengas conectado y sus libros. Si lo enchufas con esta sección abierta, aparece solo." />
-                    </StackPanel>
+                    <TextBlock Margin="0,10,0,0" TextWrapping="Wrap" Visibility="{Binding NeedsSearch, Converter={StaticResource BoolToVisibility}}"
+                               Text="Pulsa «Buscar lectores» para ver el que tengas conectado y sus libros. Si lo enchufas con esta sección abierta, aparece solo." />
 
                     <!-- Ninguno: cómo conectarlo -->
-                    <StackPanel Margin="14,0,16,0" Visibility="{Binding ShowConnectHelp, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Text="No hay ningún lector conectado" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                                   Text="Conéctalo con su cable USB y aparecerá aquí con sus libros." />
-                        <Grid Margin="0,12,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <TextBlock Text="Kindle" FontWeight="SemiBold" Margin="0,0,16,6" />
-                            <TextBlock Grid.Column="1" Style="{StaticResource SecondaryText}" Margin="0,0,0,6"
-                                       Text="Basta con conectarlo. Los de 2024 en adelante (Paperwhite 12.ª generación, Colorsoft, Kindle básico 2024 y Scribe actualizado) aparecen como dispositivo multimedia: también valen." />
-                            <TextBlock Grid.Row="1" Text="Kobo" FontWeight="SemiBold" Margin="0,0,16,6" />
-                            <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource SecondaryText}" Margin="0,0,0,6"
-                                       Text="Al conectarlo, pulsa «Conectar» en la pantalla del Kobo." />
-                            <TextBlock Grid.Row="2" Text="Otros" FontWeight="SemiBold" Margin="0,0,16,0" />
-                            <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource SecondaryText}"
-                                       Text="PocketBook, Tolino y demás: elige «Conexión al PC» o «Transferencia de archivos» en su pantalla." />
-                        </Grid>
-                    </StackPanel>
-                </DockPanel>
+                    <Grid Margin="0,12,0,0" Visibility="{Binding ShowConnectHelp, Converter={StaticResource BoolToVisibility}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Kindle" FontWeight="SemiBold" Margin="0,0,16,6" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource SecondaryText}" Margin="0,0,0,6"
+                                   Text="Basta con conectarlo. Los de 2024 en adelante (Paperwhite 12.ª generación, Colorsoft, Kindle básico 2024 y Scribe actualizado) aparecen como dispositivo multimedia: también valen." />
+                        <TextBlock Grid.Row="1" Text="Kobo" FontWeight="SemiBold" Margin="0,0,16,6" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource SecondaryText}" Margin="0,0,0,6"
+                                   Text="Al conectarlo, pulsa «Conectar» en la pantalla del Kobo." />
+                        <TextBlock Grid.Row="2" Text="Otros" FontWeight="SemiBold" Margin="0,0,16,0" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource SecondaryText}"
+                                   Text="PocketBook, Tolino y demás: elige «Conexión al PC» o «Transferencia de archivos» en su pantalla." />
+                    </Grid>
+                </StackPanel>
 
                 <!-- Espacio: una barra con lo que ocupan los libros, el sistema y lo que queda libre -->
-                <StackPanel Margin="54,20,0,0" Visibility="{Binding HasSpaceBar, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Margin="44,20,0,0" Visibility="{Binding HasSpaceBar, Converter={StaticResource BoolToVisibility}}">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Click="AnalyzeSpace_Click" VerticalAlignment="Center" AutomationProperties.Name="Ver qué ocupa más"
                                 ToolTip="Mira todo lo que hay en el lector y enseña lo que más ocupa, para borrar lo que sobre"
@@ -162,17 +191,12 @@
                                 <TextBlock Text="Ver qué ocupa más" Margin="8,0,0,0" />
                             </StackPanel>
                         </Button>
-                        <TextBlock Text="{Binding SpaceText}" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsSpaceLow}" Value="True">
-                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                        <!-- Con poco espacio, el icono de aviso delante (el texto, en su color normal) -->
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE7BA;" FontSize="14" Margin="0,0,8,0"
+                                   Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                   Visibility="{Binding IsSpaceLow, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="{Binding SpaceText}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center"
+                                   TextWrapping="Wrap" Margin="0,0,12,0" />
                     </DockPanel>
                     <ItemsControl ItemsSource="{Binding SpaceSegments}" ItemTemplate="{StaticResource SegmentColor}" Height="10" Margin="0,10,0,0"
                                   Focusable="False">
@@ -209,7 +233,7 @@
                 </StackPanel>
 
                 <!-- Software del Kindle: si está al día o hay una actualización -->
-                <Border Margin="54,16,0,0" Padding="12" CornerRadius="6" Visibility="{Binding ShowFirmware, Converter={StaticResource BoolToVisibility}}">
+                <Border Margin="44,16,0,0" Padding="12" CornerRadius="6" Visibility="{Binding ShowFirmware, Converter={StaticResource BoolToVisibility}}">
                     <Border.Style>
                         <Style TargetType="Border">
                             <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
@@ -226,21 +250,9 @@
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
+                    <!-- Los botones van debajo del texto (no a su derecha): con «Descargar y copiar…» y «Cambiar modelo» a la
+                         vez, a 920 px el texto se quedaría en una columna de una palabra -->
                     <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Content="Reintentar" Margin="12,0,0,0" Click="RetryFirmware_Click"
-                                    ToolTip="Vuelve a preguntar a Amazon por la última versión"
-                                    Visibility="{Binding ShowRetryFirmware, Converter={StaticResource BoolToVisibility}}"
-                                    IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
-                            <Button Content="Cambiar modelo" Margin="12,0,0,0" Click="ChangeModel_Click"
-                                    ToolTip="¿No es este modelo? Elígelo a mano (se recuerda para este Kindle)"
-                                    Visibility="{Binding CanChangeModel, Converter={StaticResource BoolToVisibility}}"
-                                    IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
-                            <Button Content="{Binding InstallFirmwareText}" Margin="12,0,0,0" Style="{StaticResource AccentButtonStyle}"
-                                    Click="InstallFirmware_Click" IsEnabled="{Binding CanInstallFirmware}"
-                                    ToolTip="Descarga la actualización oficial de Amazon y la copia a la raíz del Kindle"
-                                    Visibility="{Binding ShowInstallFirmware, Converter={StaticResource BoolToVisibility}}" />
-                        </StackPanel>
                         <TextBlock DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,1,10,0" FontSize="16">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource IconText}">
@@ -248,7 +260,7 @@
                                     <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding FirmwareState}" Value="UpToDate">
-                                            <Setter Property="Text" Value="&#xE73E;" />
+                                            <Setter Property="Text" Value="&#xE930;" />
                                             <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding FirmwareState}" Value="Available">
@@ -256,7 +268,7 @@
                                             <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding FirmwareState}" Value="Copied">
-                                            <Setter Property="Text" Value="&#xE73E;" />
+                                            <Setter Property="Text" Value="&#xE930;" />
                                             <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding FirmwareState}" Value="NeedsModel">
@@ -264,7 +276,7 @@
                                             <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding FirmwareState}" Value="Failed">
-                                            <Setter Property="Text" Value="&#xE783;" />
+                                            <Setter Property="Text" Value="&#xEA39;" />
                                             <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding FirmwareState}" Value="Offline">
@@ -302,6 +314,20 @@
                             </Grid>
                             <TextBlock Text="{Binding FirmwareSteps}" Style="{StaticResource SecondaryText}" Margin="0,6,0,0" TextWrapping="Wrap"
                                        LineHeight="22" Visibility="{Binding IsFirmwareCopied, Converter={StaticResource BoolToVisibility}}" />
+                            <WrapPanel Margin="0,10,0,-8">
+                                <Button Content="{Binding InstallFirmwareText}" Margin="0,0,8,8" Style="{StaticResource AccentButtonStyle}"
+                                        Click="InstallFirmware_Click" IsEnabled="{Binding CanInstallFirmware}"
+                                        ToolTip="Descarga la actualización oficial de Amazon y la copia a la raíz del Kindle"
+                                        Visibility="{Binding ShowInstallFirmware, Converter={StaticResource BoolToVisibility}}" />
+                                <Button Content="Cambiar modelo" Margin="0,0,8,8" Click="ChangeModel_Click"
+                                        ToolTip="¿No es este modelo? Elígelo a mano (se recuerda para este Kindle)"
+                                        Visibility="{Binding CanChangeModel, Converter={StaticResource BoolToVisibility}}"
+                                        IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
+                                <Button Content="Reintentar" Margin="0,0,8,8" Click="RetryFirmware_Click"
+                                        ToolTip="Vuelve a preguntar a Amazon por la última versión"
+                                        Visibility="{Binding ShowRetryFirmware, Converter={StaticResource BoolToVisibility}}"
+                                        IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
+                            </WrapPanel>
                         </StackPanel>
                     </DockPanel>
                 </Border>
@@ -312,27 +338,31 @@
         <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding IsSpaceOpen, Converter={StaticResource BoolToVisibility}}">
             <StackPanel>
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Padding="8,6" Click="CloseSpace_Click" ToolTip="Cerrar"
+                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                        <Border Style="{StaticResource IconBackdrop}" />
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE9F9;" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    </Grid>
+                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0" Padding="8,6" Click="CloseSpace_Click" ToolTip="Cerrar"
                             AutomationProperties.Name="Cerrar">
                         <TextBlock Style="{StaticResource IconText}" Text="&#xE711;" FontSize="12" />
                     </Button>
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="{Binding SpaceTitle}" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,2,0,0" TextWrapping="Wrap"
-                                   Text="Lo que más ocupa sale primero. Marca lo que quieras borrar para hacer sitio: los libros se borran con sus notas y subrayados." />
-                    </StackPanel>
+                    <TextBlock Text="{Binding SpaceTitle}" Style="{StaticResource SubtitleTextBlockStyle}" Margin="12,0,0,0" />
                 </DockPanel>
 
-                <StackPanel Orientation="Horizontal" Margin="0,16,0,0" Visibility="{Binding IsAnalyzingSpace, Converter={StaticResource BoolToVisibility}}">
-                    <ProgressBar IsIndeterminate="True" Width="120" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding SpaceStatus}" Style="{StaticResource SecondaryText}" Margin="12,0,0,0" />
+                <StackPanel Margin="44,10,0,0">
+                    <TextBlock Style="{StaticResource SecondaryText}"
+                               Text="Lo que más ocupa sale primero. Marca lo que quieras borrar para hacer sitio: los libros se borran con sus notas y subrayados." />
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0" Visibility="{Binding IsAnalyzingSpace, Converter={StaticResource BoolToVisibility}}">
+                        <ProgressBar IsIndeterminate="True" Width="120" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding SpaceStatus}" Style="{StaticResource SecondaryText}" Margin="12,0,0,0" />
+                    </StackPanel>
+                    <views:Note Tone="Error" Text="{Binding SpaceError}" Margin="0,12,0,0"
+                                Visibility="{Binding HasSpaceError, Converter={StaticResource BoolToVisibility}}" />
+                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,12,0,0"
+                               Text="No hay nada que se pueda borrar: todo es del sistema del lector."
+                               Visibility="{Binding ShowNothingToClean, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
-                <TextBlock Text="{Binding SpaceError}" Style="{StaticResource SecondaryText}" Margin="0,16,0,0" TextWrapping="Wrap"
-                           Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                           Visibility="{Binding HasSpaceError, Converter={StaticResource BoolToVisibility}}" />
-                <TextBlock Style="{StaticResource SecondaryText}" Margin="0,16,0,0"
-                           Text="No hay nada que se pueda borrar: todo es del sistema del lector."
-                           Visibility="{Binding ShowNothingToClean, Converter={StaticResource BoolToVisibility}}" />
 
                 <ItemsControl ItemsSource="{Binding SpaceItems}" Focusable="False" Margin="0,12,0,0"
                               Visibility="{Binding HasSpaceItems, Converter={StaticResource BoolToVisibility}}">
@@ -354,14 +384,15 @@
                                                    VerticalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                                         <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Style="{StaticResource SecondaryText}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,1,0,0">
+                                            <TextBlock Style="{StaticResource DetailText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,1,0,0">
                                                 <Run Text="{Binding KindText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Detail, Mode=OneWay}" />
                                             </TextBlock>
-                                            <TextBlock Text="{Binding Warning}" Style="{StaticResource SecondaryText}" FontSize="12" TextWrapping="Wrap" Margin="0,1,0,0"
-                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                            <TextBlock Text="{Binding Warning}" Style="{StaticResource DetailText}" Margin="0,1,0,0"
                                                        Visibility="{Binding HasWarning, Converter={StaticResource BoolToVisibility}}" />
                                         </StackPanel>
-                                        <ProgressBar Grid.Column="3" Maximum="1" Value="{Binding Share, Mode=OneWay}" Margin="16,0,12,0" VerticalAlignment="Center" />
+                                        <!-- Cuánto ocupa respecto a lo que más ocupa: un medidor, no una barra de progreso -->
+                                        <ProgressBar Grid.Column="3" Style="{StaticResource UsageBar}" Maximum="1" Value="{Binding Share, Mode=OneWay}"
+                                                     Margin="16,0,12,0" VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="4" Text="{Binding SizeText}" HorizontalAlignment="Right" VerticalAlignment="Center"
                                                    FontWeight="SemiBold" />
                                     </Grid>
@@ -399,8 +430,24 @@
         <!-- Añadir libros: arrastrar o elegir, y la lista con el formato de cada uno -->
         <Border Style="{StaticResource Card}" Margin="0,12,0,0">
             <StackPanel>
-                <TextBlock Text="Añadir libros" Style="{StaticResource SubtitleTextBlockStyle}" />
-                <TextBlock Text="{Binding DropHint}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" />
+                <!-- El botón de añadir, arriba a la derecha como en las demás tarjetas: siempre a la vista al soltar los libros -->
+                <DockPanel>
+                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                        <Border Style="{StaticResource IconBackdrop}" />
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xECC8;" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    </Grid>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0"
+                                Visibility="{Binding HasPending, Converter={StaticResource BoolToVisibility}}">
+                        <Button Content="Quitar los terminados" Click="ClearFinished_Click"
+                                Visibility="{Binding HasFinished, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Content="{Binding SendText}" Style="{StaticResource AccentButtonStyle}" MinWidth="140" Margin="8,0,0,0"
+                                IsEnabled="{Binding CanSend}" Click="Send_Click"
+                                Visibility="{Binding HasToSend, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                    <TextBlock Text="Añadir libros" Style="{StaticResource SubtitleTextBlockStyle}" Margin="12,0,0,0" />
+                </DockPanel>
+                <TextBlock Text="{Binding DropHint}" Style="{StaticResource SecondaryText}" Margin="44,10,0,0" />
 
                 <Border x:Name="DropZone" Margin="0,14,0,0" Padding="20" CornerRadius="8" AllowDrop="True" Background="Transparent" BorderThickness="1.5"
                         DragEnter="DropZone_DragEnter" DragOver="DropZone_DragEnter" DragLeave="DropZone_DragLeave" Drop="DropZone_Drop">
@@ -446,10 +493,10 @@
                                         ToolTip="Quitar de la lista" AutomationProperties.Name="{Binding ShortName, StringFormat='Quitar de la lista: {0}'}">
                                     <TextBlock Style="{StaticResource IconText}" Text="&#xE711;" FontSize="10" />
                                 </Button>
-                                <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE73E;" FontSize="14" Margin="0,2,8,0" VerticalAlignment="Top"
+                                <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE930;" FontSize="14" Margin="0,2,8,0" VerticalAlignment="Top"
                                            Foreground="{DynamicResource SystemFillColorSuccessBrush}"
                                            Visibility="{Binding IsDone, Converter={StaticResource BoolToVisibility}}" />
-                                <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE783;" FontSize="14" Margin="0,2,8,0" VerticalAlignment="Top"
+                                <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xEA39;" FontSize="14" Margin="0,2,8,0" VerticalAlignment="Top"
                                            Foreground="{DynamicResource SystemFillColorCriticalBrush}"
                                            Visibility="{Binding IsFailed, Converter={StaticResource BoolToVisibility}}" />
                                 <TextBlock TextWrapping="Wrap" VerticalAlignment="Center">
@@ -488,28 +535,39 @@
                                                 <ColumnDefinition Width="2*" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel>
-                                                <TextBlock Text="Título" Style="{StaticResource SecondaryText}" FontSize="12" />
+                                                <TextBlock Text="Título" Style="{StaticResource DetailText}" />
                                                 <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,0"
                                                          IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Título" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="2">
-                                                <TextBlock Text="Autor" Style="{StaticResource SecondaryText}" FontSize="12" />
+                                                <TextBlock Text="Autor" Style="{StaticResource DetailText}" />
                                                 <TextBox Text="{Binding Author, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,0"
                                                          IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Autor" />
                                             </StackPanel>
                                         </Grid>
-                                        <!-- Formato -->
-                                        <DockPanel Margin="0,10,0,0">
-                                            <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,10,0" Style="{StaticResource SecondaryText}">
+                                        <!-- Formato: el nombre del archivo se recorta con «…» (entero en su ayuda) para que el ⓘ y el
+                                             desplegable quepan siempre, también a 920 px -->
+                                        <Grid Margin="0,10,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock VerticalAlignment="Center" Style="{StaticResource SecondaryText}" TextWrapping="NoWrap"
+                                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding FileName}">
                                                 <Run Text="{Binding FileName, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding SizeText, Mode=OneWay}" />
                                             </TextBlock>
                                             <!-- El consejo del formato elegido sale en su ayuda (al pasar el ratón o con el foco) y tras el icono ⓘ -->
-                                            <ComboBox DockPanel.Dock="Right" MinWidth="240" HorizontalAlignment="Right"
+                                            <TextBlock Grid.Column="1" Style="{StaticResource IconText}" Text="&#xE946;" FontSize="14" Margin="8,0,10,0"
+                                                       VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Background="Transparent"
+                                                       ToolTip="{StaticResource FormatTip}" AutomationProperties.HelpText="{Binding Tip}"
+                                                       Visibility="{Binding IsReady, Converter={StaticResource BoolToVisibility}}" />
+                                            <ComboBox Grid.Column="2" Width="220"
                                                       ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}"
                                                       Visibility="{Binding HasChoices, Converter={StaticResource BoolToVisibility}}"
                                                       IsEnabled="{Binding CanEdit}" ToolTip="{StaticResource FormatTip}"
                                                       AutomationProperties.Name="Formato" AutomationProperties.HelpText="{Binding Tip}" />
-                                            <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                            <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
                                                        Text="{Binding Selected.DisplayName}" FontWeight="SemiBold">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
@@ -521,28 +579,24 @@
                                                     </Style>
                                                 </TextBlock.Style>
                                             </TextBlock>
-                                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource IconText}" Text="&#xE946;" FontSize="14" Margin="0,0,10,0"
-                                                       VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Background="Transparent"
-                                                       ToolTip="{StaticResource FormatTip}" AutomationProperties.HelpText="{Binding Tip}"
-                                                       Visibility="{Binding IsReady, Converter={StaticResource BoolToVisibility}}" />
-                                            <Border />
-                                        </DockPanel>
+                                        </Grid>
                                         <!-- Estado -->
                                         <DockPanel Margin="0,6,0,0">
                                             <ProgressBar DockPanel.Dock="Left" Width="60" IsIndeterminate="True" VerticalAlignment="Center" Margin="0,0,10,0"
                                                          Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
-                                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE73E;" FontSize="14" Margin="0,0,8,0"
+                                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE930;" FontSize="14" Margin="0,0,8,0"
                                                        Foreground="{DynamicResource SystemFillColorSuccessBrush}"
                                                        Visibility="{Binding IsDone, Converter={StaticResource BoolToVisibility}}" />
-                                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE783;" FontSize="14" Margin="0,0,8,0"
+                                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xEA39;" FontSize="14" Margin="0,0,8,0"
                                                        Foreground="{DynamicResource SystemFillColorCriticalBrush}"
                                                        Visibility="{Binding IsFailed, Converter={StaticResource BoolToVisibility}}" />
+                                            <!-- Si falla, el icono va en rojo y el texto en el color normal (como views:Note) -->
                                             <TextBlock Text="{Binding Status}" TextWrapping="Wrap">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsFailed}" Value="True">
-                                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
@@ -562,15 +616,6 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0"
-                            Visibility="{Binding HasPending, Converter={StaticResource BoolToVisibility}}">
-                    <Button Content="Quitar los terminados" Margin="0,0,8,0" Click="ClearFinished_Click"
-                            Visibility="{Binding HasFinished, Converter={StaticResource BoolToVisibility}}" />
-                    <Button Content="{Binding SendText}" Style="{StaticResource AccentButtonStyle}" MinWidth="140"
-                            IsEnabled="{Binding CanSend}" Click="Send_Click"
-                            Visibility="{Binding HasToSend, Converter={StaticResource BoolToVisibility}}" />
-                </StackPanel>
             </StackPanel>
         </Border>
 
@@ -581,16 +626,22 @@
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="0.2*" MinWidth="16" />
                         <ColumnDefinition Width="3*" MaxWidth="240" MinWidth="110" />
                         <ColumnDefinition Width="8" />
                         <ColumnDefinition Width="2*" MaxWidth="200" MinWidth="110" />
                     </Grid.ColumnDefinitions>
-                    <StackPanel>
+                    <Grid Width="32" Height="32" VerticalAlignment="Top">
+                        <Border Style="{StaticResource IconBackdrop}" />
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE8F1;" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    </Grid>
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0">
                         <TextBlock Text="{Binding LibraryTitle}" Style="{StaticResource SubtitleTextBlockStyle}" />
                         <TextBlock Text="{Binding BookCountText}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" />
                     </StackPanel>
-                    <Grid Grid.Column="2" VerticalAlignment="Center">
+                    <Grid Grid.Column="3" VerticalAlignment="Center">
                         <TextBox x:Name="SearchBox" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" ToolTip="Buscar por título o autor"
                                  AutomationProperties.Name="Buscar por título o autor" />
                         <TextBlock Text="Buscar por título o autor" IsHitTestVisible="False" Margin="12,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
@@ -607,16 +658,17 @@
                             </TextBlock.Style>
                         </TextBlock>
                     </Grid>
-                    <ComboBox Grid.Column="4" VerticalAlignment="Center" ItemsSource="{x:Static ebook:EbookState.SortOptions}"
+                    <ComboBox Grid.Column="5" VerticalAlignment="Center" ItemsSource="{x:Static ebook:EbookState.SortOptions}"
                               SelectedIndex="{Binding SortIndex}" ToolTip="Orden" AutomationProperties.Name="Orden" />
                 </Grid>
 
                 <!-- Portadas que el Kindle no enseña -->
-                <Border Margin="0,14,0,0" Padding="12" CornerRadius="6" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                <Border Margin="44,14,0,0" Padding="12" CornerRadius="6" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
                         Visibility="{Binding CanRepairCovers, Converter={StaticResource BoolToVisibility}}">
                     <DockPanel>
+                        <!-- Botón normal: el aviso ya llama la atención -->
                         <Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" Content="Reparar portadas"
-                                Style="{StaticResource AccentButtonStyle}" Click="RepairCovers_Click"
+                                Click="RepairCovers_Click"
                                 IsEnabled="{Binding IsIdle, Source={x:Static services:TaskManager.Current}}" />
                         <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE7BA;" FontSize="16" VerticalAlignment="Top"
                                    Margin="0,1,10,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
@@ -628,16 +680,15 @@
                     </DockPanel>
                 </Border>
 
-                <StackPanel Orientation="Horizontal" Margin="0,16,0,0" Visibility="{Binding IsLoadingLibrary, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Orientation="Horizontal" Margin="44,16,0,0" Visibility="{Binding IsLoadingLibrary, Converter={StaticResource BoolToVisibility}}">
                     <ProgressBar IsIndeterminate="True" Width="120" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding LibraryStatus}" Style="{StaticResource SecondaryText}" Margin="12,0,0,0" />
                 </StackPanel>
-                <TextBlock Text="{Binding LibraryError}" Style="{StaticResource SecondaryText}" Margin="0,16,0,0" TextWrapping="Wrap"
-                           Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                           Visibility="{Binding HasLibraryError, Converter={StaticResource BoolToVisibility}}" />
-                <TextBlock Style="{StaticResource SecondaryText}" Margin="0,16,0,0" Text="Todavía no tiene libros: añade alguno arriba."
+                <views:Note Tone="Error" Text="{Binding LibraryError}" Margin="44,16,0,0"
+                            Visibility="{Binding HasLibraryError, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Style="{StaticResource SecondaryText}" Margin="44,16,0,0" Text="Todavía no tiene libros: añade alguno arriba."
                            Visibility="{Binding ShowNoBooks, Converter={StaticResource BoolToVisibility}}" />
-                <TextBlock Style="{StaticResource SecondaryText}" Margin="0,16,0,0" Text="Ningún libro coincide con la búsqueda."
+                <TextBlock Style="{StaticResource SecondaryText}" Margin="44,16,0,0" Text="Ningún libro coincide con la búsqueda."
                            Visibility="{Binding ShowNoMatches, Converter={StaticResource BoolToVisibility}}" />
 
                 <ItemsControl ItemsSource="{Binding Books}" Focusable="False" Margin="0,16,-12,0">
@@ -686,8 +737,8 @@
                                     <TextBlock Text="{Binding Author}" Style="{StaticResource SecondaryText}" TextWrapping="NoWrap"
                                                TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
                                     <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                        <TextBlock Text="{Binding Details}" Style="{StaticResource SecondaryText}" FontSize="12" />
-                                        <TextBlock Text=" · DRM" Style="{StaticResource SecondaryText}" FontSize="12"
+                                        <TextBlock Text="{Binding Details}" Style="{StaticResource DetailText}" />
+                                        <TextBlock Text=" · DRM" Style="{StaticResource DetailText}"
                                                    ToolTip="Protegido: solo lo abre el lector de la cuenta con la que se compró"
                                                    Visibility="{Binding HasDrm, Converter={StaticResource BoolToVisibility}}" />
                                     </StackPanel>

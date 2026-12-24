@@ -86,7 +86,7 @@
                     <TextBlock Text="Overhaul" FontSize="18" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding Source={x:Static services:AppInfo.Version}, StringFormat='Versión {0}'}"
                                Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </StackPanel>
 
@@ -211,12 +211,13 @@
                     <DockPanel DataContext="{x:Static services:TaskManager.Current}">
                         <ToggleButton x:Name="LogToggle" DockPanel.Dock="Right">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource IconText}" Text="&#xE9D9;" FontSize="14" />
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE8A5;" FontSize="14" />
                                 <TextBlock Text="Registro" Margin="8,0,0,0" />
                             </StackPanel>
                         </ToggleButton>
 
-                        <!-- Indicador de red: verde = internet, amarillo = red sin internet, rojo = sin red -->
+                        <!-- Indicador de red: verde = internet, amarillo = red sin internet, rojo = sin red. Con los colores
+                             del tema, los mismos de los iconos de estado de Inicio y Equipo (cambian con claro y oscuro). -->
                         <Button DockPanel.Dock="Right" Margin="0,0,8,0" Click="NetworkIndicator_Click"
                                 AutomationProperties.AutomationId="NetworkIndicator"
                                 DataContext="{x:Static services:NetworkStatus.Current}" ToolTip="{Binding ToolTip}">
@@ -224,31 +225,16 @@
                                 <Ellipse Width="10" Height="10" VerticalAlignment="Center">
                                     <Ellipse.Style>
                                         <Style TargetType="Ellipse">
-                                            <Setter Property="Fill" Value="#8A8A8A" />
+                                            <Setter Property="Fill" Value="{DynamicResource ControlStrongFillColorDefaultBrush}" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding State}" Value="Online">
-                                                    <Setter Property="Fill" Value="#3FB950" />
-                                                    <Setter Property="Effect">
-                                                        <Setter.Value>
-                                                            <DropShadowEffect Color="#3FB950" BlurRadius="8" ShadowDepth="0" Opacity="0.9" />
-                                                        </Setter.Value>
-                                                    </Setter>
+                                                    <Setter Property="Fill" Value="{DynamicResource SystemFillColorSuccessBrush}" />
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding State}" Value="NoInternet">
-                                                    <Setter Property="Fill" Value="#F2B200" />
-                                                    <Setter Property="Effect">
-                                                        <Setter.Value>
-                                                            <DropShadowEffect Color="#F2B200" BlurRadius="8" ShadowDepth="0" Opacity="0.9" />
-                                                        </Setter.Value>
-                                                    </Setter>
+                                                    <Setter Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}" />
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding State}" Value="Offline">
-                                                    <Setter Property="Fill" Value="#F0544F" />
-                                                    <Setter Property="Effect">
-                                                        <Setter.Value>
-                                                            <DropShadowEffect Color="#F0544F" BlurRadius="8" ShadowDepth="0" Opacity="0.9" />
-                                                        </Setter.Value>
-                                                    </Setter>
+                                                    <Setter Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}" />
                                                 </DataTrigger>
                                                 <!-- Mientras se hace la primera comprobación, parpadea en gris -->
                                                 <DataTrigger Binding="{Binding State}" Value="Checking">
@@ -304,12 +290,25 @@
                             </StackPanel>
                         </Button>
 
-                        <!-- Solo si Overhaul se ejecuta desde un USB: se cierra y lo expulsa -->
+                        <!-- Solo si Overhaul se ejecuta desde un USB: se cierra y lo expulsa. Con tareas en marcha no se puede,
+                             así que no sale: deja sitio al nombre y al progreso de la tarea. -->
                         <Button DockPanel.Dock="Right" Margin="0,0,8,0" Click="CloseAndEject_Click"
                                 AutomationProperties.AutomationId="CloseAndEject"
-                                ToolTip="Cierra Overhaul y expulsa el USB desde el que se ejecuta; aparece un aviso cuando ya se puede retirar"
-                                Visibility="{Binding RunsFromUsb, Source={x:Static usb:UsbState.Current}, Converter={StaticResource BoolToVisibility}}"
-                                IsEnabled="{Binding IsIdle}">
+                                ToolTip="Cierra Overhaul y expulsa el USB desde el que se ejecuta; aparece un aviso cuando ya se puede retirar">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding RunsFromUsb, Source={x:Static usb:UsbState.Current}}" Value="True" />
+                                                <Condition Binding="{Binding IsIdle}" Value="True" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource IconText}" Text="&#xECF3;" FontSize="14" />
                                 <TextBlock Text="Cerrar y expulsar" Margin="8,0,0,0" />
@@ -326,58 +325,70 @@
                                       ToolTip="Ver las tareas en curso y cancelar la que quieras"
                                       Visibility="{Binding HasSeveral, Converter={StaticResource BoolToVisibility}}">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource IconText}" Text="&#xE9D5;" FontSize="14" />
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE9F5;" FontSize="14" />
                                 <TextBlock Text="{Binding SeveralText}" Margin="8,0,0,0" />
                             </StackPanel>
                         </ToggleButton>
-                        <Popup PlacementTarget="{Binding ElementName=TasksToggle}" Placement="Top" VerticalOffset="-6"
+                        <!-- La lista de tareas flota sobre la página, como un menú: fondo de menú, borde y sombra. El margen de 12
+                             deja sitio a la sombra (los desplazamientos lo compensan: queda a 6 px del botón y alineada con él). -->
+                        <Popup PlacementTarget="{Binding ElementName=TasksToggle}" Placement="Top" VerticalOffset="6" HorizontalOffset="-12"
                                StaysOpen="False" AllowsTransparency="True"
                                IsOpen="{Binding IsChecked, ElementName=TasksToggle, Mode=TwoWay}">
-                            <Border Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" BorderThickness="1" CornerRadius="8"
-                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="16,12" Width="460">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,8">
-                                        <Button DockPanel.Dock="Right" Content="Cancelar todo" Click="CancelAllTasks_Click"
-                                                ToolTip="Cancela todas las tareas y lo que esperaba en la cola de Inicio" />
-                                        <TextBlock Text="Tareas en curso" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                    </DockPanel>
-                                    <ItemsControl ItemsSource="{Binding Running}" Focusable="False">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate DataType="{x:Type services:RunningTask}">
-                                                <DockPanel Margin="0,6">
-                                                    <Button DockPanel.Dock="Right" Content="Cancelar" Margin="12,0,0,0" VerticalAlignment="Center"
-                                                            Click="CancelOneTask_Click" IsEnabled="{Binding CanCancel}"
-                                                            AutomationProperties.Name="{Binding Name, StringFormat='Cancelar {0}'}" />
-                                                    <StackPanel>
-                                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Text="{Binding Status}" FontSize="12" TextTrimming="CharacterEllipsis"
-                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                                        <DockPanel Margin="0,4,0,0">
-                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding ElapsedText}" Margin="12,0,0,0"
-                                                                       FontFamily="Cascadia Mono, Consolas" FontSize="12"
-                                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding PercentText}" Width="44" TextAlignment="Right"
-                                                                       FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                                            <ProgressBar VerticalAlignment="Center" Value="{Binding Percent, Mode=OneWay}"
-                                                                         IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}" />
-                                                        </DockPanel>
-                                                    </StackPanel>
-                                                </DockPanel>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                            </Border>
+                            <Grid Margin="12" Width="460">
+                                <!-- La sombra va en un borde aparte: con el efecto en el mismo borde, el texto se vería borroso -->
+                                <Border Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}" CornerRadius="8">
+                                    <Border.Effect>
+                                        <DropShadowEffect BlurRadius="16" ShadowDepth="4" Direction="270" Opacity="0.25" />
+                                    </Border.Effect>
+                                </Border>
+                                <Border Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}" BorderThickness="1" CornerRadius="8"
+                                        BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" Padding="16,12">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,8">
+                                            <Button DockPanel.Dock="Right" Content="Cancelar todo" Click="CancelAllTasks_Click"
+                                                    ToolTip="Cancela todas las tareas y lo que esperaba en la cola de Inicio" />
+                                            <TextBlock Text="Tareas en curso" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <ItemsControl ItemsSource="{Binding Running}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type services:RunningTask}">
+                                                    <DockPanel Margin="0,6">
+                                                        <Button DockPanel.Dock="Right" Content="Cancelar" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                                Click="CancelOneTask_Click" IsEnabled="{Binding CanCancel}"
+                                                                AutomationProperties.Name="{Binding Name, StringFormat='Cancelar {0}'}" />
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding Status}" Style="{StaticResource DetailText}"
+                                                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                                            <!-- Porcentaje y tiempo con la misma letra y tamaño, en cifras de ancho fijo (no bailan) -->
+                                                            <DockPanel Margin="0,4,0,0">
+                                                                <TextBlock DockPanel.Dock="Right" Text="{Binding ElapsedText}" Margin="12,0,0,0"
+                                                                           Style="{StaticResource DetailText}" TextWrapping="NoWrap"
+                                                                           Typography.NumeralAlignment="Tabular" />
+                                                                <TextBlock DockPanel.Dock="Right" Text="{Binding PercentText}" MinWidth="32" TextAlignment="Right"
+                                                                           Margin="12,0,0,0" Style="{StaticResource DetailText}" TextWrapping="NoWrap"
+                                                                           Typography.NumeralAlignment="Tabular" />
+                                                                <ProgressBar VerticalAlignment="Center" Value="{Binding Percent, Mode=OneWay}"
+                                                                             IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}" />
+                                                            </DockPanel>
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
                         </Popup>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,16,0" VerticalAlignment="Center"
-                                    Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}">
-                            <ProgressBar Width="180" VerticalAlignment="Center"
+                        <!-- El progreso de la tarea, solo con una: con varias, el botón «N tareas» enseña el de cada una -->
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,8,0" VerticalAlignment="Center"
+                                    Visibility="{Binding ShowSingleCancel, Converter={StaticResource BoolToVisibility}}">
+                            <ProgressBar Width="120" VerticalAlignment="Center"
                                          Value="{Binding Percent, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}" />
-                            <TextBlock Text="{Binding PercentText}" Width="44" TextAlignment="Right" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="{Binding PercentText}" MinWidth="32" Margin="8,0,0,0" TextAlignment="Right" VerticalAlignment="Center"
+                                       Style="{StaticResource DetailText}" TextWrapping="NoWrap" Typography.NumeralAlignment="Tabular" />
                             <TextBlock Text="{Binding ElapsedText}" Margin="12,0,0,0" VerticalAlignment="Center"
-                                       FontFamily="Cascadia Mono, Consolas" FontSize="12"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                       Style="{StaticResource DetailText}" TextWrapping="NoWrap" Typography.NumeralAlignment="Tabular" />
                         </StackPanel>
                         <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />

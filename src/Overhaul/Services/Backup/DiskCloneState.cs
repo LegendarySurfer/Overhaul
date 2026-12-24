@@ -60,6 +60,9 @@ public sealed class DiskCloneState : INotifyPropertyChanged
     public bool HasSource => _source is not null;
     public bool HasBoth => _source is not null && _destination is not null;
 
+    /// <summary>Con el origen elegido, no hay ningún otro disco donde copiarlo.</summary>
+    public bool NoDestinations => HasSource && !HasDestinations;
+
     private BackupDisk? Source => _source?.Source as BackupDisk;
     private BackupDisk? Destination => _destination?.Source as BackupDisk;
 
@@ -107,7 +110,7 @@ public sealed class DiskCloneState : INotifyPropertyChanged
     public bool CanClone => _loaded && !_busy && !_loading && IsAdministrator && _destination is { CanSelect: true } && Source is not null &&
                             _confirmText.Trim() == "BORRAR";
 
-    /// <summary>Lee los discos (al pulsar «Ver los discos» o «Volver a mirar»). Lo elegido se olvida: los discos pueden haber cambiado.</summary>
+    /// <summary>Lee los discos (al pulsar «Ver los discos» o «Buscar otra vez»). Lo elegido se olvida: los discos pueden haber cambiado.</summary>
     public async Task LoadAsync()
     {
         if (_loading || _busy) return;

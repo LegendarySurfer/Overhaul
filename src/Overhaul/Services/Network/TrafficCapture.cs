@@ -6,7 +6,7 @@ using System.Text;
 
 namespace Overhaul.Services.Network;
 
-/// <summary>Un servidor (o aparato) con el que ha hablado un aparato de la red durante la grabación.</summary>
+/// <summary>Un servidor (o aparato) con el que ha hablado un aparato de la red durante la captura.</summary>
 public sealed record TrafficPeer(IPAddress Address, string Name, long Bytes)
 {
     public string Text => (Name.Length > 0 ? $"{Name} ({Address})" : Address.ToString()) + $" · {TrafficCapture.Size(Bytes)}";
@@ -16,15 +16,15 @@ public sealed record TrafficPeer(IPAddress Address, string Name, long Bytes)
 public sealed record TrafficDevice(IPAddress Address, long Bytes, IReadOnlyList<TrafficPeer> Peers);
 
 /// <summary>
-/// Graba el tráfico de red con pktmon, que viene con Windows 10 y 11 (necesita administrador), y lo pasa a .pcapng para
+/// Captura el tráfico de red con pktmon, que viene con Windows 10 y 11 (necesita administrador), y lo pasa a .pcapng para
 /// abrirlo con Wireshark. Al terminar, resume con qué servidores ha hablado cada aparato de la red (con el nombre que
-/// pidió al DNS, si se vio en la grabación). Solo se ve lo que pasa por las tarjetas de red de este equipo: su propio
+/// pidió al DNS, si se vio en la captura). Solo se ve lo que pasa por las tarjetas de red de este equipo: su propio
 /// tráfico, lo que se envía a todos (difusión) y, si comparte internet (zona con cobertura inalámbrica móvil), el de los
 /// aparatos conectados a él.
 /// </summary>
 internal static class TrafficCapture
 {
-    /// <summary>Lo más que ocupa la grabación: al llegar, pktmon sigue grabando encima de lo más antiguo.</summary>
+    /// <summary>Lo más que ocupa la captura: al llegar, pktmon sigue capturando encima de lo más antiguo.</summary>
     private const int MaxMegabytes = 256;
 
     private static string EtlPath => Path.Combine(Path.GetTempPath(), "overhaul-trafico.etl");
@@ -39,7 +39,7 @@ internal static class TrafficCapture
 
     public static bool IsAvailable => File.Exists(Pktmon);
 
-    /// <summary>Empieza a grabar (solo en las tarjetas de red, para no repetir cada paquete en cada capa de Windows).</summary>
+    /// <summary>Empieza a capturar (solo en las tarjetas de red, para no repetir cada paquete en cada capa de Windows).</summary>
     public static async Task StartAsync(CancellationToken token)
     {
         TryDelete(EtlPath);
@@ -47,14 +47,14 @@ internal static class TrafficCapture
             "--file-name", EtlPath, "--file-size", MaxMegabytes.ToString());
         if (exit != 0)
         {
-            throw new InvalidOperationException($"pktmon no ha podido empezar (código {exit}): {output.Trim()} Si ya estaba grabando " +
+            throw new InvalidOperationException($"pktmon no ha podido empezar (código {exit}): {output.Trim()} Si ya estaba capturando " +
                                                 "(lo ha empezado otro programa), páralo con «pktmon stop» y vuelve a probar.");
         }
         IsRunning = true;
-        Log.Info("Empieza la grabación del tráfico de red (pktmon).");
+        Log.Info("Empieza la captura del tráfico de red (pktmon).");
     }
 
-    /// <summary>Para la grabación y la guarda como .pcapng en destination.</summary>
+    /// <summary>Para la captura y la guarda como .pcapng en destination.</summary>
     public static async Task StopAsync(string destination, CancellationToken token)
     {
         try
@@ -66,14 +66,14 @@ internal static class TrafficCapture
         {
             IsRunning = false;
         }
-        if (!File.Exists(EtlPath)) throw new FileNotFoundException("pktmon no ha dejado ningún archivo: no se ha grabado nada.");
+        if (!File.Exists(EtlPath)) throw new FileNotFoundException("pktmon no ha dejado ningún archivo: no se ha capturado nada.");
         var (exit, output) = await PktmonAsync(token, "etl2pcap", EtlPath, "--out", destination);
         TryDelete(EtlPath);
-        if (exit != 0 || !File.Exists(destination)) throw new InvalidOperationException($"No se ha podido convertir la grabación (código {exit}): {output.Trim()}");
-        Log.Success($"Grabación del tráfico guardada en {destination} ({Size(new FileInfo(destination).Length)}).");
+        if (exit != 0 || !File.Exists(destination)) throw new InvalidOperationException($"No se ha podido convertir la captura (código {exit}): {output.Trim()}");
+        Log.Success($"Captura del tráfico guardada en {destination} ({Size(new FileInfo(destination).Length)}).");
     }
 
-    /// <summary>Al cerrar Overhaul: que pktmon no se quede grabando.</summary>
+    /// <summary>Al cerrar Overhaul: que pktmon no se quede capturando.</summary>
     public static void StopIfRunning()
     {
         if (!IsRunning) return;
@@ -84,7 +84,7 @@ internal static class TrafficCapture
         }
         catch (Exception ex)
         {
-            Log.Warning($"No se ha podido parar la grabación del tráfico: {ex.Message}");
+            Log.Warning($"No se ha podido parar la captura del tráfico: {ex.Message}");
         }
         IsRunning = false;
         TryDelete(EtlPath);
@@ -105,7 +105,7 @@ internal static class TrafficCapture
         }
         catch (Exception)
         {
-            // Se borrará en la próxima grabación.
+            // Se borrará en la próxima captura.
         }
     }
 
@@ -119,7 +119,7 @@ internal static class TrafficCapture
 
     /// <summary>
     /// Lee el .pcapng y cuenta, para cada aparato de la red, con qué direcciones de fuera ha hablado y cuánto. Los nombres
-    /// salen de las respuestas DNS que haya en la propia grabación (sin preguntar a nadie).
+    /// salen de las respuestas DNS que haya en la propia captura (sin preguntar a nadie).
     /// </summary>
     public static IReadOnlyList<TrafficDevice> Summarize(string pcapng, LocalNetwork network, int peersPerDevice = 8)
     {
@@ -264,7 +264,7 @@ internal static class TrafficCapture
         }
         catch (Exception ex) when (ex is ArgumentOutOfRangeException or IndexOutOfRangeException)
         {
-            // Una respuesta cortada (la grabación guarda los paquetes enteros, pero puede faltar el final).
+            // Una respuesta cortada (la captura guarda los paquetes enteros, pero puede faltar el final).
         }
     }
 

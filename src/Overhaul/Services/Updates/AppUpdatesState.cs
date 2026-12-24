@@ -32,7 +32,8 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
     public bool HasError => Error.Length > 0;
 
     public bool HasUpdates => _items.Count > 0;
-    public bool HasNoUpdates => !HasUpdates;
+    /// <summary>Hasta la primera búsqueda sale «Buscar actualizaciones»; después, «Buscar otra vez».</summary>
+    public bool NeedsSearch => !HasSearched;
     public bool IsUpToDate => HasSearched && WingetAvailable && _items.Count == 0 && !_searching;
 
     public int SelectedCount => _items.Count(i => i.IsChecked);

@@ -84,14 +84,20 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
-        <!-- Una línea con icono: los avisos del escaneo -->
-        <DataTemplate x:Key="NoteTemplate">
-            <DockPanel Margin="0,6,0,0">
-                <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE946;" FontSize="14"
-                           VerticalAlignment="Top" Margin="0,2,8,0"
-                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
-            </DockPanel>
+        <!-- Un aviso del escaneo (ScanNote): de información o, si conviene mirarlo, de aviso -->
+        <DataTemplate x:Key="ScanNoteTemplate">
+            <views:Note Text="{Binding Text}" Margin="0,6,0,0">
+                <views:Note.Style>
+                    <Style TargetType="views:Note" BasedOn="{StaticResource {x:Type views:Note}}">
+                        <Setter Property="Tone" Value="Info" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsWarning}" Value="True">
+                                <Setter Property="Tone" Value="Warning" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </views:Note.Style>
+            </views:Note>
         </DataTemplate>
     </UserControl.Resources>
 
@@ -117,40 +123,31 @@
             <!-- La red, el botón y el resumen: el título y los botones arriba, y lo demás debajo a todo el ancho (con la ventana
                  estrecha, junto a los botones quedaría en una columna muy estrecha) -->
             <Border Style="{StaticResource Card}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <StackPanel Grid.Column="2" VerticalAlignment="Top" Orientation="Horizontal">
-                        <Button Content="Abrir el panel del router" Click="OpenRouter_Click" Margin="0,0,8,0"
-                                ToolTip="{Binding RouterTooltip}"
-                                Visibility="{Binding HasRouter, Converter={StaticResource BoolToVisibility}}" />
-                        <Button Content="Escanear la red" Style="{StaticResource AccentButtonStyle}"
-                                Click="Scan_Click" IsEnabled="{Binding CanScan}" />
-                    </StackPanel>
-                    <Grid Width="32" Height="32" VerticalAlignment="Top">
-                        <Border Style="{StaticResource IconBackdrop}" />
-                        <TextBlock Style="{StaticResource IconText}" Text="&#xE839;" HorizontalAlignment="Center"
-                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                    </Grid>
-                    <StackPanel Grid.Column="1" Margin="12,0,16,0">
-                        <TextBlock Text="Escáner de red" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Text="{Binding NetworkText}" Style="{StaticResource SecondaryText}" Margin="0,4,0,0" />
-                    </StackPanel>
-                    <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="12,0,0,0">
+                <StackPanel>
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                            <Border Style="{StaticResource IconBackdrop}" />
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xE839;" HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                        </Grid>
+                        <StackPanel DockPanel.Dock="Right" VerticalAlignment="Top" Orientation="Horizontal" Margin="12,0,0,0">
+                            <Button Content="Abrir el panel del router" Click="OpenRouter_Click" Margin="0,0,8,0"
+                                    ToolTip="{Binding RouterTooltip}"
+                                    Visibility="{Binding HasRouter, Converter={StaticResource BoolToVisibility}}" />
+                            <Button Content="Escanear la red" Style="{StaticResource AccentButtonStyle}"
+                                    Click="Scan_Click" IsEnabled="{Binding CanScan}" />
+                        </StackPanel>
+                        <TextBlock Text="Escáner de red" Style="{StaticResource SubtitleTextBlockStyle}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <StackPanel Margin="44,4,0,0">
+                        <TextBlock Text="{Binding NetworkText}" Style="{StaticResource SecondaryText}" />
                         <ComboBox ItemsSource="{Binding Networks}" SelectedItem="{Binding SelectedNetwork}" DisplayMemberPath="Description"
                                   Width="380" HorizontalAlignment="Left" Margin="0,10,0,0" AutomationProperties.Name="Red que se escanea"
                                   Visibility="{Binding HasManyNetworks, Converter={StaticResource BoolToVisibility}}" />
                         <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" Margin="0,10,0,0" TextWrapping="Wrap"
                                    AutomationProperties.LiveSetting="Polite"
                                    Visibility="{Binding HasSummary, Converter={StaticResource BoolToVisibility}}" />
-                        <ItemsControl ItemsSource="{Binding Notes}" ItemTemplate="{StaticResource NoteTemplate}" Focusable="False" Margin="0,2,0,0" />
+                        <ItemsControl ItemsSource="{Binding Notes}" ItemTemplate="{StaticResource ScanNoteTemplate}" Focusable="False" Margin="0,2,0,0" />
 
                         <!-- Vigilar la red -->
                         <DockPanel Margin="0,14,0,0">
@@ -182,7 +179,7 @@
                             </ItemsControl>
                         </StackPanel>
                     </StackPanel>
-                </Grid>
+                </StackPanel>
             </Border>
 
             <!-- Aparatos -->
@@ -286,7 +283,7 @@
                                                 <Border x:Name="NewBadge" Visibility="Collapsed" CornerRadius="4" Padding="6,1" Margin="8,0,0,0"
                                                         VerticalAlignment="Center" Background="{DynamicResource AccentFillColorDefaultBrush}"
                                                         ToolTip="{Binding NewDetail}">
-                                                    <TextBlock Text="Nuevo" FontSize="11" FontWeight="SemiBold" AutomationProperties.HelpText="{Binding NewDetail}"
+                                                    <TextBlock Text="Nuevo" FontSize="12" FontWeight="SemiBold" AutomationProperties.HelpText="{Binding NewDetail}"
                                                                Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
                                                 </Border>
                                                 <TextBlock Text="{Binding Role}" FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center"
@@ -434,23 +431,26 @@
             </Border>
         </StackPanel>
 
-        <!-- ===== Diagnóstico: prueba de conexión y grabación del tráfico ===== -->
+        <!-- ===== Diagnóstico: prueba de conexión y captura del tráfico ===== -->
         <StackPanel DataContext="{x:Static network:DiagnosticsState.Current}"
                     Visibility="{Binding IsChecked, ElementName=DiagnosticsTab, Converter={StaticResource BoolToVisibility}}">
 
-            <!-- ¿Falla el Wi-Fi o falla internet? -->
+            <!-- ¿Falla el Wi-Fi o falla internet? (la herramienta principal: su botón, en acento) -->
             <Border Style="{StaticResource Card}">
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="Probar la conexión" Style="{StaticResource AccentButtonStyle}"
-                            Click="Test_Click" IsEnabled="{Binding CanTest}" />
-                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
-                        <Border Style="{StaticResource IconBackdrop}" />
-                        <TextBlock Style="{StaticResource IconText}" Text="&#xE701;" HorizontalAlignment="Center"
-                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                    </Grid>
-                    <StackPanel Margin="12,0,16,0">
-                        <TextBlock Text="¿Falla el Wi-Fi o falla internet?" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0" TextWrapping="Wrap"
+                <StackPanel>
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                            <Border Style="{StaticResource IconBackdrop}" />
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xE701;" HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                        </Grid>
+                        <Button DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0" Content="Probar la conexión"
+                                Style="{StaticResource AccentButtonStyle}" Click="Test_Click" IsEnabled="{Binding CanTest}" />
+                        <TextBlock Text="¿Falla el Wi-Fi o falla internet?" Style="{StaticResource SubtitleTextBlockStyle}" Margin="12,0,0,0"
+                                   VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </DockPanel>
+                    <StackPanel Margin="44,4,0,0">
+                        <TextBlock Style="{StaticResource SecondaryText}"
                                    Text="Hace 20 pings al router y a dos servidores de internet (Cloudflare y Google) y traduce dos nombres de webs. Así se sabe si el problema está en casa (el Wi-Fi o el cable), en el router o el operador, o en los DNS. Tarda unos 5 segundos (hasta medio minuto si algo no responde)." />
                         <StackPanel Visibility="{Binding HasReport, Converter={StaticResource BoolToVisibility}}">
                             <DockPanel Margin="0,12,0,0">
@@ -474,7 +474,7 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <DockPanel Margin="0,6,0,0">
-                                            <TextBlock x:Name="CheckIcon" DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE73E;" FontSize="12"
+                                            <TextBlock x:Name="CheckIcon" DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE930;" FontSize="12"
                                                        VerticalAlignment="Top" Margin="0,3,8,0" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
                                             <StackPanel>
                                                 <TextBlock Text="{Binding What}" />
@@ -493,33 +493,31 @@
                             <TextBlock Text="{Binding ReportTime}" Style="{StaticResource SecondaryText}" Margin="24,8,0,0" />
                         </StackPanel>
                     </StackPanel>
-                </DockPanel>
+                </StackPanel>
             </Border>
 
-            <!-- Grabar el tráfico -->
+            <!-- Capturar el tráfico («grabar» queda para las placas y las tarjetas). Herramienta secundaria: su botón, sin acento. -->
             <Border Style="{StaticResource Card}" Margin="0,12,0,0">
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="{Binding CaptureButtonText}" Style="{StaticResource AccentButtonStyle}"
-                            Click="Capture_Click" IsEnabled="{Binding CanToggleCapture}" />
-                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
-                        <Border Style="{StaticResource IconBackdrop}" />
-                        <TextBlock Style="{StaticResource IconText}" Text="&#xE7C8;" HorizontalAlignment="Center"
-                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                    </Grid>
-                    <StackPanel Margin="12,0,16,0">
-                        <TextBlock Text="Grabar el tráfico" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                   Text="Graba lo que entra y sale por la tarjeta de red de este equipo con pktmon, que viene con Windows, y lo guarda como .pcapng para abrirlo con Wireshark. Al parar, resume con qué servidores ha hablado cada aparato. Solo se ve el tráfico que pasa por este equipo: el suyo y, si compartes internet desde él (zona con cobertura inalámbrica móvil), el de los aparatos conectados a él." />
-                        <DockPanel Margin="0,10,0,0" Visibility="{Binding HasCaptureBlocker, Converter={StaticResource BoolToVisibility}}">
-                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE7BA;" FontSize="14" VerticalAlignment="Top"
-                                       Margin="0,2,8,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
-                            <TextBlock Text="{Binding CaptureBlocker}" TextWrapping="Wrap" />
-                        </DockPanel>
+                <StackPanel>
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
+                            <Border Style="{StaticResource IconBackdrop}" />
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xE7C8;" HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                        </Grid>
+                        <Button DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0" Content="{Binding CaptureButtonText}"
+                                Click="Capture_Click" IsEnabled="{Binding CanToggleCapture}" />
+                        <TextBlock Text="Capturar el tráfico" Style="{StaticResource SubtitleTextBlockStyle}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <StackPanel Margin="44,4,0,0">
+                        <TextBlock Style="{StaticResource SecondaryText}"
+                                   Text="Captura lo que entra y sale por la tarjeta de red de este equipo con pktmon, que viene con Windows, y lo guarda como .pcapng para abrirlo con Wireshark. Al parar, resume con qué servidores ha hablado cada aparato. Solo se ve el tráfico que pasa por este equipo: el suyo y, si compartes internet desde él (zona con cobertura inalámbrica móvil), el de los aparatos conectados a él." />
+                        <views:Note Tone="Warning" Text="{Binding CaptureBlocker}" Margin="0,10,0,0" />
                         <TextBlock Text="{Binding CaptureStatus}" TextWrapping="Wrap" Margin="0,10,0,0" AutomationProperties.LiveSetting="Polite"
                                    Visibility="{Binding HasCaptureStatus, Converter={StaticResource BoolToVisibility}}" />
                         <Button Content="Abrir la carpeta" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OpenCaptureFolder_Click"
                                 Visibility="{Binding HasSavedCapture, Converter={StaticResource BoolToVisibility}}"
-                                AutomationProperties.Name="Abrir la carpeta de la grabación" />
+                                AutomationProperties.Name="Abrir la carpeta de la captura" />
                         <ItemsControl ItemsSource="{Binding Traffic}" Focusable="False" Margin="0,4,0,0"
                                       Visibility="{Binding HasTraffic, Converter={StaticResource BoolToVisibility}}">
                             <ItemsControl.ItemTemplate>
@@ -541,7 +539,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </StackPanel>
-                </DockPanel>
+                </StackPanel>
             </Border>
         </StackPanel>
 

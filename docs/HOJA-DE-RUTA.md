@@ -149,7 +149,7 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 
 **Tráfico:**
 
-- [x] Grabar el tráfico de la red con pktmon (viene con Windows, sin instalar nada) en un archivo `.pcapng` para abrirlo en Wireshark, con un resumen de con qué servidores habla cada aparato. Límite: el PC solo ve su propio tráfico, salvo el de los aparatos conectados a la zona Wi-Fi que crea el propio PC
+- [x] Capturar el tráfico de la red con pktmon (viene con Windows, sin instalar nada) en un archivo `.pcapng` para abrirlo en Wireshark, con un resumen de con qué servidores habla cada aparato. Límite: el PC solo ve su propio tráfico, salvo el de los aparatos conectados a la zona Wi-Fi que crea el propio PC
 
 **Detalles** (vistos al revisar el código):
 
@@ -161,7 +161,7 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 
 **Falta probar** (como administrador o con otros aparatos):
 
-- [ ] Grabar el tráfico con pktmon de verdad (hace falta abrir Overhaul como administrador) y abrir el `.pcapng` en Wireshark
+- [ ] Capturar el tráfico con pktmon de verdad (hace falta abrir Overhaul como administrador) y abrir el `.pcapng` en Wireshark
 - [ ] Los avisos de «deja entrar sin contraseña» con servidores reales de MQTT, Node-RED, VNC y Redis (el de FTP ya se ha visto)
 
 **IoT:**
@@ -198,7 +198,7 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 ## 🗄️ Backup · versión 0.5
 
 - [x] La pantalla, con dos pestañas: *Imagen del sistema* y *Clonar disco*. Leen este Windows y los discos (sin
-  cambiar nada) al pulsar «Preparar» o «Ver los discos»
+  cambiar nada) al pulsar «Ver los discos»
 - [x] Imagen del sistema: copiar este Windows entero (programas, usuarios, archivos y ajustes) en un archivo, para
   ponerlo en otro PC sin sistema:
   - Una instantánea (VSS) de C:, que se copia con wimgapi (el motor de DISM) en un `.wim` comprimido (XPRESS) y
@@ -293,7 +293,7 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
 - «Reparar discos»: revisar, reparar al reiniciar y lo que dice después del reinicio.
 - «Reparar Windows»: una pasada completa, reparar con un reinicio pendiente, cancelar a mitad de SFC y un CBS.log real
   con archivos reparados.
-- «Programas al iniciar»: activar y desactivar los de todos los usuarios (y que el Administrador de tareas enseñe lo mismo),
+- «Al iniciar» (programas al iniciar): activar y desactivar los de todos los usuarios (y que el Administrador de tareas enseñe lo mismo),
   que Windows respete el cambio en las apps de la Store, una entrada de una directiva y quitar una entrada rota de verdad.
 
 ## 📚 Libros electrónicos · versión 0.7
@@ -376,7 +376,13 @@ Así, la carpeta `datos` queda en `ajustes.json`, `descargas` (los logos, el zip
 - [x] El chequeo del equipo espera a que el procesador esté libre antes de medir (como mucho un minuto) y, en un portátil
   con batería, pregunta antes
 - [x] Versiones listas para descargar desde GitHub, sin tener que generarlas
-- [ ] Repaso final de diseño, textos y ayuda
+- [x] Repaso de diseño (24/12/2026): las mismas cabeceras de tarjeta, avisos y nombres de botones en todas las secciones
+  («Buscar otra vez», «Con avisos / Con problemas»), un solo botón de acento por zona, la barra de abajo y su lista de
+  tareas, Inicio y Equipo con poco ancho, «Ver ficha completa» que lee la ficha, y la pestaña «Al iniciar»
+- [ ] Repaso final de textos y ayuda
+- [ ] Más adelante, del repaso de diseño: un ancho máximo para el contenido (ahora, a 1180 px, hay líneas de unos 150
+  caracteres, y más con la ventana maximizada), descripciones más cortas en las cabeceras y filas de ajuste largas
+  (Diagnóstico, Ajustes) y las pestañas en la cabecera fija de la sección, para que no se vayan al bajar
 
 **Falta probar** (como administrador):
 

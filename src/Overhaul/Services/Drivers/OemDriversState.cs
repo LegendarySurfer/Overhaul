@@ -60,8 +60,9 @@ public sealed class OemDriversState : INotifyPropertyChanged
     public int SelectedCount => _items.Count(i => i.IsChecked);
     private bool Busy => _searching || _installing;
 
-    public bool ShowSearch => CanUseTool && Tool!.ListsUpdates && _items.Count == 0;
-    public bool ShowSearchAgain => CanUseTool && Tool!.ListsUpdates && _items.Count > 0;
+    /// <summary>Hasta la primera búsqueda sale «Buscar»; después, «Buscar otra vez».</summary>
+    public bool ShowSearch => CanUseTool && Tool!.ListsUpdates && !_searched;
+    public bool ShowSearchAgain => CanUseTool && Tool!.ListsUpdates && _searched;
     // Las tres herramientas necesitan permisos de administrador: sin ellos, los botones no se activan y un aviso dice por qué.
     public bool CanSearch => CanUseTool && _isAdministrator && !Busy && TaskManager.Current.CanStartOnline(Checks.CheckLanes.OemDrivers);
 

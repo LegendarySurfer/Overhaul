@@ -169,7 +169,7 @@ public partial class NetworkView : UserControl
 
     private async void Test_Click(object sender, RoutedEventArgs e) => await DiagnosticsState.Current.TestAsync();
 
-    /// <summary>Empieza a grabar o, si ya graba, pregunta dónde guardar y para.</summary>
+    /// <summary>Empieza a capturar o, si ya captura, pregunta dónde guardar y para.</summary>
     private async void Capture_Click(object sender, RoutedEventArgs e)
     {
         var state = DiagnosticsState.Current;
@@ -180,13 +180,13 @@ public partial class NetworkView : UserControl
         }
         var dialog = new SaveFileDialog
         {
-            Title = "Guardar la grabación del tráfico",
+            Title = "Guardar la captura del tráfico",
             FileName = DiagnosticsState.CaptureFileName,
             DefaultExt = ".pcapng",
-            Filter = "Grabación de red, se abre con Wireshark (*.pcapng)|*.pcapng",
+            Filter = "Captura de red, se abre con Wireshark (*.pcapng)|*.pcapng",
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
         };
-        // Si no se elige dónde, se sigue grabando.
+        // Si no se elige dónde, se sigue capturando.
         if (dialog.ShowDialog(Window.GetWindow(this)!) == true) await state.StopCaptureAsync(dialog.FileName);
     }
 

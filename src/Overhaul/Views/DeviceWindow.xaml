@@ -17,9 +17,9 @@
             <StackPanel Margin="0,0,8,0">
                 <!-- Cabecera -->
                 <DockPanel>
-                    <Grid DockPanel.Dock="Left" Width="36" Height="36" VerticalAlignment="Top">
+                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top">
                         <Border Style="{StaticResource IconBackdrop}" />
-                        <TextBlock Style="{StaticResource IconText}" Text="{Binding Device.Glyph}" HorizontalAlignment="Center" FontSize="18"
+                        <TextBlock Style="{StaticResource IconText}" Text="{Binding Device.Glyph}" HorizontalAlignment="Center"
                                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                     </Grid>
                     <StackPanel Margin="12,0,0,0">

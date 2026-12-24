@@ -242,8 +242,11 @@ public sealed class FreeSpaceState : INotifyPropertyChanged
     public long AvailableBytes => _items.Where(i => i.HasSomething).Sum(i => i.Bytes);
     public bool CanClean => SelectedBytes > 0 && !IsScanning && TaskManager.Current.IsIdle;
     public bool CanRescan => !IsScanning && TaskManager.Current.IsIdle;
-    public string RescanText => IsScanned || HasError ? "Volver a calcular" : "Calcular";
     public bool HasItems => _items.Count > 0;
+
+    /// <summary>Sin calcular todavía: arriba sale «Calcular» (en acento); después, «Buscar otra vez» y «Liberar».</summary>
+    public bool NeedsScan => !HasItems;
+
     public string CleanText => SelectedBytes > 0 ? $"Liberar {FormatSize(SelectedBytes)}" : "Liberar";
 
     /// <summary>Las casillas que se van a borrar (marcadas y con algo).</summary>
@@ -541,7 +544,7 @@ public sealed class FreeSpaceState : INotifyPropertyChanged
     private void NotifyAll()
     {
         foreach (var name in new[] { nameof(Items), nameof(HasItems), nameof(IsScanning), nameof(IsScanned), nameof(Error), nameof(HasError),
-                     nameof(RescanText) })
+                     nameof(NeedsScan) })
         {
             Notify(name);
         }

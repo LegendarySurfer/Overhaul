@@ -10,6 +10,11 @@ public partial class HomeView : UserControl
     /// <summary>Por debajo de este ancho de la cabecera, los botones pasan debajo del nombre.</summary>
     private const double NarrowHero = 760;
 
+    /// <summary>Por debajo de este ancho, las fichas de hardware van a dos columnas (a tres, los nombres salen partidos).</summary>
+    private const double NarrowSpecs = 760;
+
+    private int _specColumns = 3;
+
     public HomeView()
     {
         InitializeComponent();
@@ -61,9 +66,30 @@ public partial class HomeView : UserControl
         HeroButtons.Margin = narrow ? new Thickness(20, 16, 0, -8) : new Thickness(0);
     }
 
+    /// <summary>
+    /// Las seis fichas de hardware, a tres columnas (dos filas) o, con poco ancho, a dos columnas (tres filas). En la
+    /// rejilla, las columnas y filas impares son los huecos de 12 px; la tercera columna y el hueco antes de la tercera
+    /// fila solo se usan en uno de los dos casos.
+    /// </summary>
+    private void SpecGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var columns = e.NewSize.Width < NarrowSpecs ? 2 : 3;
+        if (columns == _specColumns) return;
+        _specColumns = columns;
+        for (var i = 0; i < SpecGrid.Children.Count; i++)
+        {
+            Grid.SetRow(SpecGrid.Children[i], i / columns * 2);
+            Grid.SetColumn(SpecGrid.Children[i], i % columns * 2);
+        }
+        SpecGrid.ColumnDefinitions[3].Width = new GridLength(columns == 3 ? 12 : 0);
+        SpecGrid.ColumnDefinitions[4].Width = columns == 3 ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        SpecGrid.RowDefinitions[3].Height = new GridLength(columns == 2 ? 12 : 0);
+    }
+
     private void OpenData_Click(object sender, RoutedEventArgs e) => Explorer.OpenFolder(AppPaths.Data);
 
-    private void OpenSheet_Click(object sender, RoutedEventArgs e) => TabRequest.Open(this, Sections.Equipment, nameof(EquipmentView.SheetTab));
+    /// <summary>«Ver ficha completa»: va a Equipo › Ficha y licencia y la lee (ahí, sin pulsar nada, no se lee).</summary>
+    private void OpenSheet_Click(object sender, RoutedEventArgs e) => EquipmentView.OpenSheet(this);
 
     /// <summary>«Comprobar» de una fila: la pone en cola (empieza enseguida si no choca con otra).</summary>
     private void RunCheck_Click(object sender, RoutedEventArgs e)

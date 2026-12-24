@@ -49,7 +49,7 @@ public sealed class AppItem(CatalogApp app, Action selectionChanged, bool isSele
             var parts = new List<string> { Name, SourceText };
             if (HasStatus) parts.Add(Status);
             if (IsInstalled) parts.Add("instalada");
-            if (HasResult) parts.Add(ResultText[2..]); // Sin el ✓, ✗ o ⚠ del principio, que el Narrador lee como símbolo.
+            if (HasResult) parts.Add(ResultText);
             return string.Join(", ", parts);
         }
     }
@@ -58,7 +58,7 @@ public sealed class AppItem(CatalogApp app, Action selectionChanged, bool isSele
     {
         get
         {
-            // El nombre va primero: en la tarjeta se corta si es largo («Intel Driver & Support Assista…»).
+            // El nombre va primero: en la tarjeta se corta si no cabe en dos líneas.
             var lines = new List<string> { Name };
             if (IsInstalled) lines.Add("Ya está instalada en este equipo.");
             if (App.Description.Length > 0) lines.Add(App.Description);
@@ -99,17 +99,18 @@ public sealed class AppItem(CatalogApp app, Action selectionChanged, bool isSele
 
     public bool HasResult => _result is not null;
 
+    /// <summary>Cómo ha ido, en pocas palabras. El icono de bien, de aviso o de error lo pone la tarjeta según ResultKind.</summary>
     public string ResultText => _result?.Outcome switch
     {
-        InstallOutcome.Installed => "✓ Instalada ahora",
-        InstallOutcome.AlreadyInstalled => "✓ Ya estaba instalada",
-        InstallOutcome.Opened => "⚠ Termina en su ventana",
-        InstallOutcome.NotDetected => "⚠ No aparece instalada",
-        InstallOutcome.Failed => "✗ No se ha podido instalar",
+        InstallOutcome.Installed => "Instalada ahora",
+        InstallOutcome.AlreadyInstalled => "Ya estaba instalada",
+        InstallOutcome.Opened => "Termina en su ventana",
+        InstallOutcome.NotDetected => "No aparece instalada",
+        InstallOutcome.Failed => "No se ha podido instalar",
         _ => "",
     };
 
-    /// <summary>Para el color del resultado: Good, Caution o Bad.</summary>
+    /// <summary>Para el icono del resultado: Good, Caution o Bad.</summary>
     public string ResultKind => _result?.Outcome switch
     {
         InstallOutcome.Installed or InstallOutcome.AlreadyInstalled => "Good",

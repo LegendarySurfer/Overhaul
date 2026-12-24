@@ -125,7 +125,7 @@ En `src\Overhaul`:
 | `Services\Usb` | Discos USB, Ventoy, descarga de ISOs y expulsión segura |
 | `Services\Maintenance` | Mantenimiento: las apps de serie de Windows que se pueden quitar, quitarlas sin que vuelvan y las apps sugeridas; liberar espacio con los limpiadores de Windows; reparar Windows con DISM y SFC; revisar los discos; los programas que se abren al iniciar |
 | `Services\Drivers` | Los drivers del equipo por pieza, los nuevos que hay para ellos y los del fabricante (HP Image Assistant, Dell Command \| Update y Lenovo System Update) |
-| `Services\Network` | Escáner de red: ping y ARP, nombres (NetBIOS, DNS, mDNS y UPnP), fabricantes (con la lista que lleva dentro), servicios y avisos, aparatos recordados con sus IP, vigilar la red, ficha del aparato, Wake-on-LAN, panel del router y bloqueo por MAC; prueba de conexión y grabación del tráfico con pktmon |
+| `Services\Network` | Escáner de red: ping y ARP, nombres (NetBIOS, DNS, mDNS y UPnP), fabricantes (con la lista que lleva dentro), servicios y avisos, aparatos recordados con sus IP, vigilar la red, ficha del aparato, Wake-on-LAN, panel del router y bloqueo por MAC; prueba de conexión y captura del tráfico con pktmon |
 | `Services\Serial` | Placas USB y monitor serie |
 | `Services\SelfUpdate` | Las actualizaciones de Overhaul: busca la última versión en GitHub, comprueba su firma y cambia el exe |
 | `Themes` | Estilos y logo |
