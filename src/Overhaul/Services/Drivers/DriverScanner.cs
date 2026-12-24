@@ -149,7 +149,7 @@ internal static partial class DriverScanner
             name = boardName.Length > 0 ? $"Equipo con placa {boardName}" : "Equipo sin marca ni modelo";
         }
 
-        // «Dell Inc. Precision 3640 Tower» → «Dell Precision 3640 Tower».
+        // «Dell Inc. OptiPlex 7090 Tower» → «Dell OptiPlex 7090 Tower».
         var manufacturer = MachineInfo.Clean(system.Text("Manufacturer"));
         var brand = Brand(manufacturer);
         if (manufacturer.Length > 0 && brand.Length > 0 && name.StartsWith(manufacturer + " ", StringComparison.OrdinalIgnoreCase))

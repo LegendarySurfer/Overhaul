@@ -95,7 +95,7 @@ public sealed class DriversState : INotifyPropertyChanged
     public bool CanInstall => SelectedCount > 0 && TaskManager.Current.IsIdleAndOnline;
     public string InstallText => SelectedCount > 0 ? $"Instalar {SelectedCount}" : "Instalar";
 
-    /// <summary>«Dell Precision 3640 Tower · sobremesa · BIOS 1.43.0 del 01/06/2026».</summary>
+    /// <summary>«Dell OptiPlex 7090 Tower · sobremesa · BIOS 1.20.0 del 01/06/2026».</summary>
     public string MachineText
     {
         get

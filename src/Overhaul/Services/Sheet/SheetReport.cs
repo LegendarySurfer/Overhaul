@@ -219,7 +219,7 @@ internal static class SheetReport
             html.Append($"<div class=\"component-head\"><span class=\"badge {Status(component.Status)}\">" +
                         $"{E(HealthState.StatusText(component.Status))}</span><h3>{E(component.Title)}</h3></div>");
             html.Append($"<p>{E(component.Summary)}</p>");
-            // Los datos de cada dispositivo («WD Blue SN5000 1TB · Desgaste») van juntos, bajo su nombre.
+            // Los datos de cada dispositivo («Samsung SSD 990 EVO 1TB · Desgaste») van juntos, bajo su nombre.
             foreach (var device in component.Metrics.GroupBy(m => SplitDevice(m.Name).Device))
             {
                 if (device.Key.Length > 0) html.Append($"<h4>{E(device.Key)}</h4>");
@@ -238,7 +238,7 @@ internal static class SheetReport
         html.Append("</div>\n</section>\n");
     }
 
-    /// <summary>«WD Blue SN5000 1TB · Desgaste» → («WD Blue SN5000 1TB», «Desgaste»); sin « · », el dispositivo queda vacío.</summary>
+    /// <summary>«Samsung SSD 990 EVO 1TB · Desgaste» → («Samsung SSD 990 EVO 1TB», «Desgaste»); sin « · », el dispositivo queda vacío.</summary>
     private static (string Device, string Label) SplitDevice(string name)
     {
         var separator = name.IndexOf(" · ", StringComparison.Ordinal);
