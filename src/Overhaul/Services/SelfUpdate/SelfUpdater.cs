@@ -1,7 +1,10 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
+using System.Net.Http;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -10,14 +13,20 @@ using Overhaul.Services.Usb;
 
 namespace Overhaul.Services.SelfUpdate;
 
-/// <summary>Una versión de Overhaul publicada en GitHub, con su programa y la firma del programa.</summary>
-public sealed record AppRelease(string Version, string Notes, DateTime? Published, Uri Page, Uri ExeUrl, long ExeSize, Uri SignatureUrl);
+/// <summary>
+/// Una versión de Overhaul publicada en GitHub, con su programa y la firma del programa: la de sus notas (Signature, en
+/// base64) o, si no la llevan, la del archivo Overhaul.exe.sig (SignatureUrl). Notes va sin la línea de la firma.
+/// </summary>
+public sealed record AppRelease(string Version, string Notes, DateTime? Published, Uri Page, Uri ExeUrl, long ExeSize, Uri? SignatureUrl,
+    string? Signature = null);
 
 /// <summary>
 /// Overhaul se actualiza a sí mismo desde las versiones («releases») de su repositorio de GitHub. Cada versión trae
-/// Overhaul.exe y Overhaul.exe.sig, la firma del exe con la clave privada de quien publica Overhaul (ECDSA P-256 sobre
-/// SHA-256; ver Publicar.ps1). Overhaul solo instala un exe cuya firma cuadra con la clave pública que lleva dentro y cuya
-/// versión es la anunciada: ni una descarga dañada ni un exe cambiado en GitHub llegan a instalarse.
+/// Overhaul.exe y la firma del exe con la clave privada de quien publica Overhaul (ECDSA P-256 sobre SHA-256; ver
+/// Publicar.ps1), en una línea al final de sus notas («Firma de Overhaul.exe: `…`»). Las publicadas hasta la 0.3 la traen
+/// en un archivo aparte, Overhaul.exe.sig, que se sigue subiendo mientras haya Overhaul de antes, que solo saben leer ese.
+/// Overhaul solo instala un exe cuya firma cuadra con la clave pública que lleva dentro y cuya versión es la anunciada: ni
+/// una descarga dañada ni un exe cambiado en GitHub llegan a instalarse.
 /// <para>
 /// Un exe en marcha no se puede sobrescribir, así que el cambio lo hace el nuevo: Overhaul descarga Overhaul.nuevo.exe junto
 /// a sí mismo, lo abre en modo instalador y se cierra. El instalador espera a que se cierre, aparta el exe viejo como
@@ -99,22 +108,61 @@ public static partial class SelfUpdater
                 signature = url;
             }
         }
-        if (exe is null || signature is null) throw new IOException($"La versión {version} de GitHub no trae {ExeAsset} y su firma ({SignatureAsset}).");
         var notes = release.TryGetProperty("body", out var body) ? body.GetString() ?? "" : "";
+        var inNotes = SignatureIn(NotesSignature(), notes, version);
+        if (exe is null) throw new IOException($"La versión {version} de GitHub no trae {ExeAsset}.");
+        if (signature is null && inNotes is null) throw new IOException($"La versión {version} de GitHub no trae la firma de {ExeAsset}.");
         DateTime? published = release.TryGetProperty("published_at", out var date) && date.TryGetDateTime(out var d) ? d.ToLocalTime() : null;
         var page = Uri.TryCreate(release.TryGetProperty("html_url", out var html) ? html.GetString() : null, UriKind.Absolute, out var p) && IsGitHub(p)
             ? p
             : new Uri($"{ReleasesPage}/tag/{Uri.EscapeDataString(tag)}");
-        return new AppRelease(version, notes.Trim(), published, page, exe, size, signature);
+        return new AppRelease(version, WithoutSignature(notes), published, page, exe, size, signature, inNotes);
     }
 
-    /// <summary>Sin la API solo se sabe la etiqueta: las descargas están en su dirección de siempre.</summary>
+    /// <summary>
+    /// Sin la API solo se sabe la etiqueta: las descargas están en su dirección de siempre, y la firma se lee de la página de
+    /// la versión, donde salen sus notas. Si no está ahí (las de antes), se queda la del Overhaul.exe.sig.
+    /// </summary>
     private static async Task<AppRelease> FromPageAsync(GitHubRelease release, string version, CancellationToken token)
     {
         var exe = new Uri(release.DownloadUrl(ExeAsset));
         var size = await Web.GetSizeAsync(exe.AbsoluteUri, token)
                    ?? throw new IOException($"La versión {version} de GitHub no trae {ExeAsset}.");
-        return new AppRelease(version, "", null, release.Page!, exe, size, new Uri(release.DownloadUrl(SignatureAsset)));
+        string? signature = null;
+        try
+        {
+            signature = SignatureIn(PageSignature(), await Web.GetStringAsync(release.Page!.AbsoluteUri, token), version);
+        }
+        catch (Exception ex) when (IsNetworkFailure(ex, token))
+        {
+            // Al instalar se vuelve a probar (SignaturesAsync).
+            Log.Debug($"No se ha podido leer la página de la versión {version}: {ex.Message}");
+        }
+        return new AppRelease(version, "", null, release.Page!, exe, size, new Uri(release.DownloadUrl(SignatureAsset)), signature);
+    }
+
+    /// <summary>Un fallo al pedir algo a GitHub (sin conexión, tiempo agotado, error del servidor), no una cancelación.</summary>
+    private static bool IsNetworkFailure(Exception ex, CancellationToken token) =>
+        ex is HttpRequestException or IOException || ex is TaskCanceledException && !token.IsCancellationRequested;
+
+    /// <summary>La firma de la última línea de firma del texto (en base64), o null si no la hay o no es base64.</summary>
+    private static string? SignatureIn(Regex pattern, string text, string version)
+    {
+        var matches = pattern.Matches(text);
+        if (matches.Count == 0) return null;
+        var signature = matches[^1].Groups["firma"].Value;
+        if (Convert.TryFromBase64String(signature, new byte[signature.Length], out _)) return signature;
+        Log.Debug($"La firma de las notas de la versión {version} no es base64: se usa la de {SignatureAsset}, si la hay.");
+        return null;
+    }
+
+    /// <summary>Las notas sin la línea de la firma ni la raya que la separa del resto.</summary>
+    public static string WithoutSignature(string notes)
+    {
+        if (!NotesSignature().IsMatch(notes)) return notes.Trim();
+        var text = NotesSignature().Replace(notes, "").TrimEnd();
+        if (text.EndsWith("---", StringComparison.Ordinal)) text = text[..^3].TrimEnd();
+        return text.Trim();
     }
 
     private static bool IsGitHub(Uri url)
@@ -186,8 +234,10 @@ public static partial class SelfUpdater
                 throw new IOException($"No hay sitio en {Path.GetPathRoot(folder)}: hacen falta {ByteSize.Amount(needed)} libres y hay {ByteSize.Amount(free)}.");
             }
 
-            context.Report($"Descargando la firma de la versión {release.Version}…");
-            var signature = await DownloadSignatureAsync(release, token);
+            // Antes de descargar el exe, que haya al menos una firma con la que comprobarlo. Las demás se piden si esa no cuadra.
+            var problems = new List<string>();
+            await using var signatures = SignaturesAsync(release, context, problems).GetAsyncEnumerator(token);
+            if (!await signatures.MoveNextAsync()) throw new IOException(NoSignature(release, problems));
 
             context.Report($"Descargando Overhaul {release.Version}…", 0);
             Delete(partial);
@@ -199,7 +249,7 @@ public static partial class SelfUpdater
             }, token);
 
             context.Report("Comprobando la firma…", 95);
-            await Task.Run(() => Check(partial, release, signature), token);
+            await CheckAsync(partial, release, signatures, problems, token);
             File.Move(partial, downloaded, overwrite: true);
             context.Report("Descarga comprobada.", 100);
             Log.Success($"Overhaul {release.Version} descargado y comprobado (firma correcta).");
@@ -214,38 +264,122 @@ public static partial class SelfUpdater
         }
     }
 
-    private static async Task<byte[]> DownloadSignatureAsync(AppRelease release, CancellationToken token)
+    /// <summary>Una firma con la que comprobar el exe y de dónde sale («sus notas», «Overhaul.exe.sig»…).</summary>
+    private readonly record struct ReleaseSignature(string Where, byte[] Bytes);
+
+    /// <summary>
+    /// Las firmas con las que se puede comprobar el exe, por orden: la de sus notas (o la que se leyó en su página al
+    /// buscar), la del Overhaul.exe.sig y la de la página de la versión, que se vuelve a leer por si al buscar no se pudo o
+    /// las notas se han corregido después. Se piden según hacen falta y vale cualquiera que cuadre: todas se comprueban con
+    /// la clave pública que Overhaul lleva dentro. Lo que no se ha podido leer queda en problems, para explicarlo.
+    /// </summary>
+    private static async IAsyncEnumerable<ReleaseSignature> SignaturesAsync(AppRelease release, TaskContext context, List<string> problems,
+        [EnumeratorCancellation] CancellationToken token = default)
     {
-        var text = await Web.GetStringAsync(release.SignatureUrl.AbsoluteUri, token);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        if (Candidate(release.Signature, "sus notas", seen, problems) is { } inNotes) yield return inNotes;
+
+        if (release.SignatureUrl is { } url)
+        {
+            context.Report($"Descargando la firma de la versión {release.Version}…");
+            string? file = null;
+            try
+            {
+                file = await Web.GetStringAsync(url.AbsoluteUri, token);
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+            {
+                // Las publicadas con Publicar.ps1 -SinSig no lo traen: la firma va solo en las notas.
+            }
+            catch (Exception ex) when (IsNetworkFailure(ex, token))
+            {
+                problems.Add($"no se ha podido descargar {SignatureAsset} ({ex.Message})");
+            }
+            if (Candidate(file, SignatureAsset, seen, problems) is { } inFile) yield return inFile;
+        }
+
+        context.Report($"Buscando la firma en la página de la versión {release.Version}…");
+        string? onPage = null;
         try
         {
-            return Convert.FromBase64String(text.Trim());
+            onPage = SignatureIn(PageSignature(), await Web.GetStringAsync(release.Page.AbsoluteUri, token), release.Version);
+        }
+        catch (Exception ex) when (IsNetworkFailure(ex, token))
+        {
+            problems.Add($"no se ha podido leer la página de la versión ({ex.Message})");
+        }
+        if (Candidate(onPage, "la página de la versión", seen, problems) is { } inPage) yield return inPage;
+    }
+
+    /// <summary>La firma en bytes, o null si no hay, no es base64 (se apunta en problems) o ya se ha probado.</summary>
+    private static ReleaseSignature? Candidate(string? text, string where, HashSet<string> seen, List<string> problems)
+    {
+        if (text is null) return null;
+        byte[] bytes;
+        try
+        {
+            bytes = Convert.FromBase64String(text.Trim());
         }
         catch (FormatException)
         {
-            throw new IOException($"La firma de la versión {release.Version} ({SignatureAsset}) no tiene un formato válido: no se instala.");
+            problems.Add($"la firma de {where} no tiene un formato válido");
+            return null;
         }
+        return seen.Add(Convert.ToBase64String(bytes)) ? new ReleaseSignature(where, bytes) : null;
     }
 
-    /// <summary>Que lo descargado esté entero, firmado con la clave de Overhaul y sea la versión anunciada.</summary>
-    private static void Check(string path, AppRelease release, byte[] signature)
+    private static string NoSignature(AppRelease release, List<string> problems) => problems.Count == 0
+        ? $"La versión {release.Version} de GitHub no trae la firma de {ExeAsset}: no se instala."
+        : $"No se ha podido conseguir la firma de la versión {release.Version} de GitHub: {Joined(problems)}. No se instala; vuelve a probar en un rato.";
+
+    /// <summary>«a», «a y b», «a, b y c».</summary>
+    private static string Joined(IReadOnlyList<string> items) =>
+        items.Count <= 1 ? string.Concat(items) : $"{string.Join(", ", items.Take(items.Count - 1))} y {items[^1]}";
+
+    /// <summary>
+    /// Que lo descargado esté entero, firmado con la clave de Overhaul y sea la versión anunciada. Prueba las firmas por
+    /// orden (la primera ya está pedida) hasta que una cuadre.
+    /// </summary>
+    private static async Task CheckAsync(string path, AppRelease release, IAsyncEnumerator<ReleaseSignature> signatures, List<string> problems,
+        CancellationToken token)
     {
         var length = new FileInfo(path).Length;
         if (release.ExeSize > 0 && length != release.ExeSize)
         {
             throw new IOException($"La descarga no está completa ({ByteSize.Amount(length)} de {ByteSize.Amount(release.ExeSize)}).");
         }
-        using (var ecdsa = ECDsa.Create())
-        using (var stream = File.OpenRead(path))
+        var tried = new List<string>();
+        while (true)
         {
-            ecdsa.ImportFromPem(PublicKey());
-            if (!ecdsa.VerifyData(stream, signature, HashAlgorithmName.SHA256))
+            var signature = signatures.Current;
+            tried.Add($"la de {signature.Where}");
+            if (await Task.Run(() => Verifies(path, signature.Bytes), token)) break;
+            Log.Warning($"La firma de {signature.Where} no cuadra con Overhaul {release.Version} descargado: se prueba otra, si la hay.");
+            if (!await signatures.MoveNextAsync())
             {
-                throw new CryptographicException($"La firma de Overhaul {release.Version} no es válida: el archivo no es el que se publicó. No se instala.");
+                throw new CryptographicException($"La firma de Overhaul {release.Version} no es válida (se ha comprobado con {Joined(tried)}): " +
+                                                 "el archivo no es el que se publicó. No se instala." +
+                                                 (problems.Count > 0 ? $" Además, {Joined(problems)}." : ""));
             }
         }
-        // La firma dice que el exe es de Overhaul, no de qué versión: se comprueba que es la anunciada, para que no se
-        // pueda hacer pasar una versión vieja (firmada) por una nueva.
+        CheckVersion(path, release);
+    }
+
+    /// <summary>Si la firma es la de ese archivo con la clave de Overhaul.</summary>
+    private static bool Verifies(string path, byte[] signature)
+    {
+        using var ecdsa = ECDsa.Create();
+        using var stream = File.OpenRead(path);
+        ecdsa.ImportFromPem(PublicKey());
+        return ecdsa.VerifyData(stream, signature, HashAlgorithmName.SHA256);
+    }
+
+    /// <summary>
+    /// La firma dice que el exe es de Overhaul, no de qué versión: se comprueba que es la anunciada, para que no se pueda
+    /// hacer pasar una versión vieja (firmada) por una nueva.
+    /// </summary>
+    private static void CheckVersion(string path, AppRelease release)
+    {
         var version = (FileVersionInfo.GetVersionInfo(path).ProductVersion ?? "").Split('+')[0];
         if (Compare(version, release.Version) != 0)
         {
@@ -494,4 +628,16 @@ public static partial class SelfUpdater
 
     [GeneratedRegex(@"^v?(\d+(?:\.\d+){1,3})$", RegexOptions.IgnoreCase)]
     private static partial Regex TagVersion();
+
+    /// <summary>La línea que Publicar.ps1 pone al final de las notas: «Firma de Overhaul.exe: `…`» (la firma en base64).</summary>
+    [GeneratedRegex(@"^[ \t]*Firma de Overhaul\.exe:[ \t]*`?(?<firma>[A-Za-z0-9+/]{40,200}={0,2})`?[ \t]*\r?$", RegexOptions.Multiline)]
+    private static partial Regex NotesSignature();
+
+    /// <summary>
+    /// La misma línea en la página de la versión, donde GitHub la enseña como «Firma de Overhaul.exe: &lt;code&gt;…&lt;/code&gt;».
+    /// Se exige el &lt;code&gt; entero: GitHub copia también el principio de las notas en las etiquetas meta de la página, en
+    /// texto plano y cortado a 200 caracteres, y ahí la firma puede salir a medias.
+    /// </summary>
+    [GeneratedRegex(@"Firma de Overhaul\.exe:\s*<code[^>]*>\s*(?<firma>[A-Za-z0-9+/]{40,200}={0,2})\s*</code>")]
+    private static partial Regex PageSignature();
 }

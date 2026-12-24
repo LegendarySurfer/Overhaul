@@ -6,8 +6,10 @@
 
 .DESCRIPTION
     Con -GitHub, firma el exe con la clave privada de las actualizaciones (fuera del repositorio, en
-    %USERPROFILE%\.overhaul\clave-actualizaciones.pem) y crea la versión v<Version> en GitHub con Overhaul.exe y
-    Overhaul.exe.sig. Overhaul solo instala versiones cuya firma cuadra con la clave pública que lleva dentro
+    %USERPROFILE%\.overhaul\clave-actualizaciones.pem) y crea la versión v<Version> en GitHub con Overhaul.exe. La firma
+    va al final de las notas, en la línea «Firma de Overhaul.exe: `…`», y también en Overhaul.exe.sig, que es lo único que
+    entienden los Overhaul publicados hasta la 0.3.1: se sube mientras quede alguno (con -SinSig ya no). Overhaul solo
+    instala versiones cuya firma cuadra con la clave pública que lleva dentro
     (src\Overhaul\Services\SelfUpdate\clave-publica.pem). La versión es la de <Version> en Overhaul.csproj: súbela antes.
 
     Firmar necesita PowerShell 7 (si se abre con Windows PowerShell, el script se vuelve a lanzar con pwsh).
@@ -21,6 +23,8 @@
 .EXAMPLE
     .\Publicar.ps1 -GitHub -Notas "- Arreglado el arranque desde USB"
 .EXAMPLE
+    .\Publicar.ps1 -GitHub -SinSig  # sin Overhaul.exe.sig: cuando ya nadie tenga una 0.3 o anterior
+.EXAMPLE
     .\Publicar.ps1 -GenerarClave  # solo una vez: crea la clave de las actualizaciones
 #>
 [CmdletBinding()]
@@ -30,8 +34,13 @@ param(
 
     [switch]$GitHub,
 
-    # Lo que cambia en esta versión (Markdown). Si no se indica, la lista de commits desde la versión anterior.
+    # Lo que cambia en esta versión (Markdown). Si no se indica, la lista de commits desde la versión anterior. La línea
+    # de la firma la añade el script al final.
     [string]$Notas,
+
+    # No subir Overhaul.exe.sig (la firma va igualmente en las notas). Los Overhaul hasta la 0.3.1 solo leen ese archivo:
+    # sin él no se pueden actualizar solos a esta versión.
+    [switch]$SinSig,
 
     [switch]$GenerarClave,
 
@@ -104,6 +113,14 @@ function Invoke-Git {
     return $resultado
 }
 
+# La firma va al final de las notas, en una línea que Overhaul busca («Firma de Overhaul.exe: `…`», en base64). GitHub la
+# enseña también en la página de la versión, que es lo que mira Overhaul cuando GitHub limita las consultas a su API.
+$marcaFirma = '(?m)^\s*Firma de Overhaul\.exe:'
+function Add-Firma([string]$Texto, [string]$Firma) {
+    if ($Texto -match $marcaFirma) { throw 'Las notas ya llevan una línea «Firma de Overhaul.exe:»: quítala, que la pone el script.' }
+    return $Texto.TrimEnd() + "`n`n---`n`nFirma de Overhaul.exe: ``$Firma``" + "`n"
+}
+
 if ($Unidad) {
     $letra = $Unidad.Substring(0, 1).ToUpperInvariant()
     if (-not (Test-Path "${letra}:\")) { throw "La unidad ${letra}: no existe." }
@@ -130,6 +147,7 @@ if ($GitHub) {
     if (Invoke-Git ls-remote --tags origin "refs/tags/$etiqueta") {
         throw "La versión $version ya está publicada en GitHub. Sube <Version> en src\Overhaul\Overhaul.csproj y haz commit."
     }
+    if ($Notas -match $marcaFirma) { throw 'Las notas ya llevan una línea «Firma de Overhaul.exe:»: quítala, que la pone el script.' }
 }
 Assert-FileNotInUse $exe
 
@@ -137,6 +155,8 @@ dotnet publish $proyecto -c Release -o $salida --nologo
 if ($LASTEXITCODE -ne 0) { throw 'La publicación ha fallado.' }
 
 Write-Host ('Generado {0} ({1:N0} MB)' -f $exe, ((Get-Item $exe).Length / 1MB)) -ForegroundColor Green
+# Las notas de versiones anteriores del script quedaban en publish: ahí solo van el exe y su firma.
+Get-ChildItem -LiteralPath $salida -Filter 'notas-v*.md' -File -ErrorAction SilentlyContinue | Remove-Item -Force
 
 if ($Unidad) {
     New-Item -ItemType Directory -Path $destino -Force | Out-Null
@@ -163,7 +183,9 @@ $privada = [System.Security.Cryptography.ECDsa]::Create()
 $privada.ImportFromPem([System.IO.File]::ReadAllText($Clave))
 $lectura = [System.IO.File]::OpenRead($exe)
 try { $bytesFirma = $privada.SignData($lectura, $sha256) } finally { $lectura.Dispose() }
-[System.IO.File]::WriteAllText($firma, [Convert]::ToBase64String($bytesFirma) + "`n")
+$textoFirma = [Convert]::ToBase64String($bytesFirma)
+if ($SinSig) { Remove-Item -LiteralPath $firma -Force -ErrorAction SilentlyContinue }
+else { [System.IO.File]::WriteAllText($firma, $textoFirma + "`n") }
 
 # Se comprueba con la clave pública que lleva Overhaul dentro, como hará al actualizarse.
 $publica = [System.Security.Cryptography.ECDsa]::Create()
@@ -171,7 +193,7 @@ $publica.ImportFromPem([System.IO.File]::ReadAllText($clavePublica))
 $lectura = [System.IO.File]::OpenRead($exe)
 try { $valida = $publica.VerifyData($lectura, $bytesFirma, $sha256) } finally { $lectura.Dispose() }
 if (-not $valida) { throw "La firma no cuadra con la clave pública del repositorio: $Clave no es la clave de Overhaul." }
-Write-Host "Firmado: $firma" -ForegroundColor Green
+Write-Host ('Firmado' + $(if ($SinSig) { ' (la firma va en las notas)' } else { ": $firma (y en las notas)" })) -ForegroundColor Green
 
 # ---- Notas de la versión ----
 
@@ -180,24 +202,38 @@ if (-not $Notas) {
     $commits = if ($anterior) { Invoke-Git log "$anterior..HEAD" --no-merges --pretty=format:'- %s' } else { $null }
     $Notas = if ($commits) { ($commits -join "`n") } else { '- Primera versión publicada en GitHub.' }
 }
-$archivoNotas = Join-Path $salida "notas-$etiqueta.md"
-[System.IO.File]::WriteAllText($archivoNotas, $Notas + "`n")
+$cuerpo = Add-Firma $Notas $textoFirma
 
 # ---- Publicar en GitHub ----
 
 $titulo = "Overhaul $version"
+# Siempre una lista: con un solo archivo, @archivos pasaría la ruta a gh letra a letra.
+$archivos = @($exe)
+if (-not $SinSig) { $archivos += $firma }
 if (Get-Command gh -ErrorAction SilentlyContinue) {
-    & gh release create $etiqueta $exe $firma --repo $repositorio --target $rama --title $titulo --notes-file $archivoNotas
-    if ($LASTEXITCODE -ne 0) { throw 'No se ha podido crear la versión en GitHub (gh release create).' }
+    # gh lee las notas de un archivo: uno temporal, que se borra al terminar.
+    $archivoNotas = Join-Path ([System.IO.Path]::GetTempPath()) "overhaul-notas-$etiqueta.md"
+    [System.IO.File]::WriteAllText($archivoNotas, $cuerpo)
+    try {
+        & gh release create $etiqueta @archivos --repo $repositorio --target $rama --title $titulo --notes-file $archivoNotas
+        if ($LASTEXITCODE -ne 0) { throw 'No se ha podido crear la versión en GitHub (gh release create).' }
+    }
+    finally { Remove-Item -LiteralPath $archivoNotas -Force -ErrorAction SilentlyContinue }
     Write-Host "Publicada $titulo`: https://github.com/$repositorio/releases/tag/$etiqueta" -ForegroundColor Green
 }
 else {
-    # Sin GitHub CLI: se abre la página de versión nueva ya rellena y la carpeta con los dos archivos para arrastrarlos.
+    # Sin GitHub CLI: se abre la página de versión nueva ya rellena (con la firma en las notas) y la carpeta con lo que hay
+    # que arrastrar.
     $direccion = "https://github.com/$repositorio/releases/new?tag=$etiqueta&target=$rama" +
-                 "&title=$([Uri]::EscapeDataString($titulo))&body=$([Uri]::EscapeDataString($Notas))"
+                 "&title=$([Uri]::EscapeDataString($titulo))&body=$([Uri]::EscapeDataString($cuerpo))"
     Start-Process $direccion
     Start-Process explorer.exe "/select,`"$exe`""
+    $queArrastrar = if ($SinSig) { 'Overhaul.exe' } else { 'Overhaul.exe y Overhaul.exe.sig' }
     Write-Host ''
-    Write-Host "En la página de GitHub que se ha abierto, arrastra Overhaul.exe y Overhaul.exe.sig (de $salida) a" -ForegroundColor Yellow
+    Write-Host "En la página de GitHub que se ha abierto, arrastra $queArrastrar (de $salida) a" -ForegroundColor Yellow
     Write-Host "«Attach binaries» y pulsa «Publish release». Los Overhaul instalados la verán al abrirse." -ForegroundColor Yellow
+    Write-Host 'No borres de las notas la línea «Firma de Overhaul.exe»: Overhaul la usa para comprobar la descarga.' -ForegroundColor Yellow
+    # Las notas solo van en la dirección de la página: si no llegan enteras o se tocan, la línea se puede pegar de aquí.
+    Write-Host 'Si no está al final de las notas, pégala tal cual (es la firma de este Overhaul.exe):' -ForegroundColor Yellow
+    Write-Host "Firma de Overhaul.exe: ``$textoFirma``"
 }

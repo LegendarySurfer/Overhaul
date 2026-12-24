@@ -31,7 +31,7 @@ del README (`docs/capturas`) llevan datos de ejemplo, nunca los del equipo o la 
 - **Listas largas**: cada fila va en un `Border` con el estilo `ListRow` (o `ListCell` si la lista va a
   varias columnas), que pone una raya gris fina entre filas para seguir con la vista cuál es cuál.
 
-## Estado actual (22/12/2026)
+## Estado actual (24/12/2026)
 
 La referencia es `main` en GitHub: antes de empezar, haz `git pull` (se trabaja desde más de un
 equipo). Si esta sección no cuadra con `git log`, manda `git log`.
@@ -56,6 +56,12 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
   pequeño), revisado por un agente y corregido lo que encontró, sin probar como administrador: aquí
   solo se prueba sin escribir en discos (planes, tablas GPT/MBR con un validador en Python, mapa de
   bits con mapas inventados, volúmenes del disco y la copia con progreso entre dos archivos).
+- **Firma de las actualizaciones:** va en una línea al final de las notas de cada versión (la pone
+  `Publicar.ps1`), y el actualizador prueba la de las notas, la del `.sig` y la de la página de la
+  versión: vale la que cuadre con la clave de dentro. El `.sig` se sigue subiendo (hasta la 0.3.1 solo
+  leen ese) hasta que el usuario publique con `-SinSig`. Revisado por agentes y corregido. Firmar y
+  publicar lo hace el usuario en su PC: aquí nunca se ejecuta `Publicar.ps1` (sus funciones se prueban
+  sacándolas del script sin ejecutarlo).
 - **Falta probar** (como administrador o con el aparato real):
   - Actualizar: HP Image Assistant en un HP profesional, Lenovo System Update en un ThinkPad, instalar
     con Dell Command | Update (su búsqueda ya está probada) y las instalaciones reales de Windows Update,

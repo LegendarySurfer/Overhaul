@@ -221,7 +221,7 @@ public sealed partial class SelfUpdateState : INotifyPropertyChanged
     // ---- Lo último que se supo (datos\ajustes.json) ----
 
     private sealed record Saved(DateTime Checked, string? Version, string? Notes, DateTime? Published, string? Page, string? ExeUrl, long ExeSize,
-        string? SignatureUrl);
+        string? SignatureUrl, string? Signature = null);
 
     private void Load()
     {
@@ -229,11 +229,13 @@ public sealed partial class SelfUpdateState : INotifyPropertyChanged
         {
             if (Settings.Read<Saved>(Settings.Updates) is not { } saved) return;
             _checked = saved.Checked;
+            var signatureUrl = Uri.TryCreate(saved.SignatureUrl, UriKind.Absolute, out var url) ? url : null;
             _latest = saved.Version is not null &&
                       Uri.TryCreate(saved.Page, UriKind.Absolute, out var page) &&
                       Uri.TryCreate(saved.ExeUrl, UriKind.Absolute, out var exe) &&
-                      Uri.TryCreate(saved.SignatureUrl, UriKind.Absolute, out var signature)
-                ? new AppRelease(saved.Version, saved.Notes ?? "", saved.Published, page, exe, saved.ExeSize, signature)
+                      (signatureUrl is not null || saved.Signature is not null)
+                ? new AppRelease(saved.Version, SelfUpdater.WithoutSignature(saved.Notes ?? ""), saved.Published, page, exe, saved.ExeSize, signatureUrl,
+                    saved.Signature)
                 : null;
             Show(_latest is null ? SelfUpdateStatus.NoReleases
                 : SelfUpdater.IsNewer(_latest.Version) ? SelfUpdateStatus.Available
@@ -250,7 +252,7 @@ public sealed partial class SelfUpdateState : INotifyPropertyChanged
         try
         {
             var saved = new Saved(_checked ?? DateTime.Now, _latest?.Version, _latest?.Notes, _latest?.Published, _latest?.Page.AbsoluteUri,
-                _latest?.ExeUrl.AbsoluteUri, _latest?.ExeSize ?? 0, _latest?.SignatureUrl.AbsoluteUri);
+                _latest?.ExeUrl.AbsoluteUri, _latest?.ExeSize ?? 0, _latest?.SignatureUrl?.AbsoluteUri, _latest?.Signature);
             Settings.Write(Settings.Updates, saved);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

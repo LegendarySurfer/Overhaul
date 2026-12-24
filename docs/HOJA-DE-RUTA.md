@@ -344,11 +344,15 @@ Que junto a `Overhaul.exe` haya los menos archivos y carpetas posibles.
 Así, la carpeta `datos` queda en `ajustes.json`, `descargas` (los logos, el zip de Ventoy y HP Image Assistant) y
 `equipos\<ID>` con `equipo.json`, `registro.log` y la ficha.
 
+- [x] La firma va en el texto de la versión de GitHub, en una línea al final de las notas («Firma de Overhaul.exe: `…`»),
+  y el actualizador la lee de ahí o, si GitHub limita su API, de la página de la versión; si no está o no cuadra, prueba
+  la del `.sig` y vuelve a leer la página antes de rechazar la descarga. `Publicar.ps1` la pone sola (sin `gh`, la escribe
+  también en la consola) y ya no deja las notas (`notas-vX.md`) en `publish`
+
 **Pendiente:**
 
-- [ ] Que en la versión de GitHub no haga falta el `.sig` aparte: poner la firma en el texto de la versión (el actualizador
-  ya lo lee) y seguir subiendo el `.sig` dos o tres versiones, hasta que nadie tenga una 0.3. Y que `Publicar.ps1` no deje
-  las notas (`notas-vX.md`) en `publish`
+- [ ] Dejar de subir `Overhaul.exe.sig` (`Publicar.ps1 -GitHub -SinSig`) dos o tres versiones después de la primera que lee
+  la firma de las notas, cuando ya nadie tenga una 0.3: hasta la 0.3.1 solo saben leer el `.sig`
 
 ## 🪄 Modo automático y versión 1.0
 

@@ -65,13 +65,24 @@ USB, nunca por correo ni a GitHub) en vez de generar otra: con una clave nueva, 
 .\Publicar.ps1 -GenerarClave   # solo la primera vez: crea las dos claves (nunca sobrescribe una que ya exista)
 
 # 1. Sube <Version> en src\Overhaul\Overhaul.csproj, haz commit y git push
-# 2. Genera, firma y publica la versión v<Version> con Overhaul.exe y Overhaul.exe.sig
+# 2. Genera, firma y publica la versión v<Version> con Overhaul.exe (y Overhaul.exe.sig, ver abajo)
 .\Publicar.ps1 -GitHub                                  # notas: los commits desde la versión anterior
 .\Publicar.ps1 -GitHub -Notas "- Arreglado el arranque"  # o las que escribas (Markdown)
+.\Publicar.ps1 -GitHub -SinSig                          # sin Overhaul.exe.sig (cuando nadie tenga una 0.3)
 ```
 
-Con [GitHub CLI](https://cli.github.com/) (`gh`) la versión se crea sola; si no, se abre la página de versión nueva ya
-rellena y la carpeta con los dos archivos, para arrastrarlos y pulsar *Publish release*.
+Con [GitHub CLI](https://cli.github.com/) (`gh`) la versión se crea sola (las notas van en un archivo temporal que se
+borra). Si no, se abre la página de versión nueva ya rellena y la carpeta con lo que hay que arrastrar, para soltarlo y
+pulsar *Publish release*: las notas solo van en esa página, así que no la cierres sin publicar (la línea de la firma sale
+también en la consola, por si hay que pegarla). En `publish` solo quedan `Overhaul.exe` y su `.sig`.
+
+**La firma va al final de las notas** de la versión, en la línea «Firma de Overhaul.exe: `…`» (en base64) que pone el
+script: si editas las notas en GitHub, no la borres. Overhaul la lee de ahí y, si GitHub limita su API, de la página de
+la versión; si no está o no cuadra con la descarga, prueba la del `.sig` y vuelve a leer la página antes de rechazarla.
+Si cambias a mano el `Overhaul.exe` de una versión ya publicada, cambia también esa línea (y el `.sig`). Los Overhaul
+publicados hasta la 0.3.1 solo entienden el archivo `Overhaul.exe.sig`, así que el script lo sigue subiendo; cuando ya
+nadie tenga una de esas versiones, publica con `-SinSig` (sin él, una 0.3 no puede actualizarse sola y hay que
+descargar la versión nueva a mano una vez).
 
 ## Carpeta de datos
 
