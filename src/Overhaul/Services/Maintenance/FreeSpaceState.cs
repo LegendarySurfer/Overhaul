@@ -60,7 +60,7 @@ public static class SpaceCleanupCatalog
             "Archivos que deja el antivirus de Windows al analizar el equipo.",
             true, ["Windows Defender"]),
         new("otros", "Otros restos",
-            "Caché de Internet Explorer, controles descargados, páginas sin conexión, contenido de demostración de las tiendas y BranchCache.",
+            "Caché de Internet Explorer, páginas sin conexión, la demo de los PC de exposición y otros restos que ya no se usan.",
             true, ["Internet Cache Files", "Downloaded Program Files", "Offline Pages Files", "RetailDemo Offline Content", "BranchCache"]),
         new("papelera", "Papelera de reciclaje",
             $"Lo que has borrado de {Drive} y sigue en la papelera. Las papeleras de las demás unidades no se tocan.",

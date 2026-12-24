@@ -51,7 +51,7 @@ internal sealed class DellCommandUpdate : IOemTool
             {
                 OemDrivers.KeepLog(log, "dell-buscar");
                 throw code == 7
-                    ? new OemUnsupportedException("Dell Command | Update no admite este modelo. Para este equipo, instala Dell SupportAssist desde Apps › Drivers y hardware.")
+                    ? new OemUnsupportedException("Dell Command | Update no admite este modelo. Para este equipo, instala Dell SupportAssist desde la Microsoft Store.")
                     : new InvalidOperationException(ErrorText(code));
             }
 
@@ -119,7 +119,7 @@ internal sealed class DellCommandUpdate : IOemTool
         503 or 1002 => "Dell Command | Update no ha podido descargar (revisa la conexión a internet)",
         1000 => "Dell Command | Update no ha podido leer el resultado de la instalación (código 1000)",
         3000 => "el servicio de Dell Command | Update no está en marcha (código 3000)",
-        3001 => "falta el servicio de Dell Command | Update: reinstálalo desde Apps › Drivers y hardware (código 3001)",
+        3001 => "falta el servicio de Dell Command | Update: desinstálalo en Configuración › Aplicaciones y vuelve a buscar, que Overhaul lo instala de nuevo (código 3001)",
         3002 => "el servicio de Dell Command | Update está desactivado (código 3002)",
         3003 => "el servicio de Dell Command | Update está ocupado: inténtalo en unos minutos (código 3003)",
         3004 => "Dell Command | Update se está actualizando a sí mismo: inténtalo en unos minutos (código 3004)",

@@ -247,7 +247,7 @@ public sealed class DeviceView : INotifyPropertyChanged
                 lines.Add("Lo dice el propio aparato (UPnP): " + MachineInfo.JoinParts(
                     upnp.Manufacturer.Length > 0 ? $"marca {upnp.Manufacturer}" : "",
                     upnp.Model.Length > 0 ? $"modelo {upnp.Model}" : "",
-                    upnp.Kind.Length > 0 ? $"es un {upnp.Kind}" : "") + ".");
+                    upnp.Kind.Length > 0 ? $"es {(upnp.Type == UpnpType.Printer ? "una" : "un")} {upnp.Kind}" : "") + ".");
             }
             lines.Add(Device.IsThisComputer && Device.Vendor.Length > 0
                     ? $"La tarjeta de red de este equipo: {Device.Vendor}" +
@@ -578,6 +578,9 @@ public sealed class NetworkState : INotifyPropertyChanged
     public bool HasSummary => Summary.Length > 0;
     public bool CanScan => SelectedNetwork is not null && TaskManager.Current.IsIdle && !_scanning;
 
+    /// <summary>Hay red y aún no hay nada en la tabla: se dice qué botón pulsar (la pestaña no escanea sola).</summary>
+    public bool NeedsScan => SelectedNetwork is not null && _all.Count == 0 && !_scanning;
+
     /// <summary>Hay un router al que ir (para el botón «Abrir el panel del router»).</summary>
     public bool HasRouter => SelectedNetwork?.Gateway is not null;
 
@@ -606,7 +609,7 @@ public sealed class NetworkState : INotifyPropertyChanged
         {
             if (Equals(_selected, value)) return;
             _selected = value;
-            Notify(nameof(SelectedNetwork), nameof(NetworkText), nameof(CanScan), nameof(HasRouter), nameof(RouterTooltip));
+            Notify(nameof(SelectedNetwork), nameof(NetworkText), nameof(CanScan), nameof(NeedsScan), nameof(HasRouter), nameof(RouterTooltip));
         }
     }
 
@@ -708,7 +711,7 @@ public sealed class NetworkState : INotifyPropertyChanged
                 .ThenBy(d => d.Device.Address.Equals(IPAddress.None) ? uint.MaxValue : NetworkScanner.ToUInt(d.Device.Address)),
         };
         Devices = shown.ToList();
-        Notify(nameof(Devices), nameof(HasDevices), nameof(HasNoMatches), nameof(ShownText), nameof(HasShownText));
+        Notify(nameof(Devices), nameof(HasDevices), nameof(HasNoMatches), nameof(ShownText), nameof(HasShownText), nameof(NeedsScan));
     }
 
     /// <summary>Una IPv4 entera, con sus cuatro números (IPAddress.TryParse también da por buena «192.168.1»).</summary>
@@ -729,7 +732,7 @@ public sealed class NetworkState : INotifyPropertyChanged
         SelectedNetwork = Networks.FirstOrDefault(n => previous is not null && n.Address.Equals(previous.Address) && n.AdapterName == previous.AdapterName)
                           ?? Networks.FirstOrDefault();
         Notify(nameof(Networks), nameof(HasManyNetworks), nameof(SelectedNetwork), nameof(NetworkText), nameof(CanScan),
-            nameof(HasRouter), nameof(RouterTooltip));
+            nameof(NeedsScan), nameof(HasRouter), nameof(RouterTooltip));
     }
 
     // ---- Escanear ----
@@ -807,7 +810,7 @@ public sealed class NetworkState : INotifyPropertyChanged
     private void SetScanning(bool scanning)
     {
         _scanning = scanning;
-        Notify(nameof(CanScan), nameof(WatchText));
+        Notify(nameof(CanScan), nameof(NeedsScan), nameof(WatchText));
     }
 
     /// <summary>Pone en la tabla un escaneo: el que acaba de terminar o, mientras se hace el primero, el último guardado (restored).</summary>
@@ -865,8 +868,8 @@ public sealed class NetworkState : INotifyPropertyChanged
         if (restored)
         {
             notes.Add(new($"Son los datos del último escaneo ({when}): puede que ahora haya otros aparatos o que alguno ya no esté. " +
-                          "Puedes encender los equipos desde aquí (⋯ › Encender) sin volver a escanear; para ver cómo está la red ahora, " +
-                          "pulsa «Escanear la red»."));
+                          "Al terminar el escaneo se cambian por los de ahora; mientras tanto, puedes encender los equipos desde aquí " +
+                          "(⋯ › Encender)."));
         }
         if (newOnes.Count > 0)
         {

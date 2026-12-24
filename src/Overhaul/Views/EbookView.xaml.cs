@@ -139,7 +139,7 @@ public partial class EbookView : UserControl
         if (State.AvailableUpdate is not { } update) return;
         var size = update.Size > 0 ? $" ({ByteSize.FileSize(update.Size)})" : "";
         var answer = MessageBox.Show(Window.GetWindow(this)!,
-            $"Se descarga de Amazon la actualización oficial {update.Version} para el {update.Model.Name}{size} y se copia a la raíz del Kindle " +
+            $"Se descarga de Amazon la actualización oficial {update.Version}{size} para el {update.Model.Name} y se copia a la raíz del Kindle " +
             "(quitando antes las actualizaciones viejas que haya ahí).\n\nNo se instala sola: después la instalas desde el propio Kindle, " +
             "con los pasos que salen aquí.\n\n¿Seguir?",
             "Actualizar el Kindle", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);

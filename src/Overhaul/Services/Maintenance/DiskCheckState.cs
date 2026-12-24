@@ -62,7 +62,7 @@ public sealed class DiskCheckItem(CheckableVolume volume) : INotifyPropertyChang
 
     /// <summary>Lo que ha dicho la última revisión, con cuándo fue.</summary>
     public string MessageText => CheckedAt is { } date && Status is not (DiskCheckStatus.Checking or DiskCheckStatus.Scheduled or DiskCheckStatus.CheckedAtBoot)
-        ? $"{Message} (revisado el {date.ToString(DiskCheckState.DateFormat, MachineInfo.Spanish)})"
+        ? $"{Message.TrimEnd('.')} (revisado el {date.ToString(DiskCheckState.DateFormat, MachineInfo.Spanish)})."
         : Message;
 
     public bool IsChecking => Status == DiskCheckStatus.Checking;
@@ -158,7 +158,7 @@ public sealed class DiskCheckState : INotifyPropertyChanged
     public string SummaryText =>
         !IsLoaded ? (_loading ? "Mirando qué discos hay…" : "")
         : Items.Count == 0 ? "No hay ningún disco que revisar (los USB y las tarjetas no salen)."
-        : Items.Any(i => i.NeedsRepair) ? "Hay discos con errores: repáralos al reiniciar el equipo."
+        : Items.Any(i => i.NeedsRepair) ? "Algún disco tiene errores: pulsa «Reparar al reiniciar»."
         : $"{MachineInfo.Plural(Items.Count, "disco", "discos")} en este equipo.";
 
     public bool HasSummaryText => SummaryText.Length > 0;

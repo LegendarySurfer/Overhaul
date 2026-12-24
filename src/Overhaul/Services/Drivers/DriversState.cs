@@ -463,14 +463,16 @@ public sealed class DriversState : INotifyPropertyChanged
         {
             var notFound = missing.Count(d => !withOffers.Contains(d));
             var text = MachineInfo.Plural(missing.Count, "pieza sin driver", "piezas sin driver");
-            notes.Add(!HasSearched ? $"{text}: pulsa «Buscar actualizaciones» para ver si Windows Update lo tiene."
-                : notFound == 0 ? $"{text}: Windows Update tiene su driver, más abajo."
-                : notFound == missing.Count ? $"{text} y Windows Update no tiene el suyo: búscalo en la web del fabricante del equipo."
-                : $"{text}; Windows Update no tiene el de {notFound}: búscalo en la web del fabricante del equipo.");
+            var theirs = missing.Count == 1 ? "su driver" : "sus drivers";
+            notes.Add(!HasSearched ? $"{text}: pulsa «Buscar actualizaciones» para ver si Windows Update tiene {theirs}."
+                : notFound == 0 ? $"{text}: Windows Update tiene {theirs}, más abajo."
+                : notFound == missing.Count ? $"{text} y Windows Update no tiene {theirs}: mira en la web del fabricante del equipo."
+                : $"{text}; para {notFound} de ellas, Windows Update no tiene driver: mira en la web del fabricante del equipo.");
         }
         if (inventory.Devices.Any(d => d.Category == DriverCategory.Graphics && d.IsGeneric))
         {
-            notes.Add("La gráfica funciona con el driver básico de Windows: sin aceleración, sin la resolución correcta y sin juegos. Hace falta el de su fabricante.");
+            notes.Add("La gráfica funciona con el driver básico de Windows: sin aceleración, sin la resolución correcta y sin juegos. Hace falta el de su " +
+                      "fabricante: búscalo en Windows Update o, si es de NVIDIA, AMD o Intel, en su tarjeta, más abajo.");
         }
         var broken = inventory.Devices.Count(d => d.Category != DriverCategory.Missing && d.ErrorCode != 0);
         if (broken > 0) notes.Add($"{MachineInfo.Plural(broken, "pieza no funciona bien", "piezas no funcionan bien")}: mira su aviso en la lista.");

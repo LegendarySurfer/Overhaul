@@ -153,7 +153,7 @@ public sealed class HealthState : INotifyPropertyChanged
         HealthReport? report = null;
         string? memoryTest = null;
 
-        var outcome = await TaskManager.Current.RunAsync("Chequeo del estado del equipo", context =>
+        var outcome = await TaskManager.Current.RunAsync("Chequeo del equipo", context =>
         {
             // Con el procesador ocupado (algo que acaba de abrirse, una actualización…) las medidas saldrían peor.
             CpuLoad.WaitUntilIdle(context);

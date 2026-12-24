@@ -75,7 +75,8 @@ public sealed class AppItem(CatalogApp app, Action selectionChanged, bool isSele
                     _ => "Se instala con Ninite, que abre su propia ventana.",
                 });
             }
-            if (_result is { } result) lines.Add($"Última instalación: {result.Detail.TrimEnd('.')}.");
+            // En su línea y con mayúscula: unos motivos empiezan en minúscula y otros por un nombre («Windows Installer…»).
+            if (_result is { } result) lines.Add($"Última instalación:\n{MachineInfo.Capitalize(result.Detail.TrimEnd('.'))}.");
             return string.Join("\n", lines);
         }
     }

@@ -34,8 +34,8 @@ param(
 
     [switch]$GitHub,
 
-    # Lo que cambia en esta versión (Markdown). Si no se indica, la lista de commits desde la versión anterior. La línea
-    # de la firma la añade el script al final.
+    # Lo que cambia en esta versión (Markdown). Si no se indica, su sección de docs\NOVEDADES.md («## 1.2.3») y, si no
+    # la tiene, la lista de commits desde la versión anterior. La línea de la firma la añade el script al final.
     [string]$Notas,
 
     # No subir Overhaul.exe.sig (la firma va igualmente en las notas). Los Overhaul hasta la 0.3.1 solo leen ese archivo:
@@ -121,6 +121,17 @@ function Add-Firma([string]$Texto, [string]$Firma) {
     return $Texto.TrimEnd() + "`n`n---`n`nFirma de Overhaul.exe: ``$Firma``" + "`n"
 }
 
+# Las notas de una versión en docs\NOVEDADES.md: lo que hay entre su título («## 1.2.3») y el de la siguiente versión.
+# Vacío si el archivo no está o no tiene esa versión.
+function Get-NotasDeNovedades([string]$Archivo, [string]$Version) {
+    if (-not (Test-Path -LiteralPath $Archivo)) { return '' }
+    $texto = [System.IO.File]::ReadAllText($Archivo).Replace("`r`n", "`n")
+    $patron = '(?ms)^##[ \t]+v?' + [regex]::Escape($Version) + '(?![\w.-])[^\n]*\n(?<notas>.*?)(?=^##[ \t]|\z)'
+    $encontrado = [regex]::Match($texto, $patron)
+    if (-not $encontrado.Success) { return '' }
+    return $encontrado.Groups['notas'].Value.Trim()
+}
+
 if ($Unidad) {
     $letra = $Unidad.Substring(0, 1).ToUpperInvariant()
     if (-not (Test-Path "${letra}:\")) { throw "La unidad ${letra}: no existe." }
@@ -146,6 +157,11 @@ if ($GitHub) {
     }
     if (Invoke-Git ls-remote --tags origin "refs/tags/$etiqueta") {
         throw "La versión $version ya está publicada en GitHub. Sube <Version> en src\Overhaul\Overhaul.csproj y haz commit."
+    }
+    if (-not $Notas) {
+        $Notas = Get-NotasDeNovedades (Join-Path $PSScriptRoot 'docs\NOVEDADES.md') $version
+        if ($Notas) { Write-Host "Notas: las de la $version en docs\NOVEDADES.md" -ForegroundColor Green }
+        else { Write-Host "docs\NOVEDADES.md no tiene la $version («## $version»): las notas serán la lista de commits." -ForegroundColor Yellow }
     }
     if ($Notas -match $marcaFirma) { throw 'Las notas ya llevan una línea «Firma de Overhaul.exe:»: quítala, que la pone el script.' }
 }

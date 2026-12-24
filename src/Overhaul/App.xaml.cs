@@ -145,7 +145,7 @@ public partial class App : Application
     private void OnUnhandledUiException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         Log.Error("Error inesperado en la interfaz", e.Exception);
-        MessageBox.Show($"Se ha producido un error inesperado:\n\n{e.Exception.Message}\n\nOverhaul sigue abierto y el detalle queda en el log.",
+        MessageBox.Show($"Se ha producido un error inesperado:\n\n{e.Exception.Message}\n\nOverhaul sigue abierto y los detalles están en el registro.",
             "Overhaul", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }

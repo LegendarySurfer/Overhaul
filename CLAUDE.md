@@ -75,7 +75,12 @@ equipo). Si esta sección no cuadra con `git log`, manda `git log`.
   `views:Note` (`Views\Note.cs`, con `Tone`: Info, Warning, Error o Success; se oculta solo si el texto
   está vacío); para el texto pequeño de detalle, el estilo `DetailText`, y para una barra de uso,
   `UsageBar` (los tres en `Themes\Styles.xaml`). Un solo botón de acento por zona; la acción de repetir
-  se llama «Buscar otra vez». Queda el repaso de textos y ayuda.
+  se llama «Buscar otra vez».
+- **Repaso de textos y ayuda (24/12/2026):** hecho. Un texto que cita un botón lo nombra tal cual, entre « »; los
+  botones de solo icono (o con icono y texto en un panel) llevan `AutomationProperties.Name`.
+- **Versión 1.0.0** (decidida por el usuario el 24/12/2026): las notas están en `docs/NOVEDADES.md` y `Publicar.ps1`
+  coge solas las de la versión que publica. Antes de publicarla, el usuario prueba Backup como administrador en su PC
+  (lista en `docs/DESARROLLO.md`, «Antes de publicar: probar Backup como administrador»).
 - **Falta probar** (como administrador o con el aparato real):
   - Inicio: comprobar los archivos de Windows (DISM y `sfc /verifyonly`) y varias comprobaciones reales a
     la vez, también con «Comprobar todo».

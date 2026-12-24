@@ -263,7 +263,7 @@
 
                             <!-- Sin internet no se pueden descargar las ISO -->
                             <views:Note Tone="Error" Margin="0,12,0,0"
-                                        Text="Sin conexión a internet no se pueden descargar las ISO. Conéctate o quita las descargas para seguir."
+                                        Text="Sin conexión a internet no se pueden descargar las ISO. Conéctate o desmarca «Windows» y «Linux» para seguir."
                                         Visibility="{Binding ShowOfflineWarning, Converter={StaticResource BoolToVisibility}}" />
 
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">

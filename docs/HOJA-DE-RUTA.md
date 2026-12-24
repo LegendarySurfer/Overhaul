@@ -16,7 +16,7 @@ Así va el proyecto. Cada parte se termina y se prueba antes de empezar la sigui
 | 🖥️ | Ficha del equipo | Informe completo del ordenador, listo para guardar o imprimir | 0.3 | ✅ |
 | 🔄 | Actualizar | Poner al día Windows y todas las aplicaciones | 0.4 | ✅ |
 | 📡 | Red e IoT | Encontrar los aparatos de tu red (sensores, cámaras, placas ESP32…) y hablar con tus placas por USB, sin instalar nada | 0.4 | ✅ |
-| 🗄️ | Backup | Una copia de este Windows para ponerla en otro PC sin sistema, y clonar un disco en otro | 0.5 | 🔨 |
+| 🗄️ | Backup | Una copia de este Windows para ponerla en otro PC sin sistema, y clonar un disco en otro | 0.5 | 🧪 |
 | 🧹 | Mantenimiento | Limpiar, reparar y acelerar Windows | 0.6 | 🧪 |
 | 📚 | Libros electrónicos | Ver los libros de tu Kindle, Kobo o PocketBook y añadir nuevos, convertidos para que se lean bien y con su portada | 0.7 | ✅ |
 | ⚙️ | Ajustes | Preferencias de Overhaul: siempre visible, transparencia y tema | 1.0 | ✅ |
@@ -180,6 +180,7 @@ Un escáner de red propio, como Advanced IP Scanner pero dentro de Overhaul y si
   comprueba leyendo la tarjeta entera y, si el sistema lo admite, deja puestos el nombre, el usuario (contraseña cifrada),
   el Wi-Fi, el SSH, la zona horaria y el teclado. Nunca ofrece el disco de Windows ni el USB de Overhaul, avisa de los
   discos grandes y pide escribir BORRAR. Necesita abrir Overhaul como administrador
+- [ ] Formatear desde IoT la tarjeta de una Raspberry Pi, para dejarla vacía y usarla en otra cosa (después de la 1.0)
 - [ ] WLED: no publica una imagen completa (solo la aplicación; su instalador web monta el arranque según la memoria de
   cada placa). Se podría añadir montando esas piezas como su instalador
 - [ ] Probar con aparatos reales: grabar un ESP32 y un ESP8266 (los tres firmwares y un `.bin`), una Pico en modo de
@@ -379,7 +380,8 @@ Así, la carpeta `datos` queda en `ajustes.json`, `descargas` (los logos, el zip
 - [x] Repaso de diseño (24/12/2026): las mismas cabeceras de tarjeta, avisos y nombres de botones en todas las secciones
   («Buscar otra vez», «Con avisos / Con problemas»), un solo botón de acento por zona, la barra de abajo y su lista de
   tareas, Inicio y Equipo con poco ancho, «Ver ficha completa» que lee la ficha, y la pestaña «Al iniciar»
-- [ ] Repaso final de textos y ayuda
+- [x] Repaso de textos y ayuda (24/12/2026): que cada texto diga lo que hace de verdad la app y cite los botones con su
+  nombre, avisos que dicen qué hacer, plurales, nombres para el Narrador en los botones de icono y el README al día
 - [ ] Más adelante, del repaso de diseño: un ancho máximo para el contenido (ahora, a 1180 px, hay líneas de unos 150
   caracteres, y más con la ventana maximizada), descripciones más cortas en las cabeceras y filas de ajuste largas
   (Diagnóstico, Ajustes) y las pestañas en la cabecera fija de la sección, para que no se vayan al bajar
@@ -392,7 +394,3 @@ Así, la carpeta `datos` queda en `ajustes.json`, `descargas` (los logos, el zip
   principio a fin
 - La Store con apps en cola («Mirar») y «Buscar e instalar» desde Inicio; buscar con Dell Command | Update sin instalar
   (pregunta antes de instalarlo)
-
-
-
-** que se pueda formatear una raspberry desde el menu de IOT.

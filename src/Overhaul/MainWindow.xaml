@@ -52,7 +52,8 @@
         <DockPanel x:Name="Sidebar" Width="240" Margin="0,10,0,12" ClipToBounds="True">
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,8,18">
                 <ToggleButton x:Name="SidebarToggle" Style="{StaticResource PaneToggleButton}"
-                              ToolTip="Plegar o desplegar el menú" VerticalAlignment="Center">
+                              ToolTip="Plegar o desplegar el menú" AutomationProperties.Name="Plegar o desplegar el menú"
+                              VerticalAlignment="Center">
                     <TextBlock Style="{StaticResource IconText}" Text="&#xE700;" />
                     <ToggleButton.Triggers>
                         <EventTrigger RoutedEvent="ToggleButton.Checked">
@@ -156,7 +157,7 @@
                         Visibility="{Binding IsChecked, ElementName=LogToggle, Converter={StaticResource BoolToVisibility}}">
                     <DockPanel Margin="20,8,12,8">
                         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-                            <Button DockPanel.Dock="Right" Click="OpenLogs_Click">
+                            <Button DockPanel.Dock="Right" Click="OpenLogs_Click" AutomationProperties.Name="Abrir el registro">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource IconText}" Text="&#xE838;" FontSize="14" />
                                     <TextBlock Text="Abrir el registro" Margin="8,0,0,0" />
@@ -209,7 +210,7 @@
                 <Border Grid.Row="3" Padding="20,8,12,8" BorderThickness="0,1,0,0"
                         BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
                     <DockPanel DataContext="{x:Static services:TaskManager.Current}">
-                        <ToggleButton x:Name="LogToggle" DockPanel.Dock="Right">
+                        <ToggleButton x:Name="LogToggle" DockPanel.Dock="Right" AutomationProperties.Name="Registro">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource IconText}" Text="&#xE8A5;" FontSize="14" />
                                 <TextBlock Text="Registro" Margin="8,0,0,0" />
@@ -220,6 +221,7 @@
                              del tema, los mismos de los iconos de estado de Inicio y Equipo (cambian con claro y oscuro). -->
                         <Button DockPanel.Dock="Right" Margin="0,0,8,0" Click="NetworkIndicator_Click"
                                 AutomationProperties.AutomationId="NetworkIndicator"
+                                AutomationProperties.Name="{Binding Text, StringFormat='Conexión: {0}'}"
                                 DataContext="{x:Static services:NetworkStatus.Current}" ToolTip="{Binding ToolTip}">
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse Width="10" Height="10" VerticalAlignment="Center">
@@ -293,7 +295,7 @@
                         <!-- Solo si Overhaul se ejecuta desde un USB: se cierra y lo expulsa. Con tareas en marcha no se puede,
                              así que no sale: deja sitio al nombre y al progreso de la tarea. -->
                         <Button DockPanel.Dock="Right" Margin="0,0,8,0" Click="CloseAndEject_Click"
-                                AutomationProperties.AutomationId="CloseAndEject"
+                                AutomationProperties.AutomationId="CloseAndEject" AutomationProperties.Name="Cerrar y expulsar"
                                 ToolTip="Cierra Overhaul y expulsa el USB desde el que se ejecuta; aparece un aviso cuando ya se puede retirar">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">

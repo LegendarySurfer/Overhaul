@@ -154,8 +154,10 @@ public sealed class StartupState : INotifyPropertyChanged
             if (!IsLoaded) return "";
             if (Items.Count == 0) return "No se abre ningún programa al iniciar sesión.";
             var on = Items.Count(i => i.IsEnabled && !i.IsBroken);
-            var text = $"{(on == 1 ? "Se abre 1 programa" : $"Se abren {on} programas")} al iniciar sesión" +
-                       (Items.Count - on > 0 ? $" ({Items.Count - on} desactivados o rotos)." : ".");
+            var off = Items.Count - on;
+            var text = (on switch { 0 => "No se abre ningún programa", 1 => "Se abre 1 programa", _ => $"Se abren {on} programas" }) +
+                       " al iniciar sesión" +
+                       (off > 0 ? $" ({off} {(off == 1 ? "desactivado o roto" : "desactivados o rotos")})." : ".");
             var optional = Items.Count(i => i.IsEnabled && i.CanDisableAdvice);
             if (optional > 0) text += $" {(optional == 1 ? "Uno se puede desactivar" : $"{optional} se pueden desactivar")} sin problema.";
             return text;
@@ -195,7 +197,7 @@ public sealed class StartupState : INotifyPropertyChanged
         catch (Exception ex)
         {
             Log.Error("No se han podido leer los programas al iniciar", ex);
-            SetResult($"No se han podido leer los programas al iniciar: {ex.Message}", false);
+            SetResult($"No se han podido leer los programas al iniciar: {ex.Message.TrimEnd('.')}.", false);
         }
         finally
         {

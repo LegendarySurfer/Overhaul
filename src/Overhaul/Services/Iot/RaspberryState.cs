@@ -150,7 +150,12 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
             if (_image is not { } image || _card is not { } card) return "";
             var text = $"Se grabará {image.Name} ({image.Released}) en el disco {card.Number} ({card.Name}, {ByteSize.Amount(card.Size)}). " +
                        $"Se descargan {ByteSize.Amount(image.DownloadSize)} y se graban {ByteSize.Amount(image.ExtractSize)}; después se lee la tarjeta para comprobarla.";
-            if (ShowSettings) text += " Antes del primer arranque quedarán puestos el usuario" + (_wifiName.Length > 0 ? ", el Wi-Fi" : "") + (_ssh ? " y el SSH" : "") + ".";
+            if (ShowSettings)
+            {
+                var wifi = _wifiName.Trim().Length > 0;
+                text += " Antes del primer arranque quedarán puestos el usuario" +
+                        (wifi && _ssh ? ", el Wi-Fi y el SSH" : wifi ? " y el Wi-Fi" : _ssh ? " y el SSH" : "") + ".";
+            }
             return text + $" Todo lo que hay ahora en el disco {card.Number} se borrará.";
         }
     }
@@ -163,8 +168,9 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
             if (_image is null || _card is null) return "";
             if (ShowSettings)
             {
-                if (!HostnameRule().IsMatch(_hostname)) return "El nombre del equipo solo puede llevar letras sin acentos, números y guiones (sin empezar por guion).";
-                if (!UserRule().IsMatch(_user) || _user == "root") return "El usuario va en minúsculas, sin espacios ni acentos, y empieza por una letra.";
+                if (!HostnameRule().IsMatch(_hostname)) return "El nombre del equipo solo puede llevar letras sin acentos, números y guiones (ni al principio ni al final).";
+                if (!UserRule().IsMatch(_user)) return "El usuario va en minúsculas, sin espacios ni acentos, y empieza por una letra.";
+                if (_user == "root") return "El usuario no puede ser «root»: elige otro nombre.";
                 if (Password.Length == 0) return "Escribe una contraseña para el usuario.";
                 if (_wifiName.Trim().Length > 0)
                 {
@@ -211,7 +217,7 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
             Models = models;
             _model = models.FirstOrDefault(m => m.Name == _model?.Name) ?? models.FirstOrDefault(m => m.Tags.Count > 0) ?? models.FirstOrDefault();
             _loaded = true;
-            Log.Info($"Raspberry Pi: {images.Count} sistemas en la lista oficial, {Candidates().Count()} tarjetas o USB conectados.");
+            Log.Info($"Raspberry Pi: {images.Count} sistemas en la lista oficial, {MachineInfo.Plural(Candidates().Count(), "tarjeta o USB conectado", "tarjetas o USB conectados")}.");
             RebuildCategories();
             RebuildCards();
         }
@@ -517,7 +523,7 @@ public sealed partial class RaspberryState : INotifyPropertyChanged
             }
             await Task.Delay(500, token);
         }
-        throw new IOException("Grabada y comprobada, pero Windows no deja ver su partición de arranque para dejar puesto el usuario y el Wi-Fi. Sácala y vuelve a meterla, y grábala otra vez sin configurar, o configúrala en la Raspberry.");
+        throw new IOException("Está grabada y comprobada, pero Windows no deja ver su partición de arranque y no se ha podido configurar: se configurará en su primer arranque, con pantalla y teclado. Para dejarla configurada, sácala, vuelve a meterla y grábala otra vez.");
     }
 
     private static char? BootLetter(int diskNumber)

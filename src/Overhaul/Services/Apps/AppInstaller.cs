@@ -732,7 +732,7 @@ public static partial class AppInstaller
     {
         if (File.Exists(log) && Log.AddToolLog($"Registro de Windows Installer de {app.Name}", log, around: "Return value 3"))
         {
-            Log.Info("Lo que dice Windows Installer del fallo está en el registro (Abrir el registro).");
+            Log.Info("Lo que dice Windows Installer del fallo está en el registro (botón «Abrir el registro»).");
         }
     }
 

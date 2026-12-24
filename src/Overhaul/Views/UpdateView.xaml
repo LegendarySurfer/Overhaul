@@ -127,7 +127,7 @@
                     </Grid>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
                         <Button Click="OpenSettings_Click" ToolTip="Abrir Windows Update en Configuración"
-                                AutomationProperties.Name="Abrir en Configuración">
+                                AutomationProperties.Name="Abrir Windows Update en Configuración">
                             <TextBlock Style="{StaticResource IconText}" Text="&#xE713;" FontSize="14" />
                         </Button>
                         <Button Content="Buscar actualizaciones" Style="{StaticResource AccentButtonStyle}" Margin="8,0,0,0" Click="Search_Click"
@@ -229,11 +229,12 @@
                     <StackPanel>
                         <TextBlock Text="winget no está disponible todavía" FontWeight="SemiBold" />
                         <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
-                                   Text="En un Windows recién instalado aparece cuando la Microsoft Store actualiza el «Instalador de aplicaciones». Pulsa «Buscar e instalar» en Microsoft Store, más abajo (o ábrelo en la Store y pulsa Actualizar), espera unos minutos y vuelve a buscar. Mientras tanto, Ninite puede actualizar las apps del catálogo que tengas instaladas." />
+                                   Text="En un Windows recién instalado aparece cuando la Microsoft Store actualiza el «Instalador de aplicaciones». Pulsa «Buscar e instalar» en la tarjeta «Microsoft Store», más abajo (o «Abrir la Store» y, allí, «Actualizar»), espera unos minutos y pulsa «Buscar otra vez». Mientras tanto, Ninite puede actualizar las apps del catálogo que tengas instaladas." />
                     </StackPanel>
                 </DockPanel>
                 <StackPanel Orientation="Horizontal" Margin="34,12,0,0">
                     <Button Content="Abrir la Store" Margin="0,0,8,0" Click="OpenAppInstaller_Click"
+                            AutomationProperties.Name="Abrir la Store en el Instalador de aplicaciones"
                             ToolTip="Abre el «Instalador de aplicaciones» en la Microsoft Store" />
                     <Button Content="{Binding NiniteText}" Click="NiniteUpdate_Click" IsEnabled="{Binding CanUseNinite}" />
                 </StackPanel>
@@ -270,7 +271,7 @@
                  ventana estrecha -->
             <StackPanel Margin="44,10,0,0">
                 <TextBlock Style="{StaticResource SecondaryText}"
-                           Text="Las apps de la Store (Fotos, Cámara, extensiones de vídeo, el Instalador de aplicaciones…) se actualizan con la propia Store: Overhaul le pide que busque e instale todo lo pendiente y sigue el progreso de cada una. Las que estén abiertas se actualizan al cerrarlas." />
+                           Text="Las apps de la Store (Fotos, Cámara, extensiones de vídeo, el Instalador de aplicaciones…) se actualizan con la propia Store: al pulsar «Buscar e instalar», Overhaul le pide que busque e instale todo lo pendiente y sigue el progreso de cada una. Las que estén abiertas se actualizan al cerrarlas." />
                 <ItemsControl ItemsSource="{Binding Items}" Focusable="False" Margin="0,10,0,0" Grid.IsSharedSizeScope="True"
                               Visibility="{Binding HasItems, Converter={StaticResource BoolToVisibility}}">
                     <ItemsControl.ItemTemplate>

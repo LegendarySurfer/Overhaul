@@ -96,7 +96,7 @@ public static partial class Log
                 _fileUnavailable = true;
                 PendingLines.Clear();
             }
-            Warning($"No se puede crear el archivo de log en {machineFolder}: {ex.Message}");
+            Warning($"No se puede crear el registro ({FileName}) en {machineFolder}: {ex.Message}");
         }
     }
 

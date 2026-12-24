@@ -262,7 +262,12 @@ public static class BookImport
 
     private static string NoChoiceReason(PendingBook pending, ReaderKind? kind)
     {
-        if (pending.HasDrm) return "Tiene DRM (protección anticopia): este lector no lo puede abrir y no se puede convertir.";
+        if (pending.HasDrm)
+        {
+            return kind is null
+                ? "Tiene DRM (protección anticopia): no se puede convertir, solo copiar tal cual a un lector que lo abra (conecta uno para añadirlo)."
+                : "Tiene DRM (protección anticopia): este lector no lo puede abrir y no se puede convertir.";
+        }
         if (pending.IsOldMobi) return "Es un MOBI antiguo: solo lo leen los Kindle, y no se puede convertir a otros formatos.";
         if (IsComic(pending.SourcePath))
         {
@@ -280,7 +285,7 @@ public static class BookImport
         "El formato propio del Kindle: se ve con su portada en la biblioteca, el índice funciona y se puede cambiar la letra y el tamaño. Es el que mejor va para libros pasados por cable.";
 
     private const string Azw3PersonalTip =
-        "El mismo AZW3, pero el Kindle lo guarda como documento personal (sale en «Documentos»). Úsalo si como libro no te enseña la portada: en los Kindle de 2024 en adelante es lo más fiable.";
+        "El mismo AZW3, pero el Kindle lo guarda como documento personal (sale en «Documentos»). Úsalo si como libro no te enseña la portada.";
 
     private const string Azw3PersonalMtpTip =
         "El formato propio del Kindle, guardado como documento personal (sale en «Documentos»). En los Kindle de 2024 en adelante es lo más fiable para que salga con su portada: el Kindle la saca del propio libro.";
@@ -381,7 +386,7 @@ public static class BookImport
 
             case ReaderKind.Tolino:
             case ReaderKind.Other:
-                if (isEpub) choices.Add(new FormatChoice(OutputFormat.AsIs, "EPUB tal cual", "Ya es EPUB: se copia sin cambios.", true));
+                if (isEpub) choices.Add(new FormatChoice(OutputFormat.AsIs, "EPUB tal cual", "Ya es EPUB: se copia sin convertir.", true));
                 else if (convertible) choices.Add(new FormatChoice(OutputFormat.Epub, "EPUB", EpubTip, true));
                 if (extension == ".txt") choices.Add(new FormatChoice(OutputFormat.AsIs, "TXT tal cual", "Texto sin formato: sin índice ni capítulos.", false));
                 break;
@@ -524,7 +529,8 @@ public static class BookImport
         reader.RefreshSpace();
         if (reader.Free > 0 && prepared.Data.Length + 5_000_000 > reader.Free)
         {
-            throw new IOException($"No cabe: el lector tiene {ByteSize.FileSize(reader.Free)} libres y el libro ocupa {ByteSize.FileSize(prepared.Data.Length)}.");
+            throw new IOException($"No cabe: el lector tiene {ByteSize.FileSize(reader.Free)} libres y el libro ocupa {ByteSize.FileSize(prepared.Data.Length)}. " +
+                                  "Libera espacio (en «Ver qué ocupa más»).");
         }
         var destination = Destination(reader, pending, prepared.Extension);
         context.Report($"Copiando «{pending.Title}» al {reader.Name} ({index + 1} de {total})…", start + step / 2);

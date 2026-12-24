@@ -232,7 +232,7 @@ public static partial class WindowsRepair
         if (unrepaired > 0)
         {
             return new RepairResult(RepairOutcome.NotRepaired,
-                message ?? $"SFC ha encontrado {unrepaired} archivos dañados que no ha podido reparar.", restart);
+                message ?? $"SFC ha encontrado {MachineInfo.Plural(unrepaired, "archivo dañado", "archivos dañados")} que no ha podido reparar.", restart);
         }
         if (repaired > 0) return new RepairResult(RepairOutcome.Repaired, message ?? "SFC ha encontrado archivos dañados y los ha reparado.", restart);
         if (finished || (process.ExitCode == 0 && message is not null))
@@ -530,7 +530,8 @@ internal static class Dism
             "DISM no ha podido descargar de Windows Update los archivos para repararla. Comprueba la conexión a internet y vuelve a intentarlo.",
         0x800F082F => "Windows tiene cambios a medio instalar que esperan un reinicio, y hasta entonces DISM no puede reparar. " +
                       "Reinicia el equipo y vuelve a repararlo.",
-        0x800F0907 =>"Una directiva del equipo (de la empresa o del colegio) impide que DISM descargue de Windows Update lo que necesita.",
+        0x800F0907 => "Una directiva del equipo (de la empresa o del colegio) impide que DISM descargue de Windows Update lo que necesita: " +
+                      "pide ayuda a quien administre el equipo.",
         0x800702E4 => "DISM necesita que Overhaul se ejecute como administrador.",
         0x80070005 => "Windows no ha dejado a DISM acceder a la imagen (acceso denegado).",
         _ => $"DISM no ha podido terminar: {ex.Message} (0x{ex.HResult:X8}).",

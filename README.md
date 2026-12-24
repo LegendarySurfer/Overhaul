@@ -14,7 +14,6 @@
   <img src="https://img.shields.io/badge/Windows-10%20%C2%B7%2011-0078D4?logo=windows" alt="Windows 10 y 11">
   <img src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet" alt=".NET 10">
   <img src="https://img.shields.io/badge/portable-no%20se%20instala-2ea44f" alt="Portable">
-  <img src="https://img.shields.io/badge/estado-en%20desarrollo-orange" alt="En desarrollo">
 </p>
 
 <p align="center">
@@ -42,10 +41,11 @@ Todo lo que toca hacer después de formatear, en un solo programa portable y en 
 | 🩺 | **Equipo** | Revisa discos, memoria, procesador, gráfica, batería y red con un semáforo, y guarda el historial entre formateos. Ficha completa del hardware, licencia de Windows e informe en HTML sin datos personales. |
 | 📦 | **Apps** | Marca las aplicaciones que quieres (Ninite, ArtCraft, winget…) y se instalan solas. Recuerda tu selección y propone las herramientas de drivers de tu hardware. |
 | 🔄 | **Actualizar** | Windows Update, todas tus aplicaciones con winget, la Microsoft Store y los drivers de cada pieza, también con la herramienta oficial de HP, Dell y Lenovo. |
+| 🗄️ | **Backup** | Hace una imagen de este Windows para ponerla en otro PC sin sistema, o clona un disco en otro para pasar a uno nuevo sin reinstalar. |
 | 🧹 | **Mantenimiento** | Quita las apps de serie sin que vuelvan, libera espacio, elige qué se abre al iniciar y repara Windows (DISM y SFC) y los discos. |
-| 📡 | **Red e IoT** | Encuentra los aparatos de tu red con su nombre, fabricante, modelo y servicios, y avisa de los que se conectan y de los servicios sin contraseña. Ping continuo, prueba de internet, captura del tráfico para Wireshark, Wake-on-LAN y monitor serie para ESP32 y Arduino. Graba Tasmota, ESPHome o MicroPython en un ESP32 o una Pico, y el sistema de una Raspberry Pi en su tarjeta. |
+| 📡 | **Red e IoT** | Encuentra los aparatos de tu red con su nombre, fabricante, modelo y servicios, y avisa de los que se conectan y de los servicios sin contraseña. Ping continuo, prueba de internet, captura del tráfico para Wireshark, Wake-on-LAN y monitor serie para ESP32 y Arduino. Graba Tasmota, ESPHome o MicroPython en un ESP32, MicroPython en una Pico y el sistema de una Raspberry Pi en su tarjeta. |
 | 📚 | **Ebook** | Los libros de tu Kindle, Kobo, PocketBook o Tolino con su portada. Convierte EPUB, Word, PDF y más sin Calibre, y actualiza el Kindle. |
-| 💾 | **Preparar USB** | Instala o actualiza [Ventoy](https://www.ventoy.net/) sin perder nada y descarga las ISO oficiales de Windows y Linux. |
+| 💾 | **Preparar USB** | En *Ajustes*: instala o actualiza [Ventoy](https://www.ventoy.net/) sin perder nada y descarga las ISO oficiales de Windows y Linux. |
 | ⚙️ | **Ajustes** | Tema claro u oscuro, ventana siempre visible y actualizaciones de Overhaul con un clic. |
 
 <table>
@@ -106,15 +106,16 @@ administrador. Si dices que no, Overhaul se cierra sin tocar nada.
 <details>
 <summary><b>¿Puede borrar mis archivos?</b></summary>
 
-Tus documentos, no. *Preparar USB* borra el USB al instalar Ventoy, pero antes te pide que escribas BORRAR y puede guardar
-lo que tenía para devolverlo después. *Liberar espacio* usa los limpiadores del propio Windows y te enseña la lista antes;
-la papelera solo se vacía si la marcas tú.
+Solo si lo confirmas tú. Lo que borra un disco entero te pide antes que escribas BORRAR: *Preparar USB* borra el USB al
+instalar Ventoy (y puede guardar lo que tenía para devolverlo después), *Backup* borra el disco de destino al clonar o al
+poner la imagen en otro PC, y grabar una Raspberry Pi borra su tarjeta. *Liberar espacio* usa los limpiadores del propio
+Windows y te enseña la lista antes; la papelera solo se vacía si la marcas tú.
 </details>
 
 <details>
 <summary><b>¿Necesito internet?</b></summary>
 
-Para descargar aplicaciones, actualizaciones, Ventoy o ISO, sí. La revisión del equipo y la ficha funcionan sin conexión.
+Para descargar aplicaciones, actualizaciones, Ventoy o ISO, sí. El chequeo del equipo y la ficha funcionan sin conexión.
 Un indicador en la barra inferior te dice si hay red y si hay internet.
 </details>
 
@@ -136,12 +137,12 @@ Al abrirlo mira si hay una versión nueva en GitHub y te avisa en la barra infer
 
 ## 🗺️ Hoja de ruta
 
-Ya está: Inicio, Equipo, Apps, Actualizar, Mantenimiento, Red e IoT, Ebook, Preparar USB y Ajustes, todo revisado a fondo.
-En marcha: **Backup** (0.5): la imagen de este Windows para ponerla en otro PC sin sistema y clonar un disco en otro ya
-están hechas; falta probarlas a fondo como administrador. El **Modo automático** (1.0) también está hecho: desde Inicio se
-comprueba todo lo que no está bien, varias pruebas a la vez sin que se estorben; falta probarlo como administrador.
+Con la **1.0** está todo hecho y revisado a fondo: Inicio (con el modo automático, que comprueba desde ahí todo lo que no
+está bien, varias pruebas a la vez), Equipo, Apps, Actualizar, Backup, Mantenimiento, Red e IoT, Ebook, Preparar USB y
+Ajustes. Lo que cambia en cada versión está en las [novedades](docs/NOVEDADES.md).
 
-El detalle de cada parte está en la [hoja de ruta](docs/HOJA-DE-RUTA.md).
+El detalle de cada parte, lo que falta probar a fondo y las ideas para después están en la
+[hoja de ruta](docs/HOJA-DE-RUTA.md).
 
 ## 👩‍💻 Desarrollo
 

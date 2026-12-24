@@ -198,7 +198,7 @@ public sealed class EbookState : INotifyPropertyChanged
     public async Task EjectAsync()
     {
         if (Reader is not DriveReader { Disk: { } disk } || TaskManager.Current.IsBusy || disk.HostsOverhaul) return;
-        await TaskManager.Current.RunAsync($"Expulsar {ReaderTitle}", context => UsbEject.EjectAsync(disk, context), cancellable: false);
+        await TaskManager.Current.RunAsync($"Expulsar el {ReaderTitle}", context => UsbEject.EjectAsync(disk, context), cancellable: false);
         await RefreshReadersAsync();
     }
 
@@ -275,7 +275,7 @@ public sealed class EbookState : INotifyPropertyChanged
             if (cancellation.IsCancellationRequested) return;
             _books = books;
             ApplyFilter();
-            LibraryStatus = $"Leyendo los datos de {books.Count} libros…";
+            LibraryStatus = $"Leyendo los datos de {MachineInfo.Plural(books.Count, "libro", "libros")}…";
             Notify(nameof(LibraryStatus));
             await Task.Run(() => ReaderLibrary.LoadDetails(reader, books, cancellation.Token, done =>
                 Application.Current?.Dispatcher.BeginInvoke(() =>
@@ -830,7 +830,7 @@ public sealed class EbookState : INotifyPropertyChanged
             }
         });
         if (deleted.Count == 0) return;
-        Log.Success($"Borrados {deleted.Count} elementos del {ReaderTitle}: {ByteSize.FileSize(deleted.Sum(i => i.Size))} libres más.");
+        Log.Success($"{(deleted.Count == 1 ? "Borrado 1 elemento" : $"Borrados {deleted.Count} elementos")} del {ReaderTitle}: {ByteSize.FileSize(deleted.Sum(i => i.Size))} libres más.");
         await Task.Run(reader.RefreshSpace);
         NotifySpace();
         if (deleted.Any(i => i.Book is not null || i.Kind == SpaceKind.Book)) await LoadLibraryAsync();
@@ -886,11 +886,11 @@ public sealed class EbookState : INotifyPropertyChanged
     public string FirmwareSteps => Reader is DriveReader
         ? "1. Expulsa el Kindle (botón «Expulsar») y desconecta el cable.\n" +
           "2. En el Kindle, abre Configuración (o «Todos los ajustes»), toca el menú ⋮ de arriba a la derecha y elige «Actualizar tu Kindle». " +
-          "Si no sale, está en Opciones del dispositivo → Opciones avanzadas.\n" +
+          "Si no sale, está en Opciones del dispositivo › Opciones avanzadas.\n" +
           "3. Acepta. Tarda unos minutos y se reinicia solo: mejor con batería o enchufado."
         : "1. Desconecta el cable del Kindle (en el Scribe, toca antes «Desconectar» en su pantalla).\n" +
           "2. En el Kindle, abre Configuración (o «Todos los ajustes»), toca el menú ⋮ de arriba a la derecha y elige «Actualizar tu Kindle». " +
-          "Si no sale, está en Opciones del dispositivo → Opciones avanzadas.\n" +
+          "Si no sale, está en Opciones del dispositivo › Opciones avanzadas.\n" +
           "3. Acepta. Tarda unos minutos y se reinicia solo: mejor con batería o enchufado.";
 
     private void ResetFirmware()

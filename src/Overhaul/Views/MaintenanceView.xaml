@@ -59,7 +59,7 @@
                         </Button>
                     </StackPanel>
                     <StackPanel Margin="12,0,0,0">
-                        <TextBlock Text="Programas que se abren al encender el ordenador" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Text="Programas que se abren al iniciar sesión" Style="{StaticResource SubtitleTextBlockStyle}" />
                         <TextBlock Text="{Binding SummaryText}" Style="{StaticResource SecondaryText}" Margin="0,2,0,0"
                                    Visibility="{Binding HasSummaryText, Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>
@@ -67,7 +67,7 @@
 
                 <StackPanel Margin="44,10,0,0">
                     <TextBlock Style="{StaticResource SecondaryText}"
-                               Text="Desactivar un programa no lo desinstala ni lo borra: solo deja de abrirse solo al iniciar sesión, y lo puedes volver a activar cuando quieras. Es lo mismo que la pestaña «Aplicaciones de arranque» del Administrador de tareas. Los cambios se notan la próxima vez que inicies sesión." />
+                               Text="Desactivar un programa no lo desinstala ni lo borra: solo deja de abrirse por su cuenta al iniciar sesión, y lo puedes volver a activar cuando quieras. Es lo mismo que la pestaña «Aplicaciones de arranque» del Administrador de tareas. Los cambios se notan la próxima vez que inicies sesión." />
                     <views:Note Tone="Warning" Margin="0,8,0,0"
                                 Visibility="{Binding IsNotAdministrator, Converter={StaticResource BoolToVisibility}}"
                                 Text="Sin permisos de administrador solo se pueden cambiar los que son solo para tu usuario." />
@@ -188,7 +188,7 @@
 
                 <StackPanel Margin="44,10,0,0">
                     <TextBlock Style="{StaticResource SecondaryText}"
-                               Text="Busca errores en cómo están guardados los archivos (por ejemplo, después de un apagón o de un cuelgue), como chkdsk, y los repara. La revisión se hace con el equipo funcionando; lo que no se puede corregir en marcha lo repara Windows al reiniciar, antes de arrancar." />
+                               Text="Busca errores en cómo están guardados los archivos (por ejemplo, después de un apagón o de un cuelgue), como chkdsk, y los repara. La revisión se hace con el equipo funcionando; lo que no se pueda corregir así lo repara Windows al reiniciar, si pulsas «Reparar al reiniciar» en el disco." />
                     <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
                                Text="Tarda de uno a varios minutos por disco. Cómo están los discos (su desgaste, sus fallos y los errores que ya conoce Windows) lo ves en Equipo › Estado del equipo." />
                     <views:Note Tone="Warning" Margin="0,8,0,0"
@@ -319,7 +319,7 @@
 
                 <StackPanel Margin="44,10,0,0">
                     <TextBlock Style="{StaticResource SecondaryText}"
-                               Text="Si Windows da errores raros, se cuelga o algo dejó de funcionar sin motivo, puede que tenga archivos dañados. Esto los busca y los arregla con las herramientas del propio Windows, DISM y SFC, sin tocar tus programas ni tus archivos." />
+                               Text="Si Windows da errores raros, se cuelga o algo dejó de funcionar sin motivo, puede que tenga archivos dañados. «Reparar» los busca y los arregla con las herramientas del propio Windows, DISM y SFC, sin tocar tus programas ni tus archivos." />
                     <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
                                Text="Tarda de 10 a 30 minutos según el equipo, y puedes seguir usándolo mientras tanto. Si Windows está dañado, DISM descarga lo que falte de Windows Update, así que conviene tener internet." />
                     <views:Note Tone="Warning" Margin="0,8,0,0"

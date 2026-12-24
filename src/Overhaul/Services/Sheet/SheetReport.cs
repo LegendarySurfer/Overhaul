@@ -198,8 +198,8 @@ internal static class SheetReport
         html.Append("<section class=\"card wide\">\n<h2>Estado del equipo</h2>\n");
         if (health is null)
         {
-            html.Append("<p class=\"note\">Todavía no se ha hecho ningún chequeo de este equipo. Hazlo en Overhaul › Equipo › " +
-                        "Estado del equipo y vuelve a guardar la ficha para incluirlo.</p>\n</section>\n");
+            html.Append("<p class=\"note\">Todavía no se ha hecho ningún chequeo de este equipo. Hazlo con «Hacer el chequeo» en " +
+                        "Overhaul › Equipo › Estado del equipo y vuelve a pulsar «Guardar informe» para incluirlo.</p>\n</section>\n");
             return;
         }
 

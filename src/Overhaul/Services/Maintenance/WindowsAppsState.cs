@@ -139,10 +139,10 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
     public string SuggestionsText =>
         SuggestionsBlocked
             ? IsAdministrator
-                ? "Desactivado que Windows instale por su cuenta juegos y apps de publicidad, en tu usuario y en los usuarios nuevos."
-                : "Desactivado que Windows instale por su cuenta juegos y apps de publicidad en tu usuario."
+                ? "Windows ya no instala por su cuenta juegos ni apps de publicidad, ni en tu usuario ni en los usuarios nuevos."
+                : "Windows ya no instala por su cuenta juegos ni apps de publicidad en tu usuario."
         : _suggestionsUser
-            ? "En tu usuario ya está desactivado que Windows instale juegos y apps de publicidad, pero falta en los usuarios nuevos."
+            ? "En tu usuario, Windows ya no instala juegos ni apps de publicidad por su cuenta, pero en los usuarios nuevos todavía sí."
             : "Windows puede instalar por su cuenta juegos y apps de publicidad (Candy Crush, TikTok…). Al quitar apps también se le impide.";
 
     // ---- Resultado de lo último que se ha hecho ----
@@ -335,7 +335,7 @@ public sealed class WindowsAppsState : INotifyPropertyChanged
             {
                 text += " No volverán con las actualizaciones de Windows ni en los usuarios nuevos.";
             }
-            if (onlyForYou.Count > 0) text += $" Solo para tu usuario (los demás la siguen teniendo): {string.Join(", ", onlyForYou)}.";
+            if (onlyForYou.Count > 0) text += $" Solo se ha podido quitar para tu usuario, no para los demás: {string.Join(", ", onlyForYou)}.";
             if (withWarnings.Count > 0) text += $" Podrían volver: {string.Join(", ", withWarnings)} (el motivo está en el registro).";
             if (failed.Count > 0) text += $" No se ha podido quitar: {string.Join(", ", failed)} (el motivo está en el registro).";
             if (suggestionProblems.Count > 0)

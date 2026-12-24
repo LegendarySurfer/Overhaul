@@ -82,7 +82,7 @@ public partial class MainWindow : Window
         if (SelfUpdater.FailedUpdate is { } reason)
         {
             Dispatcher.BeginInvoke(() => MessageBox.Show(this,
-                $"No se ha podido instalar la versión nueva de Overhaul: {reason}\n\nSigue la versión {AppInfo.Version}. Puedes volver a probar desde Ajustes › Actualizaciones.",
+                $"No se ha podido instalar la versión nueva de Overhaul: {reason}\n\nSigues con la versión {AppInfo.Version}. Puedes volver a probar desde Ajustes › Actualizaciones.",
                 "Actualizar Overhaul", MessageBoxButton.OK, MessageBoxImage.Warning), DispatcherPriority.ApplicationIdle);
         }
     }

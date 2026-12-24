@@ -50,7 +50,7 @@ public partial class EquipmentView : UserControl
         }
         catch (Exception ex)
         {
-            Log.Error("No se ha podido hacer el chequeo del estado del equipo", ex);
+            Log.Error("No se ha podido hacer el chequeo del equipo", ex);
         }
     }
 
@@ -153,7 +153,8 @@ public partial class EquipmentView : UserControl
         {
             Log.Error("No se ha podido guardar la ficha del equipo", ex);
             ReportStatus.Tone = NoteTone.Error;
-            ReportStatus.Text = $"No se ha podido guardar: {ex.Message}";
+            ReportStatus.Text = $"No se ha podido guardar el informe ({ex.Message}). Mira que el USB tenga sitio y no esté " +
+                                "protegido contra escritura, y vuelve a pulsar «Guardar informe».";
         }
         finally
         {

@@ -136,7 +136,7 @@ public static partial class UsbDisks
 #endif
             // Sin lectura directa (sin permisos de administrador) solo queda fiarse de la etiqueta.
             return efi.Label.Equals("VTOYEFI", StringComparison.OrdinalIgnoreCase)
-                ? new VentoyStatus(true, null, "versión desconocida: hacen falta permisos de administrador")
+                ? new VentoyStatus(true, null, "Para ver su versión, abre Overhaul como administrador.")
                 : VentoyStatus.None;
         }
 
@@ -145,7 +145,7 @@ public static partial class UsbDisks
         var version = VentoyVersion().Match(text);
         return version.Success
             ? new VentoyStatus(true, version.Groups[1].Value, "")
-            : new VentoyStatus(true, null, "versión desconocida");
+            : new VentoyStatus(true, null, "No se ha podido leer qué versión tiene.");
     }
 
     /// <summary>Letra de la unidad desde la que se ejecuta Overhaul (null si no es una letra, por ejemplo una ruta de red).</summary>

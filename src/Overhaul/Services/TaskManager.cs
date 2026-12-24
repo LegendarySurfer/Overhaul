@@ -259,12 +259,12 @@ public sealed class TaskManager : INotifyPropertyChanged
         {
             var context = new TaskContext(task.Token, progress);
             await Task.Run(() => work(context), task.Token);
-            Log.Success($"«{name}» completada en {task.Elapsed()}.");
+            Log.Success($"Tarea «{name}» completada en {task.Elapsed()}.");
             return TaskOutcome.Completed;
         }
         catch (OperationCanceledException) when (task.Token.IsCancellationRequested)
         {
-            Log.Warning($"«{name}» cancelada tras {task.Elapsed()}.");
+            Log.Warning($"Tarea «{name}» cancelada tras {task.Elapsed()}.");
             return TaskOutcome.Cancelled;
         }
         catch (Exception ex)

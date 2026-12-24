@@ -235,11 +235,11 @@ internal static partial class EspTool
         if (output.Contains("could not open port", StringComparison.OrdinalIgnoreCase) ||
             output.Contains("port is busy", StringComparison.OrdinalIgnoreCase))
         {
-            return $"El puerto {port} está ocupado o ya no está: cierra el monitor serie, Arduino IDE o cualquier otro programa que lo use, y comprueba que la placa sigue enchufada.";
+            return $"El puerto {port} está ocupado o ya no está: cierra Arduino IDE, otros monitores serie o cualquier programa que lo use, y comprueba que la placa sigue enchufada.";
         }
         if (CouldNotConnect(output))
         {
-            return "La placa no contesta. Mantén pulsado su botón BOOT (o IO0) mientras pulsas el botón otra vez, y suéltalo cuando empiece. Si sigue igual, prueba con otro cable USB: algunos solo cargan.";
+            return "La placa no contesta. Mantén pulsado su botón BOOT (o IO0), vuelve a pulsar «Grabar» o «Ver la placa» y suéltalo cuando empiece. Si sigue igual, prueba con otro cable USB: algunos solo cargan.";
         }
         if (output.Contains("will not fit", StringComparison.OrdinalIgnoreCase) ||
             output.Contains("does not fit", StringComparison.OrdinalIgnoreCase) ||

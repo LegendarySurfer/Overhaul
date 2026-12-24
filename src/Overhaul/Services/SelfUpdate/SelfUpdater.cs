@@ -198,7 +198,7 @@ public static partial class SelfUpdater
     {
         if (TemporaryCopy.IsRunningFromIt)
         {
-            return "Este Overhaul es la copia temporal que prepara su USB: actualiza el del USB cuando vuelva a él.";
+            return "Este Overhaul es una copia temporal para preparar el USB del que viene: actualízalo cuando vuelvas a abrirlo desde ese USB.";
         }
         if (!AppPaths.IsSingleFile)
         {

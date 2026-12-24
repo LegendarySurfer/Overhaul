@@ -427,7 +427,7 @@ internal static partial class SheetCollector
                 Info.JoinParts(Info.FormatDecimalSize(disk.Number("Size")), kind), fields));
         }
         return new SheetSection("discos", "Discos", "", groups,
-            Note: "La salud de cada disco (horas de uso, desgaste y errores) está en la pestaña Estado del equipo.");
+            Note: "La salud de cada disco (horas de uso, desgaste y errores) está en «Estado del equipo».");
     }
 
     // ---- Red ----
@@ -530,7 +530,7 @@ internal static partial class SheetCollector
             { "Capacidad de fábrica", design > 0 ? $"{(design / 1000).ToString("0.0", Info.Spanish)} Wh" : "" },
             { "Capacidad actual", full > 0 ? $"{(full / 1000).ToString("0.0", Info.Spanish)} Wh" + (health > 0 ? $" ({health:0} % de la original)" : "") : "", healthTone },
             { "Ciclos de carga", cycles > 0 ? cycles.ToString("0", Info.Spanish) : "" },
-        }, "Su evolución entre chequeos está en la pestaña Estado del equipo.");
+        }, "Su evolución entre chequeos está en «Estado del equipo».");
     }
 
     // ---- Utilidades ----

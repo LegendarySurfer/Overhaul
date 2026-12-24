@@ -63,7 +63,7 @@ public sealed record UsbBoard
     public string Advice => State switch
     {
         BoardState.MissingDriver when DriverUrl.Length > 0 =>
-            $"Windows no tiene el driver del chip {DriverName}. Descárgalo de la web oficial e instálalo; después, desenchufa y vuelve a enchufar la placa.",
+            $"Windows no tiene el driver del chip {DriverName}. Pulsa «Descargar el driver» para bajarlo de su web oficial, instálalo y después desenchufa y vuelve a enchufar la placa.",
         BoardState.MissingDriver =>
             "Windows no tiene su driver. Búscalo en Windows Update (Configuración › Windows Update › Opciones avanzadas › Actualizaciones opcionales).",
         BoardState.DriverError =>
@@ -136,9 +136,9 @@ internal static partial class UsbBoards
         new("2E8A", "0005", "Raspberry Pi Pico con MicroPython", "Placa Raspberry Pi Pico (RP2040) con MicroPython."),
         new("2E8A", "000A", "Raspberry Pi Pico", "Placa Raspberry Pi Pico (RP2040) con un programa propio."),
         new("2E8A", "0003", "Raspberry Pi Pico en modo de carga",
-            "Aparece como una unidad de disco (RPI-RP2): copia en ella el archivo .uf2 que quieras grabar.", Bootloader: true),
+            "Aparece como una unidad de disco (RPI-RP2): ya se puede grabar en la pestaña «Grabar placas».", Bootloader: true),
         new("2E8A", "000F", "Raspberry Pi Pico 2 en modo de carga",
-            "Aparece como una unidad de disco (RP2350): copia en ella el archivo .uf2 que quieras grabar.", Bootloader: true),
+            "Aparece como una unidad de disco (RP2350): ya se puede grabar en la pestaña «Grabar placas».", Bootloader: true),
         new("2E8A", "", "Placa Raspberry Pi Pico", "Placa con un chip RP2040 o RP2350."),
 
         // Otros

@@ -101,7 +101,7 @@ public partial class NetworkView : UserControl
         try
         {
             var count = NetworkState.Current.ExportCsv(dialog.FileName);
-            if (MessageBox.Show(window, $"Guardados {count} aparatos en {dialog.FileName}.\n\n¿Abrir el archivo?", "Exportar a CSV",
+            if (MessageBox.Show(window, $"{(count == 1 ? "Guardado 1 aparato" : $"Guardados {count} aparatos")} en {dialog.FileName}.\n\n¿Abrir el archivo?", "Exportar a CSV",
                     MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
             {
                 Explorer.OpenShell(dialog.FileName, "el archivo CSV");

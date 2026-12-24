@@ -70,7 +70,7 @@ internal static partial class LicenseSheet
         var (headline, tone) = status switch
         {
             1 => ("Windows está activado", SheetTone.Good),
-            2 or 3 or 4 or 6 => ("Windows está en periodo de prueba" + (days > 0 ? $": quedan {days} días" : ""), SheetTone.Warning),
+            2 or 3 or 4 or 6 => ("Windows está en periodo de prueba" + (days == 1 ? ": queda 1 día" : days > 1 ? $": quedan {days} días" : ""), SheetTone.Warning),
             _ => ("Windows no está activado", SheetTone.Bad),
         };
 

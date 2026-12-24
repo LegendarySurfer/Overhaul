@@ -30,7 +30,7 @@ public sealed class StoreAppItem(string familyName, string name) : INotifyProper
         StoreItemState.Installing => "Instalando…",
         StoreItemState.Paused => Reason.Length > 0 ? $"En pausa: {Reason}" : "En pausa",
         StoreItemState.Completed => "Actualizada",
-        StoreItemState.Failed => Reason.Length > 0 ? $"Error: {Reason}" : "Error",
+        StoreItemState.Failed => Reason.Length > 0 ? $"No se ha podido actualizar ({Reason})" : "No se ha podido actualizar",
         _ => "Cancelada",
     };
 
@@ -317,7 +317,7 @@ public sealed class StoreUpdatesState : INotifyPropertyChanged
                 else Log.Success($"Microsoft Store: {summary}");
                 break;
             case TaskOutcome.Cancelled:
-                SetResult("Has dejado de seguirlas, pero la Store continúa en segundo plano («Abrir la Store»).", false);
+                SetResult("Has dejado de seguirlas, pero la Store sigue con ellas en segundo plano: para ver cómo van, pulsa «Abrir la Store».", false);
                 break;
             default:
                 SetResult($"No se ha podido hablar con la Store ({error.TrimEnd('.')}). Ábrela con «Abrir la Store» y pulsa «Obtener actualizaciones».", false);

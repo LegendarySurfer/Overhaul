@@ -19,7 +19,7 @@ public static class UsbEject
         if (disk.HostsOverhaul) throw new InvalidOperationException("Overhaul se está ejecutando desde él.");
         if (disk.DevicePath.Length == 0) throw new InvalidOperationException("Windows no da la ruta del dispositivo.");
 
-        context.Report("Pidiendo a Windows que lo expulse");
+        context.Report("Pidiendo a Windows que lo expulse…");
         var dryRun = DryRun;
         var (reason, device) = await Task.Run(() =>
         {

@@ -64,12 +64,16 @@ USB, nunca por correo ni a GitHub) en vez de generar otra: con una clave nueva, 
 ```powershell
 .\Publicar.ps1 -GenerarClave   # solo la primera vez: crea las dos claves (nunca sobrescribe una que ya exista)
 
-# 1. Sube <Version> en src\Overhaul\Overhaul.csproj, haz commit y git push
+# 1. Sube <Version> en src\Overhaul\Overhaul.csproj, escribe sus novedades en docs\NOVEDADES.md, haz commit y git push
 # 2. Genera, firma y publica la versión v<Version> con Overhaul.exe (y Overhaul.exe.sig, ver abajo)
-.\Publicar.ps1 -GitHub                                  # notas: los commits desde la versión anterior
+.\Publicar.ps1 -GitHub                                  # notas: su sección de docs\NOVEDADES.md (o los commits)
 .\Publicar.ps1 -GitHub -Notas "- Arreglado el arranque"  # o las que escribas (Markdown)
 .\Publicar.ps1 -GitHub -SinSig                          # sin Overhaul.exe.sig (cuando nadie tenga una 0.3)
 ```
+
+Las notas son la sección de la versión en [NOVEDADES.md](NOVEDADES.md) (desde su título `## 1.2.3` hasta el de la
+versión anterior): es lo que se lee en GitHub y en *Ajustes › Actualizaciones*. Si no está, el script avisa y pone la
+lista de commits desde la versión anterior.
 
 Con [GitHub CLI](https://cli.github.com/) (`gh`) la versión se crea sola (las notas van en un archivo temporal que se
 borra). Si no, se abre la página de versión nueva ya rellena y la carpeta con lo que hay que arrastrar, para soltarlo y
@@ -83,6 +87,28 @@ Si cambias a mano el `Overhaul.exe` de una versión ya publicada, cambia tambié
 publicados hasta la 0.3.1 solo entienden el archivo `Overhaul.exe.sig`, así que el script lo sigue subiendo; cuando ya
 nadie tenga una de esas versiones, publica con `-SinSig` (sin él, una 0.3 no puede actualizarse sola y hay que
 descargar la versión nueva a mano una vez).
+
+### Antes de publicar: probar Backup como administrador
+
+Backup escribe en discos (Clonar borra el de destino entero) y aquí no se ha podido probar como administrador. Antes de
+publicar, en un PC de pruebas o con discos que no importen, y con Overhaul abierto como administrador:
+
+1. **Clonar a un disco virtual:** en *Administración de discos › Acción › Crear VHD*, un VHDX dinámico del tamaño del
+   disco de origen. En *Backup › Clonar disco*, «Ver los discos», elegir el de Windows como origen y el VHD como destino,
+   escribir BORRAR y clonar. Debe acabar sin errores y con el progreso en la barra de abajo.
+2. **Arrancar la copia:** quitar el VHD (*Desasociar VHD*), crear una máquina de Hyper-V de generación 2 con ese disco y
+   arrancarla. Windows debe arrancar como C:, y `reagentc /info` debe decir que la recuperación está activada.
+3. **Destino más pequeño:** repetir con un VHD más pequeño que el disco pero más grande que lo usado. El origen se reduce
+   mientras se copia y luego vuelve a su tamaño: comprobarlo en *Administración de discos*.
+4. **Cancelar a mitad:** clonar otra vez y cancelar. El destino debe quedar vacío (sin particiones) y el origen, igual.
+5. **Imagen del sistema:** en *Backup › Imagen del sistema*, «Ver los discos» y crearla en un USB o disco externo en NTFS.
+   Debe acabar con la imagen comprobada y la carpeta con `imagen.wim`, `RESTAURAR.cmd` y `LEEME.txt`. Repetir en uno
+   FAT32 (debe partirla en `.swm`) y cancelar una a mitad (no debe quedar nada a medias).
+6. **Restaurar la imagen:** en una máquina de Hyper-V vacía, arrancar el instalador de Windows con la imagen en un
+   disco conectado, pulsar Mayús+F10 y escribir `D:\RESTAURAR` (o la letra que toque). Debe arrancar el mismo Windows.
+
+Si algo falla, el registro (*Registro*, en la barra de abajo) dice qué y dónde. Si todo sale bien, Backup pasa a ✅ en
+la hoja de ruta.
 
 ## Carpeta de datos
 

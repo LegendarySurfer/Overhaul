@@ -177,7 +177,7 @@ public static class UsbPreparer
     internal static UsbDisk Recheck(UsbDisk chosen, bool allowHost = false)
     {
         var disk = UsbDisks.Detect().FirstOrDefault(chosen.IsSameAs)
-                   ?? throw new InvalidOperationException($"{chosen.Name} ya no está conectado o ha cambiado. Actualiza la lista y vuelve a elegirlo.");
+                   ?? throw new InvalidOperationException($"{chosen.Name} ya no está conectado o ha cambiado. Pulsa «Buscar otra vez» y vuelve a elegirlo.");
         if (disk.IsReadOnly) throw new InvalidOperationException($"{disk.Name} está protegido contra escritura.");
         if (disk.HostsOverhaul && !allowHost) throw new InvalidOperationException($"Overhaul se está ejecutando desde {disk.Name}: ese USB no se puede preparar desde aquí.");
         return disk;
@@ -307,7 +307,7 @@ public static class UsbPreparer
         }
         if (last is not { Ventoy.Installed: true })
         {
-            throw new InvalidOperationException($"Después de Ventoy, {before.Name} no aparece con Ventoy. Desenchúfalo, vuelve a enchufarlo y míralo en la lista.");
+            throw new InvalidOperationException($"Ventoy ha terminado, pero {before.Name} no aparece con Ventoy. Desenchúfalo, vuelve a enchufarlo y míralo en la lista.");
         }
         if (last.Ventoy.Version != version)
         {

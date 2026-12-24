@@ -76,10 +76,10 @@ public sealed class BoardsState : INotifyPropertyChanged
             var problems = Boards.Count(b => b.HasProblem);
             if (Boards.Count == 0) return "Ninguna placa conectada.";
             var parts = new List<string> { ready == 1 ? "1 placa lista" : $"{ready} placas listas" };
-            if (problems > 0) parts.Add(problems == 1 ? "1 sin driver" : $"{problems} sin driver");
+            if (problems > 0) parts.Add(problems == 1 ? "1 con problemas de driver" : $"{problems} con problemas de driver");
             var loading = Boards.Count(b => b.State == BoardState.Bootloader);
             if (loading > 0) parts.Add(loading == 1 ? "1 en modo de carga" : $"{loading} en modo de carga");
-            return string.Join(" · ", parts) + ". Se actualiza sola al enchufar o desenchufar una placa.";
+            return string.Join(" · ", parts) + ". La lista se actualiza sola al enchufar o desenchufar una placa.";
         }
     }
 

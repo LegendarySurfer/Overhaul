@@ -42,7 +42,7 @@ public sealed class CheckRunner
     private const int MaxAtOnce = 3;
     private const string AdminNeeded = "Hace falta abrir Overhaul como administrador.";
     private const string NoInternet = "Sin conexión a internet.";
-    private const string NotStarted = "No ha podido empezar: vuelve a pulsar «Comprobar».";
+    private const string NotStarted = "No ha llegado a empezar: vuelve a probar.";
 
     /// <summary>El orden en el que se ponen en cola (y en el que empiezan, si pueden).</summary>
     private static readonly string[] Order =
@@ -352,7 +352,7 @@ public sealed class CheckRunner
 
     private static CheckJob? Job(string key) => key switch
     {
-        "salud" => new(key, key, "Chequeo del estado del equipo", CheckLanes.Health, () => "",
+        "salud" => new(key, key, "Chequeo del equipo", CheckLanes.Health, () => "",
             () => OnBattery()
                 ? "El portátil va con batería. El chequeo pone el procesador al 100 % un rato: con batería gasta bastante y " +
                   "el rendimiento puede salir más bajo de lo normal.\n\n¿Hacerlo igualmente?"

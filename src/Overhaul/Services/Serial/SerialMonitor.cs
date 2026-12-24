@@ -43,7 +43,7 @@ public sealed class SerialMonitor : INotifyPropertyChanged
     private volatile bool _stopReading;
     private string _reconnectPort = "";
 
-    private const string ChoosePortText = "Elige el puerto de la placa y pulsa Conectar.";
+    private const string ChoosePortText = "Elige el puerto de la placa y pulsa «Conectar».";
     private const string NoPortText = "No hay ningún puerto serie: conecta una placa por USB para ver lo que escribe.";
 
     private string _selectedPort = "";

@@ -23,7 +23,7 @@ internal static class GpuHealth
             var isBasicDriver = adapter.Text("PNPDeviceID").Contains("BasicDisplay", StringComparison.OrdinalIgnoreCase);
             if (isBasicDriver)
             {
-                b.Problem(HealthStatus.Bad, $"{name}: la gráfica no tiene su driver. Instala el del fabricante (NVIDIA, AMD o Intel).");
+                b.Problem(HealthStatus.Bad, $"{name}: la gráfica no tiene su driver. Búscalo en Actualizar › Drivers o en la web del fabricante (NVIDIA, AMD o Intel).");
                 continue;
             }
             if (adapter.Number("ConfigManagerErrorCode") is var code and not 0)

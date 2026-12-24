@@ -23,7 +23,7 @@ internal static class MemoryHealth
             if (configured > 0 && rated > configured + 1)
             {
                 b.Problem(HealthStatus.Warning,
-                    $"Funciona a {configured} MT/s, pero los módulos admiten {rated}: si la placa lo permite, actívalo en la BIOS (XMP/EXPO).");
+                    $"Funciona a {configured} MT/s, pero los módulos admiten {rated} MT/s: si la placa lo permite, activa el perfil XMP o EXPO en la BIOS.");
             }
             if (modules.Count == 1)
             {
@@ -41,14 +41,14 @@ internal static class MemoryHealth
         b.Metric(new HealthMetric("ram:errores", "Errores de memoria corregidos", $"{corrected}", corrected, "", Trend.LowerIsBetter));
         if (corrected > 0)
         {
-            b.Problem(HealthStatus.Warning, $"Windows ha corregido {corrected} errores de memoria desde el {since:dd/MM}: puede haber un módulo defectuoso.");
+            b.Problem(HealthStatus.Warning, $"Windows ha corregido {MachineInfo.Plural(corrected, "error", "errores")} de memoria desde el {since:dd/MM}: puede haber un módulo defectuoso.");
         }
 
         // Última prueba completa con el Diagnóstico de memoria de Windows.
         var lastTest = LastFullTest();
         if (lastTest is null)
         {
-            b.Detail("No hay ninguna prueba completa de memoria registrada desde que se instaló Windows. Puedes programarla en Equipo.");
+            b.Detail("No hay ninguna prueba completa de memoria registrada desde que se instaló Windows. Puedes programarla con «Programar prueba de memoria…».");
         }
         else if (lastTest.Value.FoundErrors)
         {

@@ -155,7 +155,7 @@
                     <TextBox x:Name="Output" Height="340" IsReadOnly="True" IsUndoEnabled="False" TextWrapping="Wrap" AcceptsReturn="True"
                              VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="13"
                              AutomationProperties.Name="Lo que escribe la placa" />
-                    <TextBlock Text="Aquí aparecerá lo que escriba la placa cuando la conectes." IsHitTestVisible="False" Margin="24"
+                    <TextBlock Text="Aquí aparecerá lo que escriba la placa después de pulsar «Conectar»." IsHitTestVisible="False" Margin="24"
                                HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorTertiaryBrush}">
                         <TextBlock.Style>

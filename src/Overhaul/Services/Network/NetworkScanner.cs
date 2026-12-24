@@ -230,7 +230,7 @@ internal static class NetworkScanner
                     var count = Interlocked.Increment(ref done);
                     if (count % 16 == 0 || count == total)
                     {
-                        context.Report($"Preguntando a {count} de {total} direcciones… ({replies.Count} responden)", count * 70.0 / total);
+                        context.Report($"Preguntando a {count} de {total} direcciones… ({MachineInfo.Plural(replies.Count, "responde", "responden")})", count * 70.0 / total);
                     }
                 }
             });

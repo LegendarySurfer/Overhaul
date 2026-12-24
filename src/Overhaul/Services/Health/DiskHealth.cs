@@ -25,7 +25,7 @@ internal static class DiskHealth
         var counters = Wmi.Query("SELECT * FROM MSFT_StorageReliabilityCounter", StorageScope)
             .GroupBy(c => c.Text("DeviceId"))
             .ToDictionary(g => g.Key, g => g.First());
-        if (counters.Count == 0) builder.Detail("Windows no ha dado los contadores SMART (hacen falta permisos de administrador).");
+        if (counters.Count == 0) builder.Detail("Windows no ha dado los contadores SMART de los discos.");
         var ata = AtaSmart.ReadAll();
 
         var withoutSmart = new List<string>();
@@ -116,11 +116,15 @@ internal static class DiskHealth
             }
             if (nvme.MediaErrors > 0)
             {
-                b.Problem(HealthStatus.Warning, $"{name} ha registrado {nvme.MediaErrors} errores de integridad de datos.");
+                b.Problem(HealthStatus.Warning,
+                    $"{name} ha registrado {nvme.MediaErrors} {(nvme.MediaErrors == 1 ? "error" : "errores")} de integridad de datos.");
             }
             b.Metric(new HealthMetric($"{key}:escritos", $"{name} · Datos escritos", $"{Number(nvme.TerabytesWritten, "0.00")} TB",
                 Math.Round(nvme.TerabytesWritten, 3), "TB"));
-            if (nvme.UnsafeShutdowns > 0) b.Detail($"{name}: {Number(nvme.UnsafeShutdowns, "N0")} apagados sin cerrar bien en toda su vida.");
+            if (nvme.UnsafeShutdowns > 0)
+            {
+                b.Detail($"{name}: {Number(nvme.UnsafeShutdowns, "N0")} {(nvme.UnsafeShutdowns == 1 ? "apagado" : "apagados")} sin cerrar bien en toda su vida.");
+            }
         }
 
         // SATA y discos duros: atributos SMART clásicos.
@@ -133,16 +137,18 @@ internal static class DiskHealth
             }
             if (smart.Uncorrectable > 0)
             {
-                b.Problem(HealthStatus.Bad, $"{name} tiene {smart.Uncorrectable} sectores ilegibles.");
+                b.Problem(HealthStatus.Bad,
+                    $"{name} tiene {smart.Uncorrectable} {(smart.Uncorrectable == 1 ? "sector ilegible" : "sectores ilegibles")}.");
             }
             if (smart.Pending > 0)
             {
-                b.Problem(HealthStatus.Warning, $"{name} tiene {smart.Pending} sectores pendientes de reasignar.");
+                b.Problem(HealthStatus.Warning,
+                    $"{name} tiene {smart.Pending} {(smart.Pending == 1 ? "sector pendiente" : "sectores pendientes")} de reasignar.");
             }
             if (smart.Reallocated > 0)
             {
                 b.Problem(smart.Reallocated > 100 ? HealthStatus.Bad : HealthStatus.Warning,
-                    $"{name} ha sustituido {smart.Reallocated} sectores dañados.");
+                    $"{name} ha sustituido {smart.Reallocated} {(smart.Reallocated == 1 ? "sector dañado" : "sectores dañados")}.");
             }
             temperature ??= smart.Temperature;
             hours ??= smart.PowerOnHours;
@@ -189,7 +195,7 @@ internal static class DiskHealth
         }
         else
         {
-            b.Detail($"{name}: no se ha podido medir la velocidad de lectura (hacen falta permisos de administrador).");
+            b.Detail($"{name}: no se ha podido medir la velocidad de lectura.");
         }
         return hasSmart;
     }

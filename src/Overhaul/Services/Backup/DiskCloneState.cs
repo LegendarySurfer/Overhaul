@@ -100,7 +100,8 @@ public sealed class DiskCloneState : INotifyPropertyChanged
         {
             if (Source is not { } source || Destination is not { } destination) return "";
             var text = $"Se copiará el disco {source.Number} ({source.Name}, {ByteSize.Amount(source.UsedBytes)} usados) en el disco " +
-                       $"{destination.Number} ({destination.Name}), con las mismas particiones: Windows arrancará desde el nuevo igual que ahora.";
+                       $"{destination.Number} ({destination.Name}), con las mismas particiones" +
+                       (source.HasWindows ? ": Windows arrancará desde el nuevo igual que ahora." : ".");
             if (destination.Size < source.Size) text += $" Como el de destino es más pequeño, puede que {LargestName(source)} tenga que reducirse un rato en el de origen para que quepa; si es así, al terminar vuelve a su tamaño.";
             else if (CanExpand && _expandLargestPartition) text += $" {Capitalize(LargestName(source))} crece hasta llenar el disco nuevo.";
             return text + $" Todo lo que hay ahora en el disco {destination.Number} se borrará.";
@@ -171,7 +172,8 @@ public sealed class DiskCloneState : INotifyPropertyChanged
             {
                 done = true;
                 _result = $"Listo: el disco {destination.Number} es una copia del {source.Number} ({ByteSize.Amount(result.Copied)} copiados en " +
-                          $"{Minutes(result.Elapsed)}). Para usarlo, apaga el PC, quita el disco viejo (o elige el nuevo para arrancar en la BIOS) y enciéndelo." +
+                          $"{Minutes(result.Elapsed)})." +
+                          (source.HasWindows ? " Para usarlo, apaga el PC, quita el disco viejo (o elige el nuevo para arrancar en la BIOS) y enciéndelo." : "") +
                           string.Concat(result.Notes.Select(n => " " + n));
             }
             else if (outcome == TaskOutcome.Cancelled)

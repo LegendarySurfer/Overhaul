@@ -106,7 +106,7 @@ public sealed class EspFlashState : INotifyPropertyChanged
     /// y la tabla de particiones, y la placa no arranca: se avisa.
     /// </summary>
     public string EraseWarning => IsCustom && _eraseAll && TryParseOffset(_customOffset, out var offset) && offset >= 0x10000
-        ? "Con esta dirección solo grabas la aplicación: si borras toda la memoria, la placa se queda sin su arranque y no funciona. Desmarca «Borrar antes» o usa la imagen completa (factory o merged) en 0x0."
+        ? "Con esta dirección solo grabas la aplicación: si borras toda la memoria, la placa se queda sin su arranque y no funciona. Desmarca «Borrar antes toda la memoria» o usa la imagen completa (factory o merged) en 0x0."
         : "";
     public bool HasEraseWarning => EraseWarning.Length > 0;
 
@@ -126,8 +126,8 @@ public sealed class EspFlashState : INotifyPropertyChanged
     public string ChipText => HasChip ? $"{_chip!.Family} · {_chip.Text}" : "";
 
     public string EspToolText => EspTool.FindLocal() is { } local
-        ? $"esptool {local.Version}, la herramienta oficial de Espressif, ya está descargado."
-        : "La primera vez se descarga esptool, la herramienta oficial de Espressif (unos 15 MB), en la carpeta datos.";
+        ? $"esptool {local.Version} ya está descargado."
+        : "La primera vez se descarga esptool (unos 15 MB) en la carpeta datos.";
 
     public string ResultText => _result;
     public bool HasResult => _result.Length > 0;
@@ -245,7 +245,7 @@ public sealed class EspFlashState : INotifyPropertyChanged
             if (outcome == TaskOutcome.Rejected && _error.Length == 0)
             {
                 _error = needsInternet && !NetworkStatus.Current.HasInternet
-                    ? "Hace falta internet para descargar esptool y el firmware."
+                    ? "Hace falta internet para descargar esptool o el firmware."
                     : "Hay otra tarea en marcha: espera a que termine.";
             }
             else if (outcome == TaskOutcome.Cancelled)
@@ -320,7 +320,7 @@ public sealed class EspFlashState : INotifyPropertyChanged
 
     private static string Detail(EspFirmwareKind kind) => kind switch
     {
-        EspFirmwareKind.Tasmota => "Para enchufes, relés y sensores, con su propia web para configurarlo. En español en el ESP32 y el ESP8266.",
+        EspFirmwareKind.Tasmota => "Para enchufes, relés y sensores, con su propia web para configurarlo. En español solo en el ESP32 clásico y el ESP8266.",
         EspFirmwareKind.EspHome => "Para Home Assistant: graba su firmware inicial y después lo configuras desde Home Assistant.",
         EspFirmwareKind.MicroPython => "Para programar la placa en Python, desde el monitor serie.",
         _ => "Un firmware que ya tengas (el que genera Arduino IDE o PlatformIO, por ejemplo).",

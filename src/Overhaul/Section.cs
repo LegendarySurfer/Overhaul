@@ -76,10 +76,10 @@ public static class Sections
             "Quita apps de serie, libera espacio, elige qué se abre al iniciar y repara Windows y los discos.",
             ""),
         new NetworkSection("Red e IoT",
-            "Encuentra los aparatos de tu red (ordenadores, móviles, cámaras, placas ESP32…) y habla con las placas conectadas por USB.",
+            "Encuentra los aparatos de tu red, mira por qué falla la conexión y graba o habla con placas como ESP32, Pico o Raspberry Pi.",
             ""),
         new EbookSection("Ebook",
-            "Ve los libros de tu Kindle, Kobo o PocketBook y añade nuevos, convertidos al formato que mejor lee.",
+            "Ve los libros de tu Kindle, Kobo, PocketBook o Tolino y añade nuevos, convertidos al formato que mejor lee.",
             ""),
     ];
 

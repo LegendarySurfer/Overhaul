@@ -195,7 +195,7 @@ public sealed class PicoFlashState : INotifyPropertyChanged
                     await CopyAsync(file, drive, context.Token);
                     Log.Success($"{text} grabado en la Raspberry Pi Pico ({drive.Root}).");
                     _result = custom is null
-                        ? $"Grabado {text}. La Pico se ha reiniciado: ábrela en el monitor serie de la pestaña Placas USB y pulsa Intro para ver >>>."
+                        ? $"Grabado {text}. La Pico se ha reiniciado: en la pestaña «Placas USB», pulsa «Abrir el monitor serie» en su fila y después Intro para ver >>>."
                         : $"Grabado {text}. La Pico se ha reiniciado con tu programa.";
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -246,7 +246,7 @@ public sealed class PicoFlashState : INotifyPropertyChanged
         for (var i = 0; i < 40 && Directory.Exists(drive.Root) && Find() is not null; i++) await Task.Delay(250, token);
         if (Directory.Exists(drive.Root) && Find() is not null)
         {
-            throw new InvalidOperationException($"La Pico no ha aceptado el archivo y sigue esperando: ¿es un .uf2 para otro chip? Esta es una {drive.Chip}.");
+            throw new InvalidOperationException($"La Pico no ha aceptado el archivo y sigue esperando: ¿es un .uf2 para otro chip? Esta Pico lleva un {drive.Chip}.");
         }
     }
 

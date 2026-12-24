@@ -87,7 +87,7 @@ public static class WindowsAppCatalog
             ]),
 
         new("Apps de Microsoft",
-            "Vienen con Windows. Las marcadas casi nadie las usa; las demás, quítalas solo si no te sirven.",
+            "Vienen con Windows. Las recomendadas casi nadie las usa; las demás, quítalas solo si no te sirven.",
             [
                 new("clipchamp", "Clipchamp", "Editor de vídeo en línea de Microsoft.", true, ["Clipchamp.Clipchamp"]),
                 new("noticias", "Microsoft Noticias", "Noticias de MSN.", true, ["Microsoft.BingNews", "Microsoft.News"]),
@@ -96,7 +96,7 @@ public static class WindowsAppCatalog
                     ["Microsoft.BingSports", "Microsoft.BingFinance", "Microsoft.BingTravel", "Microsoft.BingFoodAndDrink", "Microsoft.BingHealthAndFitness"]),
                 new("bing", "Búsqueda de Bing", "App de búsqueda de Bing. La búsqueda de Windows sigue funcionando.", true, ["Microsoft.BingSearch"]),
                 new("sugerencias", "Sugerencias", "Consejos y anuncios de Windows (en Windows 10, «Introducción»).", true, ["Microsoft.Getstarted"]),
-                new("office", "Microsoft 365 (Office)", "Un acceso a Office en la web con anuncios de la suscripción. No quita Word ni Excel.", true,
+                new("office", "Microsoft 365 Copilot (Office)", "Un acceso a Office en la web con anuncios de la suscripción. No quita Word ni Excel.", true,
                     ["Microsoft.MicrosoftOfficeHub"]),
                 new("opiniones", "Centro de opiniones", "Para enviar comentarios a Microsoft.", true, ["Microsoft.WindowsFeedbackHub"]),
                 new("mapas", "Mapas", "Mapas de Bing. Se ven igual en el navegador.", true, ["Microsoft.WindowsMaps"]),

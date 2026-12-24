@@ -101,7 +101,7 @@ internal static partial class AppUpdates
                 (succeeded, message) = (false, "winget ya no está disponible");
             }
 
-            if (succeeded) Log.Success($"{update.Name}: {message.ToLowerInvariant().TrimEnd('.')}.");
+            if (succeeded) Log.Success($"{update.Name}: {(message.Length > 0 ? char.ToLowerInvariant(message[0]) + message[1..] : "").TrimEnd('.')}.");
             else Log.Warning($"{update.Name}: {message}.");
             reported(update, succeeded, message);
         }

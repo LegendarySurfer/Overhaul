@@ -42,7 +42,12 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
     public string UpdateText => SelectedCount > 0 ? $"Actualizar {SelectedCount}" : "Actualizar";
 
     public bool CanUseNinite => WingetMissing && _niniteApps.Count > 0 && TaskManager.Current.IsIdleAndOnline;
-    public string NiniteText => _niniteApps.Count == 1 ? "Actualizar 1 app con Ninite" : $"Actualizar {_niniteApps.Count} apps con Ninite";
+    public string NiniteText => _niniteApps.Count switch
+    {
+        0 => "Actualizar con Ninite",
+        1 => "Actualizar 1 app con Ninite",
+        var n => $"Actualizar {n} apps con Ninite",
+    };
 
     public string SummaryText
     {
@@ -102,7 +107,10 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
         }
         else if (outcome == TaskOutcome.Failed)
         {
-            Error = error.Length > 0 ? error : "No se ha podido buscar. El detalle está en el registro.";
+            // Los motivos llegan en minúscula («no se ha podido leer…»); winget va siempre en minúscula.
+            var reason = error.TrimEnd('.');
+            Error = reason.Length == 0 ? "No se ha podido buscar. El detalle está en el registro."
+                : reason.StartsWith("winget", StringComparison.Ordinal) ? $"{reason}." : $"{MachineInfo.Capitalize(reason)}.";
         }
         NotifyAll();
         if (outcome == TaskOutcome.Completed) RecordCheck();
@@ -153,7 +161,7 @@ public sealed class AppUpdatesState : INotifyPropertyChanged
                 {
                     if (_items.FirstOrDefault(i => ReferenceEquals(i.Source, update)) is not { } item) return;
                     item.State = ok ? UpdateItemState.Installed : UpdateItemState.Failed;
-                    item.Result = message;
+                    item.Result = ok ? message : $"No se ha podido actualizar: {message}";
                     NotifyAll();
                 });
             }));

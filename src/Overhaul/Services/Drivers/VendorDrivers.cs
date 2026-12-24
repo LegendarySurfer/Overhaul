@@ -157,8 +157,8 @@ internal static partial class VendorDrivers
             var installed = NvidiaVersion(gpu.DriverVersion);
             if (installed.Length == 0 || !gpu.Name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase))
             {
-                notes.Add("La gráfica de NVIDIA aún no tiene su driver y sin él Windows no dice qué modelo es: busca su driver en " +
-                          "Windows Update (botón «Buscar actualizaciones») o instala NVIDIA App desde Apps.");
+                notes.Add("La gráfica de NVIDIA aún no tiene su driver y sin él Windows no dice qué modelo es: búscalo en Windows Update, " +
+                          "en la tarjeta «Drivers» de arriba, o instala NVIDIA App desde Apps.");
                 complete = false;
                 continue;
             }

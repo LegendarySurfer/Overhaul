@@ -14,7 +14,7 @@ public sealed record StartupInfo(string? Name, string Description, StartupAdvice
 /// </summary>
 public static class StartupCatalog
 {
-    private const string Lighter = "Se abre igual cuando lo necesites: desactivarlo solo hace que el ordenador arranque más ligero.";
+    private const string Lighter = "Lo puedes abrir tú cuando lo necesites: desactivarlo solo hace que el ordenador arranque más ligero.";
 
     /// <summary>Por nombre del archivo (en minúsculas).</summary>
     private static readonly Dictionary<string, StartupInfo> ByFile = new(StringComparer.OrdinalIgnoreCase)
@@ -86,7 +86,7 @@ public static class StartupCatalog
     private static readonly Dictionary<string, StartupInfo> ByPackage = new(StringComparer.OrdinalIgnoreCase)
     {
         ["MSTeams"] = new("Microsoft Teams", "Abre Teams al iniciar sesión. " + Lighter, StartupAdvice.CanDisable),
-        ["Microsoft.YourPhone"] = new("Vínculo móvil", "Conecta tu móvil con el PC. Si no lo usas, se puede desactivar.", StartupAdvice.CanDisable),
+        ["Microsoft.YourPhone"] = new("Enlace Móvil", "Conecta tu móvil con el PC. Si no lo usas, se puede desactivar.", StartupAdvice.CanDisable),
         ["Microsoft.Todos"] = new("Microsoft To Do", Lighter, StartupAdvice.CanDisable),
         ["Microsoft.WindowsTerminal"] = new("Terminal", Lighter, StartupAdvice.CanDisable),
         ["Microsoft.PowerAutomateDesktop"] = new("Power Automate", Lighter, StartupAdvice.CanDisable),

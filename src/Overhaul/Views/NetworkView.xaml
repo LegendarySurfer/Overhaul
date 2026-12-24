@@ -144,6 +144,8 @@
                         <ComboBox ItemsSource="{Binding Networks}" SelectedItem="{Binding SelectedNetwork}" DisplayMemberPath="Description"
                                   Width="380" HorizontalAlignment="Left" Margin="0,10,0,0" AutomationProperties.Name="Red que se escanea"
                                   Visibility="{Binding HasManyNetworks, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="Pulsa «Escanear la red» para ver qué aparatos hay conectados." Margin="0,8,0,0" TextWrapping="Wrap"
+                                   Visibility="{Binding NeedsScan, Converter={StaticResource BoolToVisibility}}" />
                         <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" Margin="0,10,0,0" TextWrapping="Wrap"
                                    AutomationProperties.LiveSetting="Polite"
                                    Visibility="{Binding HasSummary, Converter={StaticResource BoolToVisibility}}" />

@@ -313,7 +313,7 @@ internal static partial class OemDrivers
 
         if (Winget.FindExecutable() is not { } winget)
         {
-            throw new InvalidOperationException($"{name} no está instalado y falta winget para instalarlo: instálalo desde {AppsDrivers}");
+            throw new InvalidOperationException($"{name} no está instalado y falta winget para instalarlo: actualiza el «Instalador de aplicaciones» desde la Microsoft Store y vuelve a intentarlo");
         }
         context.Report($"Instalando {name}, la herramienta oficial…");
         Log.Info($"{name} no está instalado: se instala con winget ({wingetId}) para buscar los drivers del fabricante.");
@@ -332,7 +332,7 @@ internal static partial class OemDrivers
     {
         if (File.Exists(file) && Log.AddToolLog($"Registro de {name}", file))
         {
-            Log.Info("El registro de la herramienta del fabricante está en el de Overhaul (Abrir el registro).");
+            Log.Info("El registro de la herramienta del fabricante está en el de Overhaul (botón «Abrir el registro»).");
         }
     }
 

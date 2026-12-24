@@ -60,7 +60,7 @@ public static class HealthCheck
             }
             catch (Exception ex)
             {
-                Log.Error($"No se ha podido comprobar {step.Title.ToLowerInvariant()}", ex);
+                Log.Error($"No se ha podido comprobar «{step.Title}»", ex);
                 result = new ComponentHealth(step.Id, step.Title, HealthStatus.Unknown, "No se ha podido comprobar.", [ex.Message], []);
             }
 

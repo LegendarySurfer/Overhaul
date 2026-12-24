@@ -133,7 +133,7 @@ internal static partial class EspFirmwares
         var (board, offset) = MicroPythonBoards[family];
         var (url, version) = await MicroPythonFileAsync(board, ".bin", token);
         return new EspFirmwareBuild("MicroPython", version, [new FirmwarePart(url, offset, null)],
-            "Abre el monitor serie de la pestaña Placas USB a 115200 baudios y pulsa Intro: aparecerá >>> para escribir Python en la placa.");
+            "En la pestaña «Placas USB», abre el monitor serie a 115200 baudios y pulsa Intro: aparecerá >>> para escribir Python en la placa.");
     }
 
     /// <summary>

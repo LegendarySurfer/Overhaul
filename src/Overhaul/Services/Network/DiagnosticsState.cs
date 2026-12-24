@@ -75,7 +75,7 @@ public sealed class DiagnosticsState : INotifyPropertyChanged
     /// <summary>Por qué no se puede capturar (sin permisos de administrador, Windows sin pktmon), o vacío.</summary>
     public string CaptureBlocker =>
         !IsAdministrator ? "Para capturar el tráfico hace falta abrir Overhaul como administrador."
-        : !TrafficCapture.IsAvailable ? "Este Windows no tiene pktmon (llegó con Windows 10 de mayo de 2020): no se puede capturar el tráfico."
+        : !TrafficCapture.IsAvailable ? "Este Windows no tiene pktmon (hace falta Windows 10 de mayo de 2020 o posterior): no se puede capturar el tráfico."
         : "";
 
     public bool HasCaptureBlocker => CaptureBlocker.Length > 0;

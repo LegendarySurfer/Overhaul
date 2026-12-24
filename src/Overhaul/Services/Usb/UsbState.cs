@@ -292,11 +292,11 @@ public sealed class UsbState : INotifyPropertyChanged
             var folder = TemporaryCopy.Folder;
             if (ReturnExe is not null)
             {
-                return $"Overhaul ya ha vuelto a {_returnedTo} con todos sus datos. Ábrelo desde ahí: al abrirse, borra esta copia ({folder}).";
+                return $"Overhaul ya ha vuelto a {_returnedTo} con todos sus datos. Pulsa «Abrir Overhaul desde el USB»: al abrirse, borra esta copia ({folder}).";
             }
             if (TemporaryCopy.Pending is not { } pending)
             {
-                return $"Es una copia temporal ({folder}). Si Overhaul no llegó a volver a su USB, prepáralo abajo con «Copiar Overhaul» marcado.";
+                return $"Es una copia temporal ({folder}). Si Overhaul no llegó a volver a su USB, pulsa «Preparar este USB» en él, más abajo, y deja marcado «Copiar Overhaul con todos sus datos…».";
             }
             var connected = _disks.Any(pending.Matches);
             return $"Es una copia temporal ({folder}) para preparar {pending.Name}. " +

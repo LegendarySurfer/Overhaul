@@ -196,6 +196,8 @@
 
     <!-- Elemento del menú lateral -->
     <Style x:Key="NavItem" TargetType="ListBoxItem">
+        <!-- Para el Narrador, el nombre de la sección (sin esto leería el record entero, «EquipmentSection { Title = … }») -->
+        <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
         <Setter Property="Margin" Value="0,2" />
         <Setter Property="Padding" Value="12,9" />

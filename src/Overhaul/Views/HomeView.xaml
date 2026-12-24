@@ -185,7 +185,7 @@
                         </StackPanel>
                     </Button>
                     <Button Margin="0,0,0,8" Click="OpenData_Click" AutomationProperties.Name="Abrir carpeta de datos"
-                            ToolTip="La carpeta oculta datos, junto a Overhaul.exe: ajustes, descargas, copias y lo guardado de cada equipo.">
+                            ToolTip="La carpeta oculta «datos», junto a Overhaul.exe: ajustes, descargas y lo guardado de cada equipo.">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource IconText}" Text="&#xE838;" FontSize="14" />
                             <TextBlock Text="Abrir carpeta de datos" Margin="8,0,0,0" />
@@ -232,7 +232,7 @@
                     <!-- Todo lo que no está bien, desde aquí: lo que choca entre sí espera su turno -->
                     <Button DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0" Click="RunAll_Click"
                             Style="{StaticResource AccentButtonStyle}" IsEnabled="{Binding CanRunAll}"
-                            AutomationProperties.AutomationId="RunAllChecks"
+                            AutomationProperties.AutomationId="RunAllChecks" AutomationProperties.Name="Comprobar todo"
                             ToolTip="Comprueba desde aquí todo lo que no está bien: el chequeo del equipo primero y después lo demás, varias a la vez si no chocan entre sí. No instala nada.">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource IconText}" Text="&#xE768;" FontSize="14" />
@@ -246,7 +246,7 @@
                 </DockPanel>
 
                 <TextBlock Style="{StaticResource SecondaryText}" Margin="44,10,0,0" TextWrapping="Wrap"
-                           Text="Lo que Overhaul puede comprobar en este equipo y cómo salió la última vez. Pulsa «Comprobar» para hacerlo desde aquí (varias pueden ir a la vez), o pulsa la fila para ir a su sección." />
+                           Text="Lo que Overhaul puede comprobar en este equipo y cómo salió la última vez. Pulsa «Comprobar» para hacerlo desde aquí (varias pueden ir a la vez), o pulsa la fila para ir a donde se revisa." />
 
                 <!-- Leyenda: debajo de la explicación, para que con poco ancho no apriete el resumen -->
                 <WrapPanel Margin="44,8,0,0">
@@ -285,7 +285,7 @@
                                         <!-- El chequeo del equipo se hace entero (no se puede repetir una sola pieza): su botón va en el grupo -->
                                         <Button DockPanel.Dock="Right" Content="Hacer el chequeo" Click="RunGroup_Click" VerticalAlignment="Top"
                                                 Margin="12,-4,0,0" IsEnabled="{Binding CanRun}"
-                                                ToolTip="Hace el chequeo del estado del equipo desde aquí. Va solo: lo demás espera a que termine."
+                                                ToolTip="Hace el chequeo del equipo desde aquí. Va solo: lo demás espera a que termine."
                                                 Visibility="{Binding ShowRun, Converter={StaticResource BoolToVisibility}}" />
                                         <!-- La nota se parte en líneas si no cabe (con poco ancho o el texto de Windows más grande) -->
                                         <TextBlock Text="{Binding Note, StringFormat='· {0}'}" Style="{StaticResource SecondaryText}" Margin="6,2,0,0"

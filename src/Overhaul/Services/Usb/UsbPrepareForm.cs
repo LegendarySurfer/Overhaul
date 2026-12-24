@@ -102,9 +102,9 @@ public sealed class UsbPrepareForm : INotifyPropertyChanged
     public string FormTitle => DownloadOnly ? "Descargar ISOs en este USB" : "Preparar este USB";
 
     public string DownloadsHint => DownloadOnly
-        ? "La última versión, de la web oficial y comprobada con su huella SHA-256. Se guardan en las carpetas ISOs\\Windows e " +
-          $"ISOs\\Linux de {_data?.Letter}: sin borrar nada de lo que ya hay (quedan {ByteSize.Capacity(_data?.FreeBytes ?? 0)} libres). " +
-          "Si cancelas o se corta, la próxima vez continúa donde se quedó."
+        ? "La última versión, de la web oficial y comprobada con su huella SHA-256. " +
+          $"Se guardan en {_data?.Letter}:\\ISOs\\Windows y {_data?.Letter}:\\ISOs\\Linux, sin borrar nada de lo que ya hay " +
+          $"(quedan {ByteSize.Capacity(_data?.FreeBytes ?? 0)} libres). Si cancelas o se corta, la próxima vez continúa donde se quedó."
         : "La última versión, de la web oficial y comprobada con su huella SHA-256. Se guardan en ISOs\\Windows e ISOs\\Linux " +
           "cuando el USB ya está preparado. Esa descarga se puede cancelar y la próxima vez continúa donde se quedó.";
 

@@ -63,7 +63,7 @@
 
                     <StackPanel Margin="44,10,0,0">
                         <TextBlock Style="{StaticResource SecondaryText}"
-                                   Text="Copia este Windows entero (programas, usuarios, archivos y ajustes) en un archivo, para ponerlo después en otro PC sin sistema: arrancas el otro PC desde el USB de Overhaul y la vuelcas en su disco." />
+                                   Text="Copia este Windows entero (programas, usuarios, archivos y ajustes) en un archivo, para ponerlo después en otro PC sin sistema: arrancas el otro PC desde el USB de Overhaul y lo vuelcas en su disco." />
                         <TextBlock Text="Pulsa «Ver los discos» para saber lo que ocupará la imagen y dónde se puede guardar." Margin="0,8,0,0" TextWrapping="Wrap"
                                    Visibility="{Binding NeedsLoad, Converter={StaticResource BoolToVisibility}}" />
                         <StackPanel Orientation="Horizontal" Margin="0,10,0,0"
@@ -149,7 +149,7 @@
                     </DockPanel>
                     <DockPanel Margin="0,6,0,0">
                         <TextBlock Text="5" Style="{StaticResource StepNumber}" />
-                        <TextBlock TextWrapping="Wrap" Text="Ya en Windows, pasa Overhaul › Actualizar › Drivers para poner los del PC nuevo." />
+                        <TextBlock TextWrapping="Wrap" Text="Ya en Windows, pon los drivers del PC nuevo con Overhaul › Actualizar › Drivers." />
                     </DockPanel>
                     <TextBlock Style="{StaticResource SecondaryText}" Margin="0,10,0,0"
                                Text="La licencia de Windows de un PC de marca va con ese PC: si el otro no trae la suya, habrá que activarlo con otra. Algunos programas con licencia por equipo también pedirán activarse otra vez." />

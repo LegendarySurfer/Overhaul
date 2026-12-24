@@ -18,6 +18,7 @@ public sealed class DeviceSheet : INotifyPropertyChanged
     {
         Device = device;
         Sections = BuildSections(device);
+        if (device.IsOffline) PortsText = "Está desconectado: para buscar sus puertos tiene que estar encendido y conectado a la red.";
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -25,7 +26,7 @@ public sealed class DeviceSheet : INotifyPropertyChanged
     public DeviceView Device { get; }
     public string Title => Device.HasName ? Device.Name : Device.Ip;
     public string Subtitle => MachineInfo.JoinParts(Device.Role, Device.HasName ? Device.Ip : "", Device.Vendor,
-        Device.IsOffline ? "desconectado" : Device.IsRestored ? "en el último escaneo" : "conectado");
+        Device.IsOffline ? "desconectado" : Device.IsRestored ? "conectado en el último escaneo" : "conectado");
     public IReadOnlyList<SheetSection> Sections { get; }
     public IReadOnlyList<DeviceService> Webs => Device.Services.Where(s => s.IsWeb).ToList();
     public bool HasWebs => Webs.Count > 0;

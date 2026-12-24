@@ -138,13 +138,13 @@ public sealed class SystemImageState : INotifyPropertyChanged
             : $"La imagen ocupará unos {ByteSize.Amount(low)} a {ByteSize.Amount(high)} (lo usado, comprimido) y tardará {Duration(copied)}, más o menos.";
 
         var notes = new List<string>();
-        if (used == 0) notes.Add($"No se ha podido leer lo que hay usado en {systemLetter}: pulsa «Buscar otra vez».");
+        if (used == 0) notes.Add($"No se ha podido leer cuánto hay usado en {systemLetter}:, así que no se sabe lo que ocupará la imagen. Pulsa «Buscar otra vez».");
         if (windows.Architecture != "64 bits") notes.Add($"Este Windows es de {windows.Architecture}: la imagen solo se puede hacer de un Windows de 64 bits.");
         if (!IsAdministrator) notes.Add("Para crear la imagen hay que abrir Overhaul como administrador.");
-        notes.Add($"Solo se copia {systemLetter}: lo que tengas en otros discos o particiones no va en la imagen. Los archivos de OneDrive que " +
-                  "solo están en la nube tampoco: se vuelven a bajar al entrar.");
-        notes.Add("En el otro PC habrá que volver a crear el PIN de Windows Hello (entra con la contraseña de la cuenta), y tendrá el mismo " +
-                  "nombre que este: si van a estar los dos en la misma red, cámbiaselo.");
+        notes.Add($"La imagen solo lleva la unidad {systemLetter}:, no lo que tengas en otros discos o particiones. Tampoco los archivos de " +
+                  "OneDrive que solo están en la nube: se vuelven a bajar al entrar.");
+        notes.Add("En el otro PC habrá que volver a crear el PIN de Windows Hello (entra con la contraseña de la cuenta). Además, el otro PC " +
+                  "se llamará igual que este: si van a estar en la misma red, cámbiale el nombre.");
         notes.Add("La imagen lleva todo lo de este Windows (también tus archivos) sin cifrar: guárdala en un disco que no pierdas de vista.");
         Notes = notes;
 
@@ -171,7 +171,7 @@ public sealed class SystemImageState : INotifyPropertyChanged
             : partition.FreeBytes < _worst ? ($"Puede que no quepa: con muchas fotos o vídeos (que no se comprimen) llegaría a {ByteSize.Amount(_worst)}. " +
                                               "Si se llena, se para y se borra lo que haya hecho.", NoteKind.Warning, true)
             : disk.HasWindows ? ("Está en el mismo disco que Windows: si el disco se rompe, pierdes las dos cosas. Mejor un disco externo.", NoteKind.Warning, true)
-            : fat32 ? ("Es FAT32, que no admite archivos de más de 4 GB: la imagen se guarda en trozos de 3,8 GB y el script los junta al restaurarla.", NoteKind.Info, true)
+            : fat32 ? ("Es FAT32, que no admite archivos de más de 4 GB: la imagen se guarda en trozos de 3,8 GB, que RESTAURAR junta al ponerla.", NoteKind.Info, true)
             : disk.HostsOverhaul ? ("Te llevas el USB al otro PC y la restauras desde él.", NoteKind.Info, true)
             : ("", NoteKind.Info, true);
         return new Choice($"{partition.Letter}: {(partition.Label.Length > 0 ? partition.Label : "sin nombre")}", detail, tags, note, kind,

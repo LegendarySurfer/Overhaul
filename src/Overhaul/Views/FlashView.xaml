@@ -26,7 +26,7 @@
                                VerticalAlignment="Center" />
                 </DockPanel>
                 <TextBlock Style="{StaticResource SecondaryText}" Margin="44,4,0,0"
-                           Text="Graba un firmware ya hecho en la placa con esptool, la herramienta oficial de Espressif. Se descarga siempre la última versión estable de su web oficial." />
+                           Text="Graba en la placa un firmware ya hecho con esptool, la herramienta oficial de Espressif. Cada firmware se descarga de su web oficial, en su última versión estable." />
 
                 <TextBlock Text="Puerto" Style="{StaticResource FieldTitle}" />
                 <WrapPanel>
